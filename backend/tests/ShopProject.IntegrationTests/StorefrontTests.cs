@@ -120,7 +120,7 @@ public class StorefrontTests(ShopFixture shop)
             for (var i = 0; i < 13; i++)
             {
                 var product = new Product(new ProductDetails($"Blue {i}", null, 1, 1, null, 999, true, false, false));
-                product.ReplaceCategories([(await db.ShopCategories.FindAsync(3))!]);
+                product.ReplaceCategories([(await db.ShopCategories.FindAsync(14))!]);
                 product.AddAttribute(attribute);
                 db.Add(product);
             }
@@ -348,12 +348,12 @@ public class StorefrontTests(ShopFixture shop)
         Assert.DoesNotContain(hidden.Title, await browser.GetStringAsync("/ShoppingCart"));
     }
 
-    /// <summary>A product of brand 1 in category 3, with a title of its own. The newest one is the first in every list.</summary>
+    /// <summary>A product of brand 1 below category 3, with a title of its own. The newest one is the first in every list.</summary>
     private Task<Product> AddProductAsync(bool published, bool deleted, int? parentId = null) => shop.QueryAsync(async db =>
     {
         var product = new Product(
             new ProductDetails($"Test {Guid.NewGuid():N}", null, 1, 1, parentId, --_order, published, deleted, false));
-        product.ReplaceCategories([(await db.ShopCategories.FindAsync(3))!]);
+        product.ReplaceCategories([(await db.ShopCategories.FindAsync(14))!]);
         db.Add(product);
         await db.SaveChangesAsync();
         return product;

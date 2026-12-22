@@ -81,7 +81,7 @@ public class ShopApiTests(ShopFixture shop)
         var id = await shop.QueryAsync(async db =>
         {
             var product = new Product(new ProductDetails(title, null, 1, 1, null, 999, published, deleted, false));
-            product.ReplaceCategories([(await db.ShopCategories.FindAsync(3))!]);
+            product.ReplaceCategories([(await db.ShopCategories.FindAsync(14))!]);
             db.Add(product);
             await db.SaveChangesAsync();
             return product.Id;

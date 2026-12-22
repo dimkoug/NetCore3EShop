@@ -98,14 +98,12 @@ public class CrudTests
     [Fact]
     public async Task Category_menu_nests_children_under_their_parents()
     {
-        _categories.With(
-            new ShopCategory { Title = "Electronics" },
-            new ShopCategory { Title = "Phones", ParentId = 1 },
-            new ShopCategory { Title = "Smartphones", ParentId = 2 });
+        var categories = new InMemoryCategories(new(3, "Smartphones", 2), new(2, "Phones", 1), new(1, "Electronics", null));
 
-        var menu = await new CategoryMenuService(_categories).GetAsync();
+        var menu = await new CategoryMenuService(categories).GetAsync();
 
         var root = Assert.Single(menu);
         Assert.Equal("Smartphones", Assert.Single(Assert.Single(root.Children).Children).Title);
+        Assert.Equal(["Electronics", "Phones", "Smartphones"], root.WithAllBelow().Select(c => c.Title));
     }
 }

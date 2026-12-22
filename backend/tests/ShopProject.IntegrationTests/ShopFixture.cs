@@ -102,6 +102,15 @@ public sealed class ShopFixture : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().RunAsync(Seed);
     }
 
+    /// <summary>An empty database next to that of the shop, without PgBouncer.</summary>
+    public async Task<ApplicationDbContext> NewDatabaseAsync()
+    {
+        var name = $"empty_{Guid.NewGuid():N}";
+        await _postgres.ExecAsync(["createdb", "-U", "shop", name]);
+        return new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql(_postgres.GetConnectionString().Replace("Database=shop", $"Database={name}")).Options);
+    }
+
     public async Task<T> QueryAsync<T>(Func<ApplicationDbContext, Task<T>> query)
     {
         await using var scope = Mvc.Services.CreateAsyncScope();

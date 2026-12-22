@@ -92,22 +92,21 @@ public sealed class ProductAttributeService(
         await products.FindAsync(id, ct) ?? throw new DomainException("This product no longer exists.");
 }
 
-/// <summary>Builds the category tree for the shop menu.</summary>
+/// <summary>Builds the category tree for the menus of both shops and the owner's lists.</summary>
 public interface ICategoryMenuService
 {
     Task<IReadOnlyList<CategoryMenuItem>> GetAsync(CancellationToken ct = default);
 }
 
-public sealed class CategoryMenuService(IRepository<ShopCategory> categories) : ICategoryMenuService
+public sealed class CategoryMenuService(ICategoryTree categories) : ICategoryMenuService
 {
     public async Task<IReadOnlyList<CategoryMenuItem>> GetAsync(CancellationToken ct = default)
     {
         // One query for the whole tree; grouping by parent avoids a query per category.
-        var byParent = (await categories.ListPlainAsync(ct)).ToLookup(c => c.ParentId);
+        var byParent = (await categories.ListPlacesAsync(ct)).ToLookup(c => c.ParentId);
         return Build(null);
 
         List<CategoryMenuItem> Build(int? parentId) =>
-            [.. byParent[parentId].OrderBy(c => c.Order).ThenBy(c => c.Title)
-                .Select(c => new CategoryMenuItem(c.Id, c.Title, Build(c.Id)))];
+            [.. byParent[parentId].Select(c => new CategoryMenuItem(c.Id, c.Title, Build(c.Id)))];
     }
 }

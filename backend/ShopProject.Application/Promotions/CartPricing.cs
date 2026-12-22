@@ -17,7 +17,7 @@ public sealed record PricedCart(
 
 /// <summary>Collects what <see cref="OfferEngine"/> needs. The only place where the shop works out prices.</summary>
 public sealed class CartPricing(
-    IProductSearch products, IRepository<ShopCategory> categories, IOfferRepository offers,
+    IProductSearch products, ICategoryTree categories, IOfferRepository offers,
     ICustomerRepository customers, ShopSettings settings, TimeProvider clock)
 {
     /// <param name="userId">Null while the visitor is not signed in.</param>
@@ -78,16 +78,9 @@ public sealed class CartPricing(
         IReadOnlyCollection<ProductScope> scopes, IReadOnlyCollection<Offer> active, CancellationToken ct)
     {
         var needed = active.Any(o => o.Rule.Required.Categories.Count + o.Rule.Rewarded.Categories.Count > 0);
-        var parents = needed ? (await categories.ListPlainAsync(ct)).ToDictionary(c => c.Id, c => c.ParentId) : [];
-        return scopes.ToDictionary(p => p.Id, p =>
-            new PricedProduct(p.Id, p.Price, p.BrandId, p.CategoryIds.SelectMany(WithParents).ToHashSet(), p.TagIds.ToHashSet()));
-
-        IEnumerable<int> WithParents(int id)
-        {
-            // The set also ends a circle, should two categories ever be each other's parent.
-            var seen = new HashSet<int>();
-            for (int? current = id; current is { } c && seen.Add(c); current = parents.GetValueOrDefault(c)) yield return c;
-        }
+        var above = needed ? await categories.ListAncestorsAsync([.. scopes.SelectMany(p => p.CategoryIds).Distinct()], ct) : null;
+        return scopes.ToDictionary(p => p.Id, p => new PricedProduct(
+            p.Id, p.Price, p.BrandId, (above is null ? p.CategoryIds : p.CategoryIds.SelectMany(id => above[id])).ToHashSet(), p.TagIds.ToHashSet()));
     }
 
     private async Task<CustomerFacts> FactsAsync(Customer customer, CancellationToken ct) => new(customer.Id)

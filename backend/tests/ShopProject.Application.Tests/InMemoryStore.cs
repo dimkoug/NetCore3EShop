@@ -40,6 +40,15 @@ internal class InMemoryRepository<T> : IRepository<T> where T : Entity
     public void Remove(T entity) => Items.Remove(entity);
 }
 
+/// <summary>For prices no category is above another.</summary>
+internal sealed class InMemoryCategories(params CategoryPlace[] places) : ICategoryTree
+{
+    public Task<List<CategoryPlace>> ListPlacesAsync(CancellationToken ct = default) => Task.FromResult(places.ToList());
+
+    public Task<ILookup<int, int>> ListAncestorsAsync(IReadOnlyCollection<int> categoryIds, CancellationToken ct = default) =>
+        Task.FromResult(categoryIds.ToLookup(id => id));
+}
+
 internal sealed class InMemoryCarts : InMemoryRepository<ShoppingCart>, IShoppingCartRepository
 {
     public Task<ShoppingCart?> FindBySessionAsync(string sessionId, CancellationToken ct = default) =>

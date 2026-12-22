@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222181830_EndedSessions";
+    public override string LastMigrationId => "20261222184149_CategoryClosure";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1427,6 +1427,32 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Vouchers");
             });
 
+        modelBuilder.Entity("ShopProject.Infrastructure.Persistence.CategoryPath", b =>
+            {
+                b.Property<int>("AncestorId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("DescendantId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Depth")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Order")
+                    .HasColumnType("integer");
+
+                b.HasKey("AncestorId", "DescendantId");
+
+                b.HasIndex("DescendantId");
+
+                b.ToTable("ShopCategoryClosure", t =>
+                    {
+                        t.HasCheckConstraint("CK_ShopCategoryClosure_Depth", "\"Depth\" >= 0");
+
+                        t.HasCheckConstraint("CK_ShopCategoryClosure_Self", "(\"AncestorId\" = \"DescendantId\" AND \"Depth\" = 0) OR (\"AncestorId\" <> \"DescendantId\" AND \"Depth\" > 0)");
+                    });
+            });
+
         modelBuilder.Entity("ShopProject.Infrastructure.Sessions.EndedSession", b =>
             {
                 b.Property<string>("Id")
@@ -1806,6 +1832,21 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("ShopProject.Domain.Promotions.Offer", null)
                     .WithMany()
                     .HasForeignKey("OfferId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("ShopProject.Infrastructure.Persistence.CategoryPath", b =>
+            {
+                b.HasOne("ShopProject.Domain.Catalog.ShopCategory", null)
+                    .WithMany()
+                    .HasForeignKey("AncestorId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("ShopProject.Domain.Catalog.ShopCategory", null)
+                    .WithMany()
+                    .HasForeignKey("DescendantId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

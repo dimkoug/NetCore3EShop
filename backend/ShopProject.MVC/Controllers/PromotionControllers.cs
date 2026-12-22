@@ -16,7 +16,7 @@ public class OffersController(
     ICrudService<OfferModel> service,
     IVoucherService vouchers,
     IProductCatalog catalog,
-    ICrudService<ShopCategoryModel> categories,
+    ICategoryMenuService categories,
     ICrudService<BrandModel> brands,
     ICrudService<TagModel> tags,
     IOwnerList<CustomerModel> customers) : CrudController<OfferModel>(service)

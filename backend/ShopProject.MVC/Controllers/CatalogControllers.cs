@@ -24,9 +24,18 @@ public class BrandsController(ICrudService<BrandModel> service, IProductCatalog 
 
 /// <summary>Visitors see the products of a category with its filters, owners the management page.</summary>
 public class ShopCategoriesController(
-    ICrudService<ShopCategoryModel> service, IProductCatalog catalog, IFileStorage storage)
+    ICrudService<ShopCategoryModel> service, ICategoryMenuService menu, IProductCatalog catalog, IFileStorage storage)
     : CrudController<ShopCategoryModel>(service)
 {
+    /// <summary>As a tree: each category followed by those below it.</summary>
+    public override async Task<IActionResult> Index()
+    {
+        if (!IsOwner) return await base.Index();
+        var models = (await Service.GetAllAsync()).ToDictionary(c => c.Id);
+        var tree = (await menu.GetAsync()).SelectMany(c => c.WithAllBelow());
+        return View("Manage", tree.Where(c => models.ContainsKey(c.Id)).Select(c => models[c.Id]).ToList());
+    }
+
     public override async Task<IActionResult> Details(int id)
     {
         if (IsOwner) return await base.Details(id);
@@ -40,13 +49,13 @@ public class ShopCategoriesController(
     }
 
     protected override async Task PrepareFormAsync(ShopCategoryModel model) =>
-        ViewBag.Categories = await OptionsAsync(Service);
+        ViewBag.Categories = await OptionsAsync(menu);
 
     protected override async Task SaveFilesAsync(ShopCategoryModel model, IFormFileCollection files) =>
         model.Hero = await SaveFileAsync(storage, files["file"]);
 }
 
-public class FeaturesController(ICrudService<FeatureModel> service, ICrudService<ShopCategoryModel> categories)
+public class FeaturesController(ICrudService<FeatureModel> service, ICategoryMenuService categories)
     : CrudController<FeatureModel>(service)
 {
     protected override async Task PrepareFormAsync(FeatureModel model) =>
@@ -67,7 +76,7 @@ public class ProductsController(
     IProductCatalog catalog,
     IProductAttributeService productAttributes,
     ICrudService<BrandModel> brands,
-    ICrudService<ShopCategoryModel> categories,
+    ICategoryMenuService categories,
     ICrudService<TagModel> tags,
     ICrudService<FeatureModel> features,
     ICrudService<FeatureAttributeModel> attributes,
@@ -97,7 +106,7 @@ public class ProductsController(
     {
         ViewBag.ProductTitles = await catalog.GetTitlesAsync(model.ParentId is { } parentId ? [parentId] : []);
         ViewBag.Brands = await OptionsAsync(brands);
-        ViewBag.SelectedCategories = await OptionsAsync(categories);
+        ViewBag.SelectedCategories = await OptionsAsync(categories, lowestOnly: true);
         ViewBag.SelectedTags = await OptionsAsync(tags);
     }
 

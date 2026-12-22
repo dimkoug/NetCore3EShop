@@ -34,6 +34,26 @@ internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException
         {
+            ConstraintName: "CK_ShopCategories_Circle" or "CK_BlogCategories_Circle"
+        })
+        {
+            throw new DomainException("A category cannot be below itself. Choose another parent.", e);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { ConstraintName: "CK_ShopCategories_ParentHasProducts" })
+        {
+            throw new DomainException(
+                "The chosen parent has products, so no category can be below it. Move its products to another category first.", e);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { ConstraintName: "CK_ProductShopCategories_Lowest" })
+        {
+            throw new DomainException("Products go only in the lowest categories. Choose one without categories below it.", e);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { ConstraintName: "CK_Products_Circle" })
+        {
+            throw new DomainException("A product cannot be below itself. Choose another parent.", e);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException
+        {
             SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_ShoppingCarts_UserId"
         })
         {

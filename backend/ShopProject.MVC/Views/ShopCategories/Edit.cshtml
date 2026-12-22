@@ -8,7 +8,6 @@
     <div class="col">
         <form asp-action="Edit" method="post" enctype="multipart/form-data">
             <input type="hidden" asp-for="Id" />
-            <input type="hidden" asp-for="Order" />
             <div asp-validation-summary="All" class="text-danger"></div>
             <div class="row mb-3">
                 <div class="col">
@@ -30,6 +29,14 @@
                         <option value="">Select</option>
                     </select>
                     <span asp-validation-for="ParentId" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="row mb-3">
+                <div class="col">
+                    <label asp-for="Order" class="form-label"></label>
+                    <input asp-for="Order" class="form-control" aria-describedby="order-help">
+                    <div id="order-help" class="form-text">Lower numbers come first among the categories with the same parent.</div>
+                    <span asp-validation-for="Order" class="text-danger"></span>
                 </div>
             </div>
             <div class="row mb-3">

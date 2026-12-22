@@ -69,7 +69,7 @@ a `DomainException`, whose message is written for the user.
 
 | Entity | Rules it protects |
 |---|---|
-| `Product` | Has a title, a brand, at least one category and no negative price; is not its own parent. |
+| `Product` | Has a title, a brand, at least one category and no negative price; is not its own parent (longer circles: see [Data](#data)). |
 | `ShoppingCart` | One line per product; the line disappears when its quantity reaches zero. |
 | `Order` | Needs customer details and products; keeps the titles, prices and offers of the moment it was placed. |
 | `Offer` | Does not end before it starts; its rule is complete and possible; a coupon offer has a code no other offer has. |
@@ -228,6 +228,14 @@ The owner's lists of orders and customers have pages, newest first, and a search
 - **Transactions:** repositories only collect changes. `IUnitOfWork.SaveChangesAsync` writes them all or none.
 - **Deleting:** brands, parent categories, locations and ordered products cannot be deleted while in use. PostgreSQL
   refuses, and `EfUnitOfWork` turns that into a message for the user.
+- **Category tree:** `ParentId` says where a shop category belongs. The closure table `ShopCategoryClosure` has a row for
+  every category with each one above it and the distance, so "everything below Electronics" is one lookup. The
+  menus, category pages and offers use it. It also has the `Order` of the lower category, by which every list of
+  categories is sorted. Triggers on `ShopCategories` keep it up to date; code only reads it.
+- **Lowest categories:** products go only in categories without others below them. The database refuses anything else,
+  and the product form offers no others.
+- **No circles:** the database refuses a shop category, blog category or product that would end up below itself, also when
+  two owners save at the same moment. A circle of products would otherwise crash the shop, as each shows the other.
 - **Times:** moments (`CreatedAt`, `PlacedAt`) are stored in UTC. Offers start and end in the time zone of `ShopSettings`. Dates typed by a person, such as the start of an
   event, are stored as typed.
 - **Queries:** entities with several collections use split queries. Menus and select lists use `ListPlainAsync`, which

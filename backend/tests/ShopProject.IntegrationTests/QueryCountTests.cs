@@ -69,7 +69,7 @@ public class QueryCountTests(ShopFixture shop, ITestOutputHelper output)
             await shop.QueryAsync(async db =>
             {
                 var brand = await db.Brands.FindAsync(1);
-                var category = await db.ShopCategories.FindAsync(3);
+                var category = await db.ShopCategories.FindAsync(14);
                 var attribute = await db.FeatureAttributes.FindAsync(1);
                 for (var i = 0; i < 10; i++)
                 {

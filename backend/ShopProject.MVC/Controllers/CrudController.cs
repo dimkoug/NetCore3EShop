@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using ShopProject.Application.Abstractions;
+using ShopProject.Application.Catalog;
 using ShopProject.Application.Common;
 using ShopProject.Domain.Common;
 
@@ -113,6 +114,10 @@ public abstract class CrudController<TModel>(ICrudService<TModel> service) : Con
     /// <summary>The asp-for of the select box decides what is selected.</summary>
     protected static async Task<SelectList> OptionsAsync<T>(ICrudService<T> source) where T : class, IModel =>
         new(await source.GetAllPlainAsync(), "Id", "Title");
+
+    /// <summary>Each category followed by those below it, in the order the owner chose.</summary>
+    protected static async Task<SelectList> OptionsAsync(ICategoryMenuService menu, bool lowestOnly = false) =>
+        new((await menu.GetAsync()).SelectMany(c => c.WithAllBelow()).Where(c => !lowestOnly || c.Children.Count == 0), "Id", "Title");
 
     protected static async Task<string> SaveFileAsync(IFileStorage storage, IFormFile file)
     {

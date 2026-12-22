@@ -32,6 +32,18 @@ public interface IShoppingCartRepository : IRepository<ShoppingCart>
     Task<ShoppingCart?> FindByUserAsync(string userId, CancellationToken ct = default);
 }
 
+/// <summary>Answers questions about the category tree without walking through it.</summary>
+public interface ICategoryTree
+{
+    /// <summary>For each of these categories: itself and all categories above it.</summary>
+    Task<ILookup<int, int>> ListAncestorsAsync(IReadOnlyCollection<int> categoryIds, CancellationToken ct = default);
+
+    /// <summary>All categories with the one directly above, in the order the owner chose.</summary>
+    Task<List<CategoryPlace>> ListPlacesAsync(CancellationToken ct = default);
+}
+
+public sealed record CategoryPlace(int Id, string Title, int? ParentId);
+
 /// <summary>Writes all changes of one request together: either everything is saved or nothing.</summary>
 public interface IUnitOfWork
 {

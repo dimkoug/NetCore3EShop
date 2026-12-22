@@ -33,7 +33,7 @@ public class OrderingTests
         _products.With(NewProduct("Phone", 100m), NewProduct("Case", 9.99m));
         _clock = new FixedClock(Now);
         var pricing = new CartPricing(
-            new InMemorySearch(_products), new InMemoryRepository<ShopCategory>(), _offers, _customers, Settings, _clock);
+            new InMemorySearch(_products), new InMemoryCategories(), _offers, _customers, Settings, _clock);
         _cartService = new ShoppingCartService(_carts, _products, _offers, pricing, _unitOfWork, Settings, _clock);
         _notifier = new RecordingNotifier(_unitOfWork);
         _checkout = new CheckoutService(

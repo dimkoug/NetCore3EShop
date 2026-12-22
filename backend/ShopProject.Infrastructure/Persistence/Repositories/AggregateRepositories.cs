@@ -33,7 +33,11 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
         if (filter.AttributeTitles.Count > 0)
             query = query.Where(p => p.Attributes.Any(a => filter.AttributeTitles.Contains(a.Title)));
         if (filter.CategoryId is { } categoryId)
-            query = query.Where(p => p.Categories.Any(c => c.Id == categoryId));
+        {
+            // The category and all below it. Looked up first, for the same reason as below.
+            var within = await Context.ShopCategoryClosure.Where(c => c.AncestorId == categoryId).Select(c => c.DescendantId).ToListAsync(ct);
+            query = query.Where(p => p.Categories.Any(c => within.Contains(c.Id)));
+        }
         if (filter.BrandId is { } brandId)
             query = query.Where(p => p.BrandId == brandId);
 
@@ -84,8 +88,21 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
                 .AsSingleQuery().ToListAsync(ct);
 }
 
-internal sealed class ShopCategoryRepository(ApplicationDbContext context) : Repository<ShopCategory>(context)
+internal sealed class ShopCategoryRepository(ApplicationDbContext context) : Repository<ShopCategory>(context), ICategoryTree
 {
+    public async Task<ILookup<int, int>> ListAncestorsAsync(IReadOnlyCollection<int> categoryIds, CancellationToken ct = default) =>
+        (await Context.ShopCategoryClosure.AsNoTracking().Where(c => categoryIds.Contains(c.DescendantId)).ToListAsync(ct))
+            .ToLookup(c => c.DescendantId, c => c.AncestorId);
+
+    public Task<List<CategoryPlace>> ListPlacesAsync(CancellationToken ct = default) =>
+        (from self in Context.ShopCategoryClosure
+         where self.Depth == 0
+         join category in Context.ShopCategories on self.DescendantId equals category.Id
+         join link in Context.ShopCategoryClosure.Where(l => l.Depth == 1) on category.Id equals link.DescendantId into links
+         from parent in links.DefaultIfEmpty()
+         orderby self.Order, category.Title, category.Id
+         select new CategoryPlace(category.Id, category.Title, parent == null ? null : parent.AncestorId)).ToListAsync(ct);
+
     protected override IQueryable<ShopCategory> Aggregate => Context.ShopCategories
         .Include(c => c.Parent)
         .Include(c => c.Features).ThenInclude(f => f.Attributes)

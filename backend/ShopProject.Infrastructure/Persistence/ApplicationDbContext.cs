@@ -43,6 +43,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
     public DbSet<EndedSession> EndedSessions => Set<EndedSession>();
+    public DbSet<CategoryPath> ShopCategoryClosure => Set<CategoryPath>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration) =>
         configuration.Properties<decimal>().HavePrecision(18, 2);
@@ -74,6 +75,18 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         {
             category.HasOne(c => c.Parent).WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.Restrict);
             category.HasMany(c => c.Features).WithMany(f => f.Categories).UsingEntity("ShopCategoryFeatures");
+        });
+        builder.Entity<CategoryPath>(path =>
+        {
+            path.ToTable("ShopCategoryClosure", table =>
+            {
+                table.HasCheckConstraint("CK_ShopCategoryClosure_Depth", "\"Depth\" >= 0");
+                table.HasCheckConstraint("CK_ShopCategoryClosure_Self",
+                    "(\"AncestorId\" = \"DescendantId\" AND \"Depth\" = 0) OR (\"AncestorId\" <> \"DescendantId\" AND \"Depth\" > 0)");
+            });
+            path.HasKey(p => new { p.AncestorId, p.DescendantId });
+            path.HasOne<ShopCategory>().WithMany().HasForeignKey(p => p.AncestorId).OnDelete(DeleteBehavior.Cascade);
+            path.HasOne<ShopCategory>().WithMany().HasForeignKey(p => p.DescendantId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<ShoppingCart>(cart =>

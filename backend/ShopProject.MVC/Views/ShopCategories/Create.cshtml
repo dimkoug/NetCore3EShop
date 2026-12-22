@@ -33,6 +33,14 @@
             </div>
             <div class="row mb-3">
                 <div class="col">
+                    <label asp-for="Order" class="form-label"></label>
+                    <input asp-for="Order" class="form-control" aria-describedby="order-help">
+                    <div id="order-help" class="form-text">Lower numbers come first among the categories with the same parent.</div>
+                    <span asp-validation-for="Order" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="row mb-3">
+                <div class="col">
                     <div class="form-check">
                         <input asp-for="Published" class="form-check-input">
                         <label asp-for="Published" class="form-check-label"></label>

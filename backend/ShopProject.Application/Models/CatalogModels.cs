@@ -83,4 +83,8 @@ public class FeatureAttributeModel : IModel
     public bool Deleted { get; set; }
 }
 
-public sealed record CategoryMenuItem(int Id, string Title, IReadOnlyList<CategoryMenuItem> Children);
+public sealed record CategoryMenuItem(int Id, string Title, IReadOnlyList<CategoryMenuItem> Children)
+{
+    /// <summary>This category, followed by all below it.</summary>
+    public IEnumerable<CategoryMenuItem> WithAllBelow() => Children.SelectMany(c => c.WithAllBelow()).Prepend(this);
+}
