@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ShopProject.Domain.Catalog;
 using ShopProject.Domain.Content;
 using ShopProject.Domain.Customers;
+using ShopProject.Domain.Messaging;
 using ShopProject.Domain.Ordering;
 using ShopProject.Domain.Promotions;
 
@@ -39,6 +40,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Media> Media => Set<Media>();
     public DbSet<PressRelease> PressReleases => Set<PressRelease>();
     public DbSet<Tag> Tags => Set<Tag>();
+    public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration) =>
         configuration.Properties<decimal>().HavePrecision(18, 2);
@@ -133,6 +135,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             customer.HasOne<Customer>().WithMany().HasForeignKey(c => c.ReferredById).OnDelete(DeleteBehavior.SetNull);
             RowVersion(customer);
         });
+        builder.Entity<OutgoingEmail>().HasIndex(e => e.NextAttemptAt);
         builder.Entity<OfferLine>(line =>
         {
             line.ToTable("OfferLines");

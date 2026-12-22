@@ -17,8 +17,9 @@ ENV APP_DLL=${PROJECT}.dll
 WORKDIR /app
 COPY --from=build /app .
 # Named volumes take over the owner of the directory they are mounted on.
-RUN mkdir -p /app/wwwroot/uploaded_files /home/app/.aspnet/DataProtection-Keys \
-    && chown -R app:app /app/wwwroot/uploaded_files /home/app/.aspnet
+RUN mkdir -p /app/wwwroot/uploaded_files /home/app/.aspnet/DataProtection-Keys /dumps \
+    && chown -R app:app /app/wwwroot/uploaded_files /home/app/.aspnet /dumps
 USER app
 EXPOSE 8080
-ENTRYPOINT ["sh", "-c", "exec dotnet $APP_DLL"]
+# Keeps the files of the last few crashes, so that a program that keeps crashing cannot fill the disk.
+ENTRYPOINT ["sh", "-c", "ls -t /dumps/* 2>/dev/null | tail -n +7 | xargs -r rm -f; exec dotnet $APP_DLL"]

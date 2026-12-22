@@ -139,6 +139,7 @@ public sealed class CheckoutService(
     CartPricing pricing,
     IUnitOfWork unitOfWork,
     IOrderNotifier notifier,
+    IEmailOutbox outbox,
     TimeProvider clock) : ICheckoutService
 {
     public async Task<int> PlaceOrderAsync(
@@ -177,7 +178,12 @@ public sealed class CheckoutService(
         // Saved together, so a failure can neither lose the cart nor give away an offer without an order.
         orders.Add(order);
         cart.Clear();
-        await unitOfWork.SaveChangesAsync(ct);
+        await unitOfWork.InTransactionAsync(async () =>
+        {
+            await unitOfWork.SaveChangesAsync(ct); // gives the order its number
+            outbox.Add(OrderEmail.Confirmation(order));
+            await unitOfWork.SaveChangesAsync(ct);
+        }, ct);
 
         await notifier.OrderPlacedAsync(new OrderPlaced(order.Id, $"{customer.FirstName} {customer.LastName}", order.Total));
         return order.Id;

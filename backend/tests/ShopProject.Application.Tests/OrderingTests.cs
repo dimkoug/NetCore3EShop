@@ -24,6 +24,7 @@ public class OrderingTests
     private readonly InMemoryRepository<Order> _orders = new();
     private readonly CountingUnitOfWork _unitOfWork = new();
     private readonly RecordingNotifier _notifier;
+    private readonly RecordingOutbox _outbox = new();
     private readonly ShoppingCartService _cartService;
     private readonly CheckoutService _checkout;
 
@@ -36,7 +37,7 @@ public class OrderingTests
         _cartService = new ShoppingCartService(_carts, _products, _offers, pricing, _unitOfWork, Settings, _clock);
         _notifier = new RecordingNotifier(_unitOfWork);
         _checkout = new CheckoutService(
-            _carts, _products, _orders, _offers, _customers, pricing, _unitOfWork, _notifier, _clock);
+            _carts, _products, _orders, _offers, _customers, pricing, _unitOfWork, _notifier, _outbox, _clock);
     }
 
     private static Product NewProduct(string title, decimal price) =>
@@ -60,6 +61,37 @@ public class OrderingTests
 
         Assert.Equal(["Phone", "Case"], cart.Lines.Select(l => l.Title));
         Assert.Equal(119.98m, cart.Total);
+    }
+
+    [Fact]
+    public async Task The_customer_gets_an_email_with_the_order()
+    {
+        await _cartService.AddAsync("s", 1);
+        await _cartService.AddAsync("s", 2);
+        await _cartService.AddAsync("s", 2);
+        var customer = Customer();
+        customer.FirstName = "Ada <b>";
+
+        var id = await _checkout.PlaceOrderAsync("s", customer);
+
+        var email = Assert.Single(_outbox.Messages);
+        Assert.Equal("ada@example.com", email.To);
+        Assert.Equal($"Your order {id}", email.Subject);
+        foreach (var text in new[] { "Ada &lt;b&gt;", "Phone", "€100.00", "2 × Case", "€19.98", "€119.98", "Bank transfer", "1 Main St", "Athens" })
+            Assert.Contains(text, email.Html);
+        Assert.DoesNotContain("<b>", email.Html);
+    }
+
+    [Fact]
+    public async Task A_refused_order_sends_no_email()
+    {
+        await _cartService.AddAsync("s", 1);
+        var customer = Customer();
+        customer.ExpectedTotal = 1;
+
+        await Assert.ThrowsAsync<DomainException>(() => _checkout.PlaceOrderAsync("s", customer));
+
+        Assert.Empty(_outbox.Messages);
     }
 
     [Fact]

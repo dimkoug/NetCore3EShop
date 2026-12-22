@@ -16,6 +16,7 @@ using Microsoft.Extensions.Logging;
 using ShopProject.Application.Common;
 using ShopProject.Application.Customers;
 using ShopProject.Domain.Common;
+using ShopProject.MVC.Services;
 
 namespace ShopProject.MVC.Areas.Identity.Pages.Account
 {
@@ -108,14 +109,9 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
 
                     var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
                     code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-                    var callbackUrl = Url.Page(
-                        "/Account/ConfirmEmail",
-                        pageHandler: null,
-                        values: new { area = "Identity", userId = user.Id, code = code, returnUrl = returnUrl },
-                        protocol: Request.Scheme);
+                    var callbackUrl = this.EmailLink("/Account/ConfirmEmail", new { area = "Identity", userId = user.Id, code = code, returnUrl = returnUrl });
 
-                    await _emailSender.SendEmailAsync(Input.Email, "Confirm your email",
-                        $"Please confirm your account by <a href='{HtmlEncoder.Default.Encode(callbackUrl)}'>clicking here</a>.");
+                    await _emailSender.SendAsync(AccountEmails.Confirm(Input.Email, callbackUrl));
 
                     if (_userManager.Options.SignIn.RequireConfirmedAccount)
                     {

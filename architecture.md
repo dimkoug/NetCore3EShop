@@ -225,6 +225,13 @@ The owner's lists of orders and customers have pages, newest first, and a search
 - **Schema:** migrations are in `ShopProject.Infrastructure/Persistence/Migrations` and are applied by the migrator,
   never by the running apps.
 
+## Emails
+
+`IEmailOutbox` stores an email in the same transaction as the change it belongs to, so there is no order without its
+confirmation and no confirmation without an order. `EmailWorker` in the MVC shop sends the messages of both apps over SMTP
+and deletes them afterwards. When that fails it tries again for more than a day. An email can arrive twice if the shop
+stops at the wrong moment, but is not lost.
+
 ## Security
 
 - **Accounts** are ASP.NET Identity users, shared by both apps: a cookie in the shop, a bearer token in the API.
@@ -237,8 +244,11 @@ The owner's lists of orders and customers have pages, newest first, and a search
 - **Forms** carry an antiforgery token. Known exception: adding to and removing from the cart are plain links.
 - **Notifications** name customers, so only owners can connect to the hub.
 - **Carts in the API** are protected by their random id alone; whoever has it can see and change that cart.
-- **React shop:** the access token is kept for one browser tab and expires after an hour. nginx sends a content security
+- **React shop:** the tokens are kept for one browser tab. The access token expires after an hour and is renewed with the
+  refresh token; a new password ends that. nginx sends a content security
   policy that only allows scripts from the site itself.
+- **Links in emails** use the address from the settings, never that of the request, which can be forged.
+- **Crash dumps** can contain personal details. They stay in a Docker volume that is not published.
 - **Secrets** are only in `.env`, which is not in the repository. All ports are bound to `127.0.0.1`.
 
 ## Errors
@@ -302,7 +312,7 @@ already show the message.
 - An abandoned cart gets its offer when the visitor returns; no email invites them back.
 - The public pages for blog, events, press releases and offers are empty, and the React shop has none.
 - The two shops have separate carts: a cart filled in one does not show in the other.
-- The React shop does not renew the access token; after an hour customers sign in again.
-- Emails are discarded (`NullEmailSender`).
+- Customers who register in the React shop get no email to confirm their address.
+- Nothing limits how often someone can ask for a new password or place guest orders, and so cause emails.
 - Sessions, which hold the cart's id, are kept in the memory of `web`. Restarting it empties visitors' carts, and
   running several copies would need a shared session store.

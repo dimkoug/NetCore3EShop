@@ -40,12 +40,15 @@ export class ApiError extends Error {
     }
 }
 
-interface Options { method?: string; body?: unknown; token?: string; signal?: AbortSignal }
+/** Answers with the access token, after renewing it if it is about to expire. */
+export type Token = () => Promise<string>;
+
+interface Options { method?: string; body?: unknown; token?: Token; signal?: AbortSignal }
 
 export async function request<T>(path: string, { method = "GET", body, token, signal }: Options = {}): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
-    if (token) headers["Authorization"] = `Bearer ${token}`;
+    if (token) headers["Authorization"] = `Bearer ${await token()}`;
 
     const response = await fetch(`/api${path}`, {
         method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body),
@@ -67,7 +70,7 @@ function reason(text: string) {
 }
 
 /** Loads something to show. While the next address loads, the previous data stays available. */
-export function useApi<T>(path: string, token?: string) {
+export function useApi<T>(path: string, token?: Token) {
     const [attempt, setAttempt] = useState(0);
     const [state, setState] = useState<{ key?: string; data?: T; error?: ApiError }>({});
     const key = `${attempt} ${path}`;

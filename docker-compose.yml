@@ -9,6 +9,18 @@ x-app-connection: &app-connection
   # Offers start and end in this time zone.
   Shop__TimeZone: ${SHOP_TIME_ZONE:-Europe/Athens}
 
+x-email: &email
+  # Messages are written by "web" and "api" and sent by "web". Without a mail server of your own they go to "mailpit".
+  Email__Host: ${SMTP_HOST:-mailpit}
+
+x-crash-dumps: &crash-dumps
+  # When .NET itself crashes, it leaves a dump and a readable report in the volume "crash-dumps". They can contain
+  # personal details and passwords from memory.
+  DOTNET_DbgEnableMiniDump: 1
+  DOTNET_DbgMiniDumpType: 1
+  DOTNET_EnableCrashReport: 1
+  DOTNET_DbgMiniDumpName: /dumps/%h.%t.dmp
+
 services:
   db:
     image: postgres:19
@@ -66,8 +78,16 @@ services:
     build:
       context: ./backend
       args: { PROJECT: ShopProject.MVC }
+    # Also names its crash dumps.
+    hostname: web
     environment:
-      <<: *app-connection
+      <<: [*app-connection, *email, *crash-dumps]
+      Email__Port: ${SMTP_PORT:-1025}
+      Email__Security: ${SMTP_SECURITY:-None}
+      Email__User: ${SMTP_USER:-}
+      Email__Password: ${SMTP_PASSWORD:-}
+      Email__From: ${EMAIL_FROM:-shop@example.com}
+      Email__SiteAddress: ${WEB_ADDRESS:-http://localhost:${WEB_PORT:-5080}}
       # Straight to PostgreSQL: waiting for new orders takes a connection of its own.
       ConnectionStrings__Notifications: Host=db;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Keepalive=30
     # "docker compose watch web" rebuilds and restarts the shop after every change.
@@ -81,6 +101,7 @@ services:
     volumes:
       - uploads:/app/wwwroot/uploaded_files
       - web-keys:/home/app/.aspnet/DataProtection-Keys
+      - crash-dumps:/dumps
     depends_on:
       migrator:
         condition: service_completed_successfully
@@ -92,11 +113,16 @@ services:
     build:
       context: ./backend
       args: { PROJECT: ShopProject.Api }
-    environment: *app-connection
+    hostname: api
+    environment:
+      <<: [*app-connection, *email, *crash-dumps]
+      # Links in its emails lead to the React shop.
+      Email__SiteAddress: ${FRONTEND_ADDRESS:-http://localhost:${FRONTEND_PORT:-5082}}
     ports:
       - "127.0.0.1:${API_PORT:-5081}:8080"
     volumes:
       - api-keys:/home/app/.aspnet/DataProtection-Keys
+      - crash-dumps:/dumps
     depends_on:
       migrator:
         condition: service_completed_successfully
@@ -115,6 +141,13 @@ services:
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-5082}:8080"
     depends_on: [api, web]
+    restart: unless-stopped
+
+  # Catches all emails and shows them in the browser, so that nothing reaches real people during development.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-5083}:8025"
     restart: unless-stopped
 
   # Not part of the shop: docker compose run --rm --build frontend-tests
@@ -145,3 +178,4 @@ volumes:
   uploads:
   web-keys:
   api-keys:
+  crash-dumps:

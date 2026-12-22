@@ -8,6 +8,13 @@ namespace ShopProject.Infrastructure.Persistence;
 /// <summary>Saves the changes, and turns conflicts that PostgreSQL finds into messages for the user.</summary>
 internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
 {
+    public async Task InTransactionAsync(Func<Task> work, CancellationToken ct = default)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(ct);
+        await work();
+        await transaction.CommitAsync(ct);
+    }
+
     public async Task SaveChangesAsync(CancellationToken ct = default)
     {
         try

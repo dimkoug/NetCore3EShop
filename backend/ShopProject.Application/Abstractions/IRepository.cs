@@ -34,4 +34,7 @@ public interface IUnitOfWork
 {
     /// <exception cref="DomainException">Something being removed is still in use.</exception>
     Task SaveChangesAsync(CancellationToken ct = default);
+
+    /// <summary>For work that has to save more than once, for example to learn an id. Still all or nothing.</summary>
+    Task InTransactionAsync(Func<Task> work, CancellationToken ct = default);
 }

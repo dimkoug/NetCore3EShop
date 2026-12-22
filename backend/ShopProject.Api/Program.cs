@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Formatters;
 using ShopProject.Application;
 using ShopProject.Application.Common;
 using ShopProject.Infrastructure;
+using ShopProject.Infrastructure.Email;
 using ShopProject.Infrastructure.Persistence;
 
 namespace ShopProject.Api;
@@ -18,6 +19,8 @@ public class Program
         services.AddApplication(builder.Configuration.GetSection("Shop").Get<ShopSettings>());
         services.AddInfrastructure(builder.Configuration.GetConnectionString("DefaultContext"));
 
+        services.AddEmail(builder.Configuration.GetSection("Email").Get<EmailSettings>());
+
         services.AddControllers(options =>
         {
             options.ReturnHttpNotAcceptable = true;
@@ -28,7 +31,8 @@ public class Program
         services.AddIdentityCore<IdentityUser>()
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
-            .AddSignInManager();
+            .AddSignInManager()
+            .AddDefaultTokenProviders();
         services.AddAuthentication(IdentityConstants.BearerScheme).AddBearerToken(IdentityConstants.BearerScheme);
         services.AddAuthorization();
 

@@ -1,13 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, Navigate, useLocation, useSearchParams } from "react-router";
-import { ApiError, money, request, useApi, type Account } from "../api";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
+import { ApiError, money, request, useApi, type Account, type Token } from "../api";
 import { Field, FormError } from "../components/Form";
 import { LoadError } from "../components/LoadError";
 import { PasswordStrength } from "../components/PasswordStrength";
 import { messageOf, useShop } from "../shop";
 
 /** Set by the page that needed the visitor to sign in. */
-interface Origin { from?: string; expired?: boolean }
+interface Origin { from?: string; expired?: boolean; newPassword?: boolean }
 
 function useAccountForm(submit: (email: string, password: string) => Promise<void>) {
     const [email, setEmail] = useState("");
@@ -46,10 +46,12 @@ export function SignInPage() {
             <title>Sign in - Asp Core E-shop</title>
             <h1>Sign in</h1>
             {origin?.expired && <p>Please sign in again to continue.</p>}
+            {origin?.newPassword && <p role="status">Your password is changed. Sign in with the new one.</p>}
             <FormError message={form.error} />
             <Field label="Email" name="email" type="email" autoComplete="username" value={form.email} onChange={e => form.setEmail(e.target.value)} />
             <Field label="Password" name="password" type="password" autoComplete="current-password" value={form.password} onChange={e => form.setPassword(e.target.value)} />
             <button className="button-primary w-full" disabled={form.busy}>Sign in</button>
+            <p><Link to="/forgot-password" className="text-link">Forgot your password?</Link></p>
             <p>New here? <Link to="/register" state={origin} className="text-link">Create an account</Link></p>
         </form>
     );
@@ -84,13 +86,59 @@ export function RegisterPage() {
     );
 }
 
-/** Points, credit and other benefits. */
-export function AccountPage() {
-    const { session } = useShop();
-    return session ? <Benefits token={session.token} /> : <Navigate to="/sign-in" replace state={{ from: "/account" }} />;
+export function ForgotPasswordPage() {
+    const [sentTo, setSentTo] = useState("");
+    const form = useAccountForm(async email => {
+        await request("/auth/forgot-password", { method: "POST", body: { email } });
+        setSentTo(email);
+    });
+
+    return (
+        <form onSubmit={form.onSubmit} className="mx-auto max-w-sm space-y-4">
+            <title>Choose a new password - Asp Core E-shop</title>
+            <h1>Choose a new password</h1>
+            {sentTo ? <p role="status">{`If ${sentTo} has an account, we have sent a link to it. It works for one day.`}</p> : <>
+                <p>We will email you a link.</p>
+                <FormError message={form.error} />
+                <Field label="Email" name="email" type="email" autoComplete="username" value={form.email} onChange={e => form.setEmail(e.target.value)} />
+                <button className="button-primary w-full" disabled={form.busy}>Send link</button>
+            </>}
+        </form>
+    );
 }
 
-function Benefits({ token }: { token: string }) {
+/** The link in the email leads here. */
+export function ResetPasswordPage() {
+    const navigate = useNavigate();
+    const link = new URLSearchParams(useLocation().hash.slice(1));
+    const email = link.get("email") ?? "", code = link.get("code");
+    const form = useAccountForm(async (_, password) => {
+        await request("/auth/reset-password", { method: "POST", body: { email, code, password } });
+        await navigate("/sign-in", { replace: true, state: { newPassword: true } });
+    });
+
+    if (!email || !code) return (
+        <p>This link is not complete. <Link to="/forgot-password" className="text-link">Ask for a new one</Link></p>
+    );
+    return (
+        <form onSubmit={form.onSubmit} className="mx-auto max-w-sm space-y-4">
+            <title>Choose a new password - Asp Core E-shop</title>
+            <h1>Choose a new password</h1>
+            <FormError message={form.error} />
+            <Field label="New password" name="password" type="password" autoComplete="new-password" maxLength={100} value={form.password} onChange={e => form.setPassword(e.target.value)} />
+            <PasswordStrength password={form.password} email={email} />
+            <button className="button-primary w-full" disabled={form.busy}>Save password</button>
+        </form>
+    );
+}
+
+/** Points, credit and other benefits. */
+export function AccountPage() {
+    const { token } = useShop();
+    return token ? <Benefits token={token} /> : <Navigate to="/sign-in" replace state={{ from: "/account" }} />;
+}
+
+function Benefits({ token }: { token: Token }) {
     const { signOut } = useShop();
     const { data, error, retry } = useApi<Account>("/account", token);
     const [changed, setChanged] = useState<Account>();
@@ -110,7 +158,8 @@ function Benefits({ token }: { token: string }) {
         try {
             setChanged(await request<Account>("/account/birthday", { method: "PUT", token, body: { birthday } }));
         } catch (e) {
-            setMessage(messageOf(e));
+            if (e instanceof ApiError && e.status === 401) signOut();
+            else setMessage(messageOf(e));
         }
     }
 

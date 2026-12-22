@@ -17,6 +17,7 @@ docker compose up -d --build
 | React shop | http://localhost:5082 |
 | MVC shop and management area | http://localhost:5080 |
 | API | http://localhost:5081/api/products |
+| Emails that the shops send | http://localhost:5083 |
 | PostgreSQL through PgBouncer | localhost:6432 |
 
 Sign in to the MVC shop with the owner account from `.env` to manage the shop. While the management area is open, a
@@ -49,6 +50,23 @@ Customers earn 1 point per euro spent on products. They see points, credit and t
 "Points and benefits" or "Account". Owners set groups and balances under Customers.
 
 Delivery prices and the time zone in which offers start and end are in `.env`.
+
+## Email
+
+Customers get an email when they order, register in the MVC shop, or forget their password. Until you set a mail server,
+nothing leaves your machine: all messages appear at http://localhost:5083. To send real emails, set `SMTP_HOST` and the
+settings next to it in `.env`; every provider that offers SMTP works. Set `WEB_ADDRESS` and `FRONTEND_ADDRESS` too, or
+the links lead to `localhost`.
+
+## After a crash
+
+If .NET itself crashes (exit code 139), `web` and `api` leave a dump and a readable `.crashreport.json`:
+
+```
+docker compose cp web:/dumps ./dumps
+```
+
+Dumps can contain customers' details and passwords, so do not share or commit them.
 
 ## Structure
 
@@ -100,7 +118,9 @@ Browsing, carts, registering and ordering are open to everyone; changing tags ne
 | `POST /api/carts/{id}/codes` `{"code": "WELCOME10"}`, `DELETE /api/carts/{id}/codes/{code}` | Coupon code or voucher |
 | `PUT` or `DELETE /api/carts/{id}/points/{offerId}` | Pay for an offer with points, or not |
 | `GET /api/account`, `PUT /api/account/birthday` | Points, credit, referral code; enter the birthday once |
-| `POST /api/auth/register`, `POST /api/auth/login` `{"email": "...", "password": "..."}` | Account, access token |
+| `POST /api/auth/register`, `POST /api/auth/login` `{"email": "...", "password": "..."}` | Account; access token for an hour and refresh token |
+| `POST /api/auth/refresh` `{"refreshToken": "..."}` | New tokens, without the password |
+| `POST /api/auth/forgot-password` `{"email": "..."}`, `POST /api/auth/reset-password` `{"email", "code", "password"}` | Email a link; set the new password with the code in it |
 | `POST /api/orders` | Order a cart, as a guest or with a token. With `expectedTotal`, only at that price. |
 | `/api/tags` | Read, and for owners create, change and delete |
 

@@ -99,6 +99,21 @@ internal sealed class CountingUnitOfWork : IUnitOfWork
         Saves++;
         return Task.CompletedTask;
     }
+
+    /// <summary>Counts as one save: to everyone else it is.</summary>
+    public async Task InTransactionAsync(Func<Task> work, CancellationToken ct = default)
+    {
+        var before = Saves;
+        await work();
+        Saves = before + 1;
+    }
+}
+
+internal sealed class RecordingOutbox : IEmailOutbox
+{
+    public List<EmailMessage> Messages { get; } = [];
+
+    public void Add(EmailMessage message) => Messages.Add(message);
 }
 
 internal sealed class RecordingNotifier(CountingUnitOfWork unitOfWork) : IOrderNotifier

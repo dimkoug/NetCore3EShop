@@ -15,7 +15,7 @@ type Details = Record<string, string>;
  * kept while the page is open.
  */
 export function CheckoutPage() {
-    const { cart, session, signOut, reloadCart } = useShop();
+    const { cart, session, signOut, reloadCart, token } = useShop();
     const navigate = useNavigate();
     const wanted = useSearchParams()[0].get("step");
     const [guest, setGuest] = useState(false);
@@ -37,7 +37,7 @@ export function CheckoutPage() {
         setError("");
         try {
             const { id } = await request<{ id: number }>(
-                "/orders", { method: "POST", token: session?.token, body: { ...details, cartId: cart!.id, expectedTotal: cart!.total } });
+                "/orders", { method: "POST", token, body: { ...details, cartId: cart!.id, expectedTotal: cart!.total } });
             navigate("/order-placed", { replace: true, state: { id } });
             // The order is placed, so a failure here must not look like a failed order.
             await reloadCart().catch(() => {});

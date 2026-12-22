@@ -1,8 +1,9 @@
 // What the whole shop shares: the visitor's cart, who is signed in, and the last message.
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ApiError, emptyCart, request, type Cart, type Choices } from "./api";
+import { ApiError, emptyCart, request, type Cart, type Choices, type Token } from "./api";
 
-interface Session { email: string; token: string; expiresAt: number }
+interface Session { email: string; accessToken: string; refreshToken: string; expiresAt: number }
+interface Tokens { accessToken: string; refreshToken: string; expiresIn: number }
 interface Notice { kind: "status" | "alert"; text: string; toCart?: boolean }
 
 const cartKey = "cart";
@@ -14,7 +15,7 @@ function useShopState() {
     const [notice, setNotice] = useState<Notice | null>(null);
 
     // Sent with every request about the cart, because some offers are for certain customers.
-    const token = session?.token;
+    const token = useMemo(() => session ? tokenOf(session) : undefined, [session]);
 
     // The id is kept as a promise: two quick clicks must not create two carts.
     const cartId = useRef<Promise<string> | null>(null);
@@ -72,11 +73,8 @@ function useShopState() {
         id => request<Cart>(`/carts/${id}/points/${offerId}`, { method: use ? "PUT" : "DELETE", token })), [change, token]);
 
     const signIn = useCallback(async (email: string, password: string) => {
-        const { accessToken, expiresIn } = await request<{ accessToken: string; expiresIn: number }>(
-            "/auth/login", { method: "POST", body: { email, password } });
-        const next = { email, token: accessToken, expiresAt: Date.now() + expiresIn * 1000 };
-        // Only for this browser tab, so that a shared computer does not stay signed in.
-        sessionStorage.setItem(sessionKey, JSON.stringify(next));
+        const next = sessionWith(email, await request<Tokens>("/auth/login", { method: "POST", body: { email, password } }));
+        store(next);
         setSession(next);
     }, []);
 
@@ -87,15 +85,45 @@ function useShopState() {
 
     return useMemo(
         () => ({
-            cart, session, notice, setNotice, addToCart, removeOne, choose, enterCode, removeCode, redeem, reloadCart, signIn, signOut,
+            cart, session, token, notice, setNotice, addToCart, removeOne, choose, enterCode, removeCode, redeem, reloadCart, signIn, signOut,
         }),
-        [cart, session, notice, addToCart, removeOne, choose, enterCode, removeCode, redeem, reloadCart, signIn, signOut]);
+        [cart, session, token, notice, addToCart, removeOne, choose, enterCode, removeCode, redeem, reloadCart, signIn, signOut]);
+}
+
+const sessionWith = (email: string, { accessToken, refreshToken, expiresIn }: Tokens): Session =>
+    ({ email, accessToken, refreshToken, expiresAt: Date.now() + expiresIn * 1000 });
+
+/** Only for this browser tab, so that a shared computer does not stay signed in. */
+const store = (session: Session) => sessionStorage.setItem(sessionKey, JSON.stringify(session));
+
+/** Renews the access token when a request needs it. A timer would not run while the computer sleeps. */
+function tokenOf(session: Session): Token {
+    let current = session;
+    let renewal: Promise<void> | null = null; // shared, so that several requests at once renew only once
+
+    async function renew() {
+        try {
+            const next = sessionWith(session.email, await request<Tokens>(
+                "/auth/refresh", { method: "POST", body: { refreshToken: current.refreshToken } }));
+            // Not after signing out in the meantime.
+            if (sessionStorage.getItem(sessionKey) === JSON.stringify(current)) store(next);
+            current = next;
+        } catch (error) {
+            // Refused, for example after a new password. The request then fails too, and its page asks to sign in again.
+            if (!(error instanceof ApiError && error.status === 401)) throw error;
+        }
+    }
+
+    return async () => {
+        if (current.expiresAt - Date.now() < 60_000) await (renewal ??= renew().finally(() => renewal = null));
+        return current.accessToken;
+    };
 }
 
 function storedSession(): Session | null {
     try {
         const session = JSON.parse(sessionStorage.getItem(sessionKey) ?? "null") as Session | null;
-        return session && session.expiresAt > Date.now() ? session : null;
+        return session?.refreshToken ? session : null;
     } catch {
         return null;
     }

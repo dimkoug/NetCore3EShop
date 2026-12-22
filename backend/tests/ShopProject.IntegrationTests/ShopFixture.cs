@@ -36,6 +36,10 @@ public sealed class ShopFixture : IAsyncLifetime
     private readonly INetwork _network = new NetworkBuilder().Build();
     private PostgreSqlContainer _postgres = null!;
     private IContainer _pgBouncer = null!;
+    private readonly IContainer _mailpit = new ContainerBuilder("axllent/mailpit:v1.35.1")
+        .WithPortBinding(1025, true).WithPortBinding(8025, true)
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(8025).ForPath("/readyz")))
+        .Build();
 
     public string UploadPath { get; } = Path.Combine(Path.GetTempPath(), $"shop-uploads-{Guid.NewGuid():N}");
     public WebApplicationFactory<MVC.Program> Mvc { get; private set; } = null!;
@@ -47,7 +51,7 @@ public sealed class ShopFixture : IAsyncLifetime
             .WithDatabase("shop").WithUsername("shop").WithPassword("shop")
             .WithNetwork(_network).WithNetworkAliases("db")
             .Build();
-        await _postgres.StartAsync();
+        await Task.WhenAll(_postgres.StartAsync(), _mailpit.StartAsync());
 
         _pgBouncer = new ContainerBuilder("edoburu/pgbouncer:v1.26.2-p0")
             .WithNetwork(_network)
@@ -69,9 +73,17 @@ public sealed class ShopFixture : IAsyncLifetime
         Mvc = new WebApplicationFactory<MVC.Program>().WithWebHostBuilder(web => web
             .UseSetting("ConnectionStrings:DefaultContext", pooled)
             .UseSetting("ConnectionStrings:Notifications", _postgres.GetConnectionString())
+            .UseSetting("Email:Host", _mailpit.Hostname)
+            .UseSetting("Email:Port", _mailpit.GetMappedPublicPort(1025).ToString())
+            .UseSetting("Email:Security", "None")
+            .UseSetting("Email:From", "shop@example.com")
+            .UseSetting("Email:SiteAddress", "https://shop.example")
+            .UseSetting("Email:Interval", "00:00:00.2")
             .ConfigureTestServices(services => services.AddLocalFileStorage(UploadPath)));
         Api = new WebApplicationFactory<Api.Program>().WithWebHostBuilder(web => web
-            .UseSetting("ConnectionStrings:DefaultContext", pooled));
+            .UseSetting("ConnectionStrings:DefaultContext", pooled)
+            .UseSetting("Email:Host", "sent-by-the-mvc-shop")
+            .UseSetting("Email:SiteAddress", "https://react.example"));
     }
 
     /// <summary>What ShopProject.DbMigrator does, over a direct connection like in production.</summary>
@@ -91,6 +103,29 @@ public sealed class ShopFixture : IAsyncLifetime
     {
         await using var scope = Mvc.Services.CreateAsyncScope();
         return await query(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
+    }
+
+    /// <summary>The emails that arrived at this address, once there are as many as expected.</summary>
+    public async Task<List<(string Subject, string Html)>> EmailsAsync(string to, int count = 1)
+    {
+        using var mailpit = new HttpClient { BaseAddress = new Uri($"http://{_mailpit.Hostname}:{_mailpit.GetMappedPublicPort(8025)}") };
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            var found = (await mailpit.GetFromJsonAsync<JsonElement>($"/api/v1/search?query=to:%22{Uri.EscapeDataString(to)}%22"))
+                .GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("ID").GetString()).ToList();
+            if (found.Count >= count)
+            {
+                var emails = new List<(string, string)>();
+                foreach (var id in found)
+                {
+                    var message = await mailpit.GetFromJsonAsync<JsonElement>($"/api/v1/message/{id}");
+                    emails.Add((message.GetProperty("Subject").GetString()!, message.GetProperty("HTML").GetString()!));
+                }
+                return emails;
+            }
+            await Task.Delay(200);
+        }
+        throw new TimeoutException($"No {count} emails for {to}");
     }
 
     public HttpClient Browser() =>
@@ -126,6 +161,7 @@ public sealed class ShopFixture : IAsyncLifetime
         if (Api is not null) await Api.DisposeAsync();
         if (_pgBouncer is not null) await _pgBouncer.DisposeAsync();
         if (_postgres is not null) await _postgres.DisposeAsync();
+        await _mailpit.DisposeAsync();
         await _network.DisposeAsync();
         if (Directory.Exists(UploadPath)) Directory.Delete(UploadPath, recursive: true);
     }

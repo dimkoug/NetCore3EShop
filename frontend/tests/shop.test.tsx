@@ -1,7 +1,7 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../src/App";
 import { emptyCart } from "../src/api";
 import { fakeApi } from "./fakeApi";
@@ -396,6 +396,87 @@ describe("account and checkout", () => {
         await placeOrder(user);
 
         expect(await screen.findByText("Please sign in again to continue.")).toBeVisible();
+    });
+
+    describe("after more than an hour", () => {
+        afterEach(() => vi.restoreAllMocks());
+        const laterBy = (minutes: number) => {
+            const now = Date.now() + minutes * 60_000;
+            vi.spyOn(Date, "now").mockReturnValue(now);
+        };
+
+        test("the customer stays signed in", async () => {
+            const api = fakeApi();
+            const user = open("/account");
+            await signIn(user);
+            await screen.findByText("FRIEND22");
+
+            laterBy(61);
+            await user.type(screen.getByLabelText("Birthday"), "1990-05-17");
+            await user.click(screen.getByRole("button", { name: "Save birthday" }));
+
+            await waitFor(() => expect(api.requests.at(-1)!.call).toBe("PUT /api/account/birthday"));
+            expect(api.requests.at(-1)!.token).toBe("Bearer token-2");
+            expect(api.requests.find(r => r.call === "POST /api/auth/refresh")!.body).toEqual({ refreshToken: "refresh-1" });
+        });
+
+        test("reloading the page renews the sign-in once, however many requests need it", async () => {
+            const api = fakeApi();
+            const user = open("/account");
+            await signIn(user);
+            await screen.findByText("FRIEND22");
+            localStorage.setItem("cart", "cart-1");
+            cleanup();
+
+            laterBy(61);
+            open("/account");
+
+            expect(await screen.findByText("FRIEND22")).toBeVisible();
+            await waitFor(() => expect(api.requests.at(-1)!.token).toBe("Bearer token-2"));
+            expect(api.calls().filter(c => c === "POST /api/auth/refresh")).toHaveLength(1);
+        });
+
+        test("a refused renewal asks to sign in again", async () => {
+            fakeApi({ "POST /auth/refresh": () => [401], "PUT /account/birthday": () => [401] });
+            const user = open("/account");
+            await signIn(user);
+            await screen.findByText("FRIEND22");
+
+            laterBy(61);
+            await user.type(screen.getByLabelText("Birthday"), "1990-05-17");
+            await user.click(screen.getByRole("button", { name: "Save birthday" }));
+
+            expect(await screen.findByRole("heading", { name: "Sign in" })).toBeVisible();
+        });
+    });
+
+    test("a forgotten password can be replaced", async () => {
+        const api = fakeApi();
+        const user = open("/sign-in");
+
+        await user.click(await screen.findByRole("link", { name: "Forgot your password?" }));
+        await user.type(await screen.findByLabelText("Email"), "ada@example.com");
+        await user.click(screen.getByRole("button", { name: "Send link" }));
+        expect(await screen.findByText(/If ada@example.com has an account/)).toBeVisible();
+        expect(api.requests.at(-1)).toMatchObject({ call: "POST /api/auth/forgot-password", body: { email: "ada@example.com" } });
+        cleanup();
+
+        // The link in the email.
+        open("/reset-password#email=ada%40example.com&code=a%2Bb%3D");
+        await user.type(await screen.findByLabelText("New password"), "N3w-Passw0rd!");
+        await user.click(screen.getByRole("button", { name: "Save password" }));
+
+        expect(await screen.findByText("Your password is changed. Sign in with the new one.")).toBeVisible();
+        expect(api.requests.at(-1)).toMatchObject({
+            call: "POST /api/auth/reset-password", body: { email: "ada@example.com", code: "a+b=", password: "N3w-Passw0rd!" },
+        });
+    });
+
+    test("a reset link without a code says what to do", async () => {
+        fakeApi();
+        open("/reset-password");
+
+        expect(await screen.findByText(/This link is not complete/)).toBeVisible();
     });
 
     test("a wrong password is refused", async () => {

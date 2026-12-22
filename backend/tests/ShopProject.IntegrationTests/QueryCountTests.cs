@@ -112,7 +112,7 @@ public class QueryCountTests(ShopFixture shop, ITestOutputHelper output)
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
             CancellationToken cancellationToken = default)
         {
-            Interlocked.Increment(ref Count);
+            if (!command.CommandText.Contains("OutgoingEmails")) Interlocked.Increment(ref Count); // the mail worker, not the page
             Commands.Add(command.CommandText);
             return ValueTask.FromResult(result);
         }
@@ -120,7 +120,7 @@ public class QueryCountTests(ShopFixture shop, ITestOutputHelper output)
         public override InterceptionResult<DbDataReader> ReaderExecuting(
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
         {
-            Interlocked.Increment(ref Count);
+            if (!command.CommandText.Contains("OutgoingEmails")) Interlocked.Increment(ref Count); // the mail worker, not the page
             return result;
         }
     }

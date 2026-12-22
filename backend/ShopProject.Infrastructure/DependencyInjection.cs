@@ -7,6 +7,7 @@ using ShopProject.Domain.Content;
 using ShopProject.Domain.Customers;
 using ShopProject.Domain.Ordering;
 using ShopProject.Domain.Promotions;
+using ShopProject.Infrastructure.Email;
 using ShopProject.Infrastructure.Files;
 using ShopProject.Infrastructure.Notifications;
 using ShopProject.Infrastructure.Persistence;
@@ -48,6 +49,21 @@ public static class DependencyInjection
         services.AddScoped<IRepository<BlogPost>, BlogPostRepository>();
         services.AddScoped<IRepository<Event>, EventRepository>();
         return services;
+    }
+
+    /// <summary>For every program that writes emails.</summary>
+    public static IServiceCollection AddEmail(this IServiceCollection services, EmailSettings? settings)
+    {
+        settings ??= new EmailSettings();
+        settings.Check();
+        return services.AddSingleton(settings).AddScoped<IEmailOutbox, EmailOutbox>();
+    }
+
+    /// <summary>For the one program that also sends them. Needs <see cref="AddEmail"/>.</summary>
+    public static IServiceCollection AddEmailDelivery(this IServiceCollection services, EmailSettings? settings)
+    {
+        settings?.CheckDelivery();
+        return services.AddScoped<IEmailDelivery, SmtpEmailDelivery>();
     }
 
     /// <summary>For the program that shows new orders to the owners.</summary>
