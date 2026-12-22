@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using ShopProject.Domain.Catalog;
 
 namespace ShopProject.IntegrationTests;
 
@@ -113,4 +114,76 @@ public class StorefrontTests(ShopFixture shop)
 
         Assert.Contains("This product no longer exists.", html);
     }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task Unpublished_and_deleted_products_are_not_in_any_list(bool published, bool deleted)
+    {
+        var hidden = await AddProductAsync(published, deleted);
+        var visible = await AddProductAsync(published: true, deleted: false);
+
+        foreach (var page in new[] { "/?q={0}", "/ShopCategories/Details/3", "/Brands/Details/1" })
+        {
+            Assert.Contains($">{visible.Title}</a>", await PageAsync(page, visible.Title));
+            Assert.DoesNotContain($">{hidden.Title}</a>", await PageAsync(page, hidden.Title));
+        }
+
+        Task<string> PageAsync(string page, string title) => shop.Browser().GetStringAsync(string.Format(page, title));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task Unpublished_and_deleted_products_have_no_page(bool published, bool deleted)
+    {
+        var hidden = await AddProductAsync(published, deleted);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await shop.Browser().GetAsync($"/Products/Details/{hidden.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Owners_still_open_unpublished_products()
+    {
+        var hidden = await AddProductAsync(published: false, deleted: false);
+        var owner = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+
+        Assert.Contains(hidden.Title, await owner.GetStringAsync($"/Products/Details/{hidden.Id}"));
+    }
+
+    [Fact]
+    public async Task Related_products_leave_out_unpublished_ones()
+    {
+        var parent = await AddProductAsync(published: true, deleted: false);
+        var visible = await AddProductAsync(published: true, deleted: false, parent.Id);
+        var hidden = await AddProductAsync(published: false, deleted: false, parent.Id);
+
+        var html = await shop.Browser().GetStringAsync($"/Products/Details/{parent.Id}");
+
+        Assert.Contains($">{visible.Title}</a>", html);
+        Assert.DoesNotContain($">{hidden.Title}</a>", html);
+    }
+
+    [Fact]
+    public async Task An_unpublished_product_cannot_be_added_to_the_cart()
+    {
+        var hidden = await AddProductAsync(published: false, deleted: false);
+        var browser = shop.Browser();
+
+        var html = await browser.GetStringAsync($"/ShoppingCart/AddToShoppingCart?productId={hidden.Id}");
+
+        Assert.Contains("This product no longer exists.", html);
+        Assert.DoesNotContain(hidden.Title, await browser.GetStringAsync("/ShoppingCart"));
+    }
+
+    /// <summary>A product of brand 1 in category 3, with a title of its own.</summary>
+    private Task<Product> AddProductAsync(bool published, bool deleted, int? parentId = null) => shop.QueryAsync(async db =>
+    {
+        var product = new Product(
+            new ProductDetails($"Test {Guid.NewGuid():N}", null, 1, 1, parentId, 999, published, deleted, false));
+        product.ReplaceCategories([(await db.ShopCategories.FindAsync(3))!]);
+        db.Add(product);
+        await db.SaveChangesAsync();
+        return product;
+    });
 }

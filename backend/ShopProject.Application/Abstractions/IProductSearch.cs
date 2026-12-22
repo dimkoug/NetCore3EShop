@@ -12,9 +12,6 @@ public sealed record ProductFilter
     public IReadOnlyCollection<string> AttributeTitles { get; init; } = [];
     public int? CategoryId { get; init; }
     public int? BrandId { get; init; }
-
-    /// <summary>Leaves out products that are unpublished or marked as deleted.</summary>
-    public bool OnlyVisible { get; init; }
 }
 
 /// <summary>A product with what offers can be limited to.</summary>
@@ -26,6 +23,7 @@ public sealed record ProductScope(
 /// </summary>
 public interface IProductSearch
 {
+    /// <summary>Only products that the public may see: published and not marked as deleted.</summary>
     Task<(List<Product> Items, int TotalCount)> SearchAsync(
         ProductFilter filter, int page, int pageSize, CancellationToken ct = default);
 

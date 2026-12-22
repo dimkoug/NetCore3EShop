@@ -2,10 +2,8 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using ShopProject.Application.Catalog;
 using ShopProject.Application.Models;
 using ShopProject.Application.Ordering;
-using ShopProject.Domain.Common;
 using ShopProject.Domain.Ordering;
 
 namespace ShopProject.Api.Controllers;
@@ -29,7 +27,7 @@ public sealed record CodeRequest([Required, StringLength(50)] string Code);
 /// Requests of a signed-in customer also get the offers for that customer.
 /// </summary>
 [ApiController, Route("api/carts")]
-public class CartsController(IShoppingCartService carts, IProductCatalog catalog) : ControllerBase
+public class CartsController(IShoppingCartService carts) : ControllerBase
 {
     /// <summary>Hands out an id. Nothing is stored until a product is added.</summary>
     [HttpPost]
@@ -47,8 +45,6 @@ public class CartsController(IShoppingCartService carts, IProductCatalog catalog
     [HttpPost("{id:guid}/items")]
     public async Task<CartResponse> Add(Guid id, AddToCartRequest item)
     {
-        if (await catalog.FindVisibleAsync(item.ProductId) is null)
-            throw new DomainException("This product no longer exists.");
         await carts.AddAsync(id.ToString(), item.ProductId);
         return await Get(id);
     }

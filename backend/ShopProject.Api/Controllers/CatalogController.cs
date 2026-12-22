@@ -48,7 +48,7 @@ public class CatalogController(
     {
         var filter = new ProductFilter
         {
-            Text = q, AttributeTitles = attribute, CategoryId = categoryId, OnlyVisible = true
+            Text = q, AttributeTitles = attribute, CategoryId = categoryId
         };
         var found = await catalog.SearchAsync(filter, page, Math.Clamp(pageSize, 1, MaxPageSize));
         return new([.. found.Items.Select(ProductSummary.From)], found.TotalCount, found.Page, found.PageSize);

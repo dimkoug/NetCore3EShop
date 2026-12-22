@@ -18,6 +18,8 @@ public interface IShoppingCartService
 
     /// <summary>The number of products, without working out the price.</summary>
     Task<int> CountAsync(string sessionId, CancellationToken ct = default);
+
+    /// <exception cref="DomainException">The product does not exist, or the public may not see it.</exception>
     Task AddAsync(string sessionId, int productId, CancellationToken ct = default);
     Task RemoveOneAsync(string sessionId, int productId, CancellationToken ct = default);
 
@@ -73,7 +75,8 @@ public sealed class ShoppingCartService(
 
     public async Task AddAsync(string sessionId, int productId, CancellationToken ct = default)
     {
-        if (!await products.ExistsAsync(productId, ct)) throw new DomainException("This product no longer exists.");
+        if (await products.FindManyAsync([productId], ct) is not [{ Published: true, Deleted: false }])
+            throw new DomainException("This product no longer exists.");
 
         var cart = await carts.FindBySessionAsync(sessionId, ct);
         if (cart is null) carts.Add(cart = new ShoppingCart(sessionId));

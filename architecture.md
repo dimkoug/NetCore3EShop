@@ -276,7 +276,7 @@ already show the message.
 
 ## Known limits
 
-- The MVC shop shows products that are unpublished or marked as deleted.
+- A product that is unpublished while it is in a cart is still shown there and can be ordered.
 - The payment method is recorded, but nothing is charged.
 - Cancelling or deleting an order does not take back its points, credit, cashback or voucher.
 - Email addresses are not confirmed, so referral rewards could be earned with made-up accounts.

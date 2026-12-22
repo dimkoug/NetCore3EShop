@@ -28,9 +28,6 @@ internal class Repository<T>(ApplicationDbContext context) : IRepository<T> wher
     public Task<T?> FindAsync(int id, CancellationToken ct = default) =>
         Aggregate.FirstOrDefaultAsync(e => e.Id == id, ct);
 
-    public Task<bool> ExistsAsync(int id, CancellationToken ct = default) =>
-        context.Set<T>().AnyAsync(e => e.Id == id, ct);
-
     public async Task<(List<T> Items, int TotalCount)> PageAsync(int page, int pageSize, CancellationToken ct = default)
     {
         var total = await context.Set<T>().CountAsync(ct);

@@ -7,14 +7,14 @@ using ShopProject.Domain.Common;
 
 namespace ShopProject.Application.Catalog;
 
-/// <summary>The product lists that visitors see: home page, search, category and brand pages.</summary>
+/// <summary>
+/// The products that visitors see: home page, search, category, brand and product pages. Unpublished and deleted
+/// products are left out.
+/// </summary>
 public interface IProductCatalog
 {
     Task<PagedResult<ProductModel>> SearchAsync(
         ProductFilter filter, int page = 1, int pageSize = int.MaxValue, CancellationToken ct = default);
-
-    /// <returns>The product with its related products, or null if it does not exist.</returns>
-    Task<ProductModel?> FindAsync(int id, CancellationToken ct = default);
 
     /// <returns>The product with its related products, or null if the public may not see it.</returns>
     Task<ProductModel?> FindVisibleAsync(int id, CancellationToken ct = default);
@@ -34,18 +34,12 @@ public sealed class ProductCatalog(
         return new PagedResult<ProductModel>(models, total, page, pageSize);
     }
 
-    public async Task<ProductModel?> FindAsync(int id, CancellationToken ct = default)
-    {
-        if (await products.FindAsync(id, ct) is not { } product) return null;
-        var model = mapper.ToModel(product);
-        await pricing.AddOfferPricesAsync([model, .. model.Children], ct);
-        return model;
-    }
-
     public async Task<ProductModel?> FindVisibleAsync(int id, CancellationToken ct = default)
     {
-        if (await FindAsync(id, ct) is not { Published: true, Deleted: false } model) return null;
+        if (await products.FindAsync(id, ct) is not { Published: true, Deleted: false } product) return null;
+        var model = mapper.ToModel(product);
         model.Children.RemoveAll(c => !c.Published || c.Deleted);
+        await pricing.AddOfferPricesAsync([model, .. model.Children], ct);
         return model;
     }
 }

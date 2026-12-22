@@ -28,9 +28,6 @@ internal class InMemoryRepository<T> : IRepository<T> where T : Entity
     public Task<T?> FindAsync(int id, CancellationToken ct = default) =>
         Task.FromResult(Items.Find(i => i.Id == id));
 
-    public Task<bool> ExistsAsync(int id, CancellationToken ct = default) =>
-        Task.FromResult(Items.Exists(i => i.Id == id));
-
     public Task<(List<T> Items, int TotalCount)> PageAsync(int page, int pageSize, CancellationToken ct = default) =>
         Task.FromResult((Items.Skip((page - 1) * pageSize).Take(pageSize).ToList(), Items.Count));
 

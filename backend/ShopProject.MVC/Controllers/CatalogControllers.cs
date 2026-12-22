@@ -75,7 +75,7 @@ public class ProductsController(
     public override async Task<IActionResult> Details(int id)
     {
         if (IsOwner) return await base.Details(id);
-        return await catalog.FindAsync(id) is { } product ? View("Detail", product) : NotFound();
+        return await catalog.FindVisibleAsync(id) is { } product ? View("Detail", product) : NotFound();
     }
 
     protected override async Task PrepareFormAsync(ProductModel model)

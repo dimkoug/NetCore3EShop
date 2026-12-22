@@ -44,7 +44,7 @@ public class Product : Entity
     public int Order { get; private set; }
     public bool Published { get; private set; }
 
-    /// <summary>A label for the owner only. The shop does not hide such products yet.</summary>
+    /// <summary>Hides the product from the shop but keeps it for the owner.</summary>
     public bool Deleted { get; private set; }
     public bool Featured { get; private set; }
 

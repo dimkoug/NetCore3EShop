@@ -18,7 +18,6 @@ public interface IRepository<T> where T : Entity
 
     /// <summary>One item with everything that belongs to it, ready to be changed and saved.</summary>
     Task<T?> FindAsync(int id, CancellationToken ct = default);
-    Task<bool> ExistsAsync(int id, CancellationToken ct = default);
     Task<(List<T> Items, int TotalCount)> PageAsync(int page, int pageSize, CancellationToken ct = default);
     void Add(T entity);
     void Remove(T entity);

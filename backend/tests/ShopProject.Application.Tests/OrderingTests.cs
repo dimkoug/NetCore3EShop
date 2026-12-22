@@ -77,6 +77,17 @@ public class OrderingTests
         Assert.Empty(_carts.Items);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task Unpublished_and_deleted_products_cannot_be_added(bool published, bool deleted)
+    {
+        _products.With(new Product(new ProductDetails("Hidden", null, 1, 5m, null, 0, published, deleted, false)));
+
+        await Assert.ThrowsAsync<DomainException>(() => _cartService.AddAsync("s", _products.Items[^1].Id));
+        Assert.Empty(_carts.Items);
+    }
+
     [Fact]
     public async Task Removing_from_a_cart_that_does_not_exist_does_nothing()
     {
