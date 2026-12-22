@@ -15,6 +15,15 @@
 - [ ] API for blog, events and the other content
 - [ ] Delete carts of visitors who never came back
 
+## After the move to React, in this order
+
+- [ ] Finding products: sorting, filters for price and brand, suggestions while typing
+- [ ] Orders and stock: "Your orders", order status, cancelling and returns, stock, saved addresses
+- [ ] Reviews with stars from buyers, approved by the owner
+- [ ] Wish list, save for later, recently viewed, "bought together"
+- [ ] Variants: one product page with a choice of colour and size
+- [ ] Card payments (see above): needs a contract with a payment provider first
+
 ## Security
 
 - [ ] Require two-step sign-in for owners; until then every owner should turn it on

@@ -88,6 +88,12 @@ A new look for the customer shop that the management area can share, visibly dif
 - [ ] Implement. Contrast at least 4.5:1 for text in light and dark, visible focus, respects `prefers-reduced-motion`, no sideways scrolling at 390 px.
 - [ ] Look at every page in a real browser (skill `check-in-browser`) at 390 and 1280 px, light and dark; save the screenshots outside the repository, name the folder in the report. `scripts/check.sh`, commit.
 
+### Task 4b: The new look, with Amazon's structure
+
+The user rejected the look of Task 4 and approved a mockup after amazon.com's structure in the shop's own colours. The components and behaviour of Task 4 stay. New: front page at `/`, list at `/products`, `GET /api/home`, buy box, search within a department. Details are in the task's brief; the lasting description is `frontend/DESIGN.md`.
+
+- [ ] Failing tests, implementation, browser check, commit.
+
 ### Task 5: Management area in React with generic sections
 
 **Files:** Create `frontend/src/manage/ManageApp.tsx` (layout, menu, routes), `sections.ts` (descriptions), `ListPage.tsx`, `FormPage.tsx`, `fields.tsx`, `manageApi.ts`; modify `App.tsx`, `shop.tsx`, `components/Header.tsx`, `pages/AccountPages.tsx`, `nginx.conf` only if needed. Test: `frontend/tests/manage.test.tsx`, `frontend/tests/fakeManageApi.ts`.
