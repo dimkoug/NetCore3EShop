@@ -112,6 +112,9 @@ internal sealed class CountingUnitOfWork : IUnitOfWork
         return Task.CompletedTask;
     }
 
+    /// <summary>Nobody else changes these lists, so once is enough.</summary>
+    public Task<T> RepeatOnConflictAsync<T>(Func<Task<T>> work, CancellationToken ct = default) => work();
+
     /// <summary>Counts as one save: to everyone else it is.</summary>
     public async Task InTransactionAsync(Func<Task> work, CancellationToken ct = default)
     {

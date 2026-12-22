@@ -81,7 +81,7 @@ public sealed class ShoppingCartService(
     public async Task<int> CountAsync(string sessionId, CancellationToken ct = default) =>
         (await carts.FindBySessionAsync(sessionId, ct))?.Items.Sum(i => i.Quantity) ?? 0;
 
-    public async Task AddAsync(string sessionId, int productId, CancellationToken ct = default)
+    public Task AddAsync(string sessionId, int productId, CancellationToken ct = default) => unitOfWork.RepeatOnConflictAsync(async () =>
     {
         if (await products.FindManyAsync([productId], ct) is not [{ Published: true, Deleted: false }])
             throw new DomainException("This product no longer exists.");
@@ -91,7 +91,8 @@ public sealed class ShoppingCartService(
         cart.Add(productId);
         cart.Touch(clock.GetUtcNow().UtcDateTime);
         await unitOfWork.SaveChangesAsync(ct);
-    }
+        return cart;
+    }, ct);
 
     public Task RemoveOneAsync(string sessionId, int productId, CancellationToken ct = default) =>
         ChangeAsync(sessionId, cart =>
@@ -119,7 +120,7 @@ public sealed class ShoppingCartService(
     public Task RedeemAsync(string sessionId, int offerId, bool redeem, CancellationToken ct = default) =>
         ChangeAsync(sessionId, cart => cart.Redeem(offerId, redeem), ct);
 
-    public async Task<string> SignInAsync(string? sessionId, string userId, CancellationToken ct = default)
+    public Task<string> SignInAsync(string? sessionId, string userId, CancellationToken ct = default) => unitOfWork.RepeatOnConflictAsync(async () =>
     {
         var visitor = sessionId is null ? null : await carts.FindBySessionAsync(sessionId, ct);
         if (visitor?.UserId == userId) return visitor.SessionId;
@@ -142,14 +143,15 @@ public sealed class ShoppingCartService(
 
         await unitOfWork.SaveChangesAsync(ct);
         return saved.SessionId;
-    }
+    }, ct);
 
-    private async Task ChangeAsync(string sessionId, Action<ShoppingCart> change, CancellationToken ct)
+    private Task ChangeAsync(string sessionId, Action<ShoppingCart> change, CancellationToken ct) => unitOfWork.RepeatOnConflictAsync(async () =>
     {
-        if (await carts.FindBySessionAsync(sessionId, ct) is not { } cart) return;
+        if (await carts.FindBySessionAsync(sessionId, ct) is not { } cart) return false;
         change(cart);
         await unitOfWork.SaveChangesAsync(ct);
-    }
+        return true;
+    }, ct);
 }
 
 /// <summary>Turns a cart into an order.</summary>
@@ -177,6 +179,14 @@ public sealed class CheckoutService(
 {
     public async Task<int> PlaceOrderAsync(
         string sessionId, OrderModel customer, string? userId = null, CancellationToken ct = default)
+    {
+        // After a conflict the price is worked out and compared again, so nothing is ordered that the customer did not see.
+        var order = await unitOfWork.RepeatOnConflictAsync(() => SaveOrderAsync(sessionId, customer, userId, ct), ct);
+        await notifier.OrderPlacedAsync(new OrderPlaced(order.Id, $"{customer.FirstName} {customer.LastName}", order.Total));
+        return order.Id;
+    }
+
+    private async Task<Order> SaveOrderAsync(string sessionId, OrderModel customer, string? userId, CancellationToken ct)
     {
         var cart = await carts.FindBySessionAsync(sessionId, ct) ?? throw new DomainException("Your cart is empty.");
         if (userId is not null && await customers.FindByUserAsync(userId, ct) is null)
@@ -217,9 +227,7 @@ public sealed class CheckoutService(
             outbox.Add(OrderEmail.Confirmation(order));
             await unitOfWork.SaveChangesAsync(ct);
         }, ct);
-
-        await notifier.OrderPlacedAsync(new OrderPlaced(order.Id, $"{customer.FirstName} {customer.LastName}", order.Total));
-        return order.Id;
+        return order;
     }
 
     /// <summary>The part of the total that the customer's credit covers.</summary>

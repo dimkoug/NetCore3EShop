@@ -31,24 +31,15 @@ public class CartSession(IHttpContextAccessor httpContextAccessor, IServiceScope
     /// <summary>Adds the visitor's cart to the one saved with the account, and continues with that.</summary>
     public async Task SignInAsync(string userId)
     {
-        for (var attempt = 1; ; attempt++)
+        try
         {
-            try
-            {
-                // A scope of its own: after a conflict the carts have to be read again.
-                await using var scope = scopes.CreateAsyncScope();
-                Use(await scope.ServiceProvider.GetRequiredService<IShoppingCartService>().SignInAsync(Known(), userId));
-                return;
-            }
-            catch (DomainException) when (attempt < 3)
-            {
-                // Another request of this customer changed the cart at the same moment.
-            }
-            catch (DomainException e)
-            {
-                logger.LogWarning(e, "The cart of a visitor could not be added to the saved one");
-                return;
-            }
+            // A scope of its own: after a conflict everything is read again, but the account being signed in must stay loaded.
+            await using var scope = scopes.CreateAsyncScope();
+            Use(await scope.ServiceProvider.GetRequiredService<IShoppingCartService>().SignInAsync(Known(), userId));
+        }
+        catch (DomainException e)
+        {
+            logger.LogWarning(e, "The cart of a visitor could not be added to the saved one");
         }
     }
 

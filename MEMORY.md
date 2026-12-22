@@ -20,6 +20,10 @@ of customers, nothing that `git log` or `architecture.md` already tells.
 
 ## Lessons
 
+- **A row version does not cover the rows below it.** Changing the quantity of a cart item leaves the row of its cart alone,
+  so its version stays the same and the next request overwrites the change. `EfUnitOfWork` therefore writes the cart
+  with every change of its items, and `RepeatOnConflictAsync` reads again and repeats. Work inside it must load
+  everything itself: loaded entities are dropped after a conflict.
 - **Counting wrong passwords:** reading, adding one and saving loses counts when guesses arrive together. An attempt is
   taken with one atomic update before the password is checked. No transaction stays open while a password is hashed,
   because waiting requests would use up the database connections.

@@ -50,6 +50,13 @@ public interface IUnitOfWork
     /// <exception cref="DomainException">Something being removed is still in use.</exception>
     Task SaveChangesAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// Does the work again when another request changed the same data at that moment. Every attempt starts with nothing
+    /// loaded, so the work has to read all it needs itself, and may do nothing that a failed save does not undo.
+    /// </summary>
+    /// <exception cref="DomainException">The work itself was refused, or there was a conflict every time.</exception>
+    Task<T> RepeatOnConflictAsync<T>(Func<Task<T>> work, CancellationToken ct = default);
+
     /// <summary>For work that has to save more than once, for example to learn an id. Still all or nothing.</summary>
     Task InTransactionAsync(Func<Task> work, CancellationToken ct = default);
 }

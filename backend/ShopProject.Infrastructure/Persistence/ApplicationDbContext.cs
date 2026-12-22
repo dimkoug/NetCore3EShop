@@ -104,6 +104,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             cart.HasIndex(c => c.UserId).IsUnique();
             cart.HasOne<IdentityUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
             cart.HasMany(c => c.Items).WithOne().HasForeignKey("ShoppingCartId").IsRequired();
+            RowVersion(cart); // counts for the items too, see EfUnitOfWork
         });
         builder.Entity<CartItem>(item =>
         {
@@ -194,7 +195,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     /// <summary>
     /// Refuses a change based on outdated values, so that two orders at the same moment cannot both use the last voucher,
-    /// point or cent of credit. PostgreSQL keeps this version of every row itself.
+    /// point or cent of credit, and no change of a cart overwrites another. PostgreSQL keeps this version of every row itself.
     /// </summary>
     private static void RowVersion<T>(EntityTypeBuilder<T> entity) where T : class =>
         entity.Property<uint>("Version").IsRowVersion();

@@ -2,12 +2,35 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using ShopProject.Application.Abstractions;
 using ShopProject.Domain.Common;
+using ShopProject.Domain.Ordering;
 
 namespace ShopProject.Infrastructure.Persistence;
 
 /// <summary>Saves the changes, and turns conflicts that PostgreSQL finds into messages for the user.</summary>
 internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
 {
+    /// <summary>
+    /// Every conflict means that another request did save, so this many simultaneous changes of one cart all succeed.
+    /// </summary>
+    private const int MaxAttempts = 10;
+
+    public async Task<T> RepeatOnConflictAsync<T>(Func<Task<T>> work, CancellationToken ct = default)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await work();
+            }
+            catch (ConflictException)
+            {
+                // What was loaded is outdated, and changes that were not saved must not be saved with the next attempt.
+                context.ChangeTracker.Clear();
+                if (attempt == MaxAttempts) throw;
+            }
+        }
+    }
+
     public async Task InTransactionAsync(Func<Task> work, CancellationToken ct = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(ct);
@@ -17,13 +40,22 @@ internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
 
     public async Task SaveChangesAsync(CancellationToken ct = default)
     {
+        ChangeCartsWithTheirItems();
         try
         {
             await context.SaveChangesAsync(ct);
         }
         catch (DbUpdateConcurrencyException e)
         {
-            throw new DomainException("Something in your order was changed at the same moment. Check it and try again.", e);
+            throw new ConflictException(e);
+        }
+        // EF puts these two in an exception of its own.
+        catch (Exception e) when (e.GetBaseException() is PostgresException
+        {
+            SqlState: PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.SerializationFailure
+        })
+        {
+            throw new ConflictException(e);
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException
         {
@@ -57,7 +89,18 @@ internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
             SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_ShoppingCarts_UserId"
         })
         {
-            throw new DomainException("You signed in twice at the same moment. Try again.", e);
+            throw new ConflictException(e, "You signed in twice at the same moment. Try again.");
+        }
+        // Both requests added the same product, cart or customer, or the cart was removed when its products had moved.
+        catch (DbUpdateException e) when (e.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_ShoppingCarts_SessionId" or "IX_Customers_UserId"
+        } or PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation, TableName: "ShoppingCartItems"
+        })
+        {
+            throw new ConflictException(e);
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException
         {
@@ -67,4 +110,20 @@ internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
             throw new DomainException("This item is still used by, or refers to, another item that prevents the change.", e);
         }
     }
+
+    /// <summary>
+    /// The version belongs to the row of the cart, and PostgreSQL only renews it when that row is written. So it is
+    /// written whenever an item changes, even if nothing else in the cart does.
+    /// </summary>
+    private void ChangeCartsWithTheirItems()
+    {
+        if (context.ChangeTracker.Entries<CartItem>().All(i => i.State == EntityState.Unchanged)) return;
+        foreach (var cart in context.ChangeTracker.Entries<ShoppingCart>().Where(c => c.State == EntityState.Unchanged))
+            cart.Property(c => c.UpdatedAt).IsModified = true;
+    }
+
+    /// <summary>Another request changed the same data at the same moment. Trying again can help.</summary>
+    private sealed class ConflictException(
+        Exception cause, string message = "Something in your order was changed at the same moment. Check it and try again.")
+        : DomainException(message, cause);
 }

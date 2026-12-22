@@ -70,7 +70,16 @@ public class ShoppingCartController(IShoppingCartService cart, CartSession sessi
 
     public async Task<IActionResult> RemoveFromShoppingCart(int productId, int p = 0)
     {
-        await cart.RemoveOneAsync(session.Id, productId);
+        try
+        {
+            await cart.RemoveOneAsync(session.Id, productId);
+        }
+        catch (DomainException e)
+        {
+            TempData.Alert("danger", e.Message);
+            return RedirectToAction(nameof(Index));
+        }
+
         return Done(p, "Removed from your cart.");
     }
 
