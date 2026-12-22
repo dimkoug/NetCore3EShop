@@ -1,32 +1,65 @@
 @import "tailwindcss";
 
-/* The colours of the MVC shop (wwwroot/css/site.css). */
+/* All design tokens. What they are for is in DESIGN.md. Colours: first light, then dark. */
 @theme {
-    --font-sans: "Commissioner Variable", system-ui, sans-serif;
-    --color-ink: #12312e;
-    --color-spruce: #0b6b5d;
-    --color-spruce-dark: #085247;
-    --color-wall: #f0f5f3;
-    --color-shelf: #c3d1cd;
-    --color-label: #ffd84d;
-    --color-line: #d5dfdc;
-    --color-field: #7f9891;
-    --color-muted: #55706b;
-    --color-danger: #a93226;
+    --font-sans: "Sofia Sans Variable", system-ui, sans-serif;
+    --font-display: "Sofia Sans Extra Condensed Variable", "Arial Narrow", system-ui, sans-serif;
+
+    --text-base: 1.0625rem;
+    --text-title: clamp(2.75rem, 2rem + 3vw, 4.25rem);
+    --text-title--line-height: 0.95;
+    --text-heading: 1.875rem;
+    --text-heading--line-height: 1.05;
+    --text-price: clamp(2.25rem, 1.75rem + 1.6vw, 3rem);
+    --text-price--line-height: 0.9;
+    --text-price-large: clamp(4rem, 2.5rem + 5vw, 7rem);
+    --text-price-large--line-height: 0.85;
+
+    /* The height of buttons and inputs; `dense` lowers it. */
+    --spacing-control: 2.75rem;
+
+    --shadow-over: 0 1.25rem 2.5rem -0.75rem light-dark(rgb(24 32 63 / 0.35), rgb(5 8 20 / 0.8));
+
+    /* Only these colours exist, so that nothing falls outside the design. */
+    --color-*: initial;
+    --color-page: light-dark(#ffffff, #161e38);
+    --color-surface: light-dark(#f0f3f8, #212b4c);
+    --color-line: light-dark(#d3dae6, #3a4670);
+    --color-control: light-dark(#76819f, #7f8dba);
+    --color-ink: light-dark(#18203f, #eef1f9);
+    --color-muted: light-dark(#525c7c, #aeb8d4);
+    --color-action: light-dark(#1f2b5f, #d5ddf8);
+    --color-action-hover: light-dark(#35458a, #ffffff);
+    --color-action-ink: light-dark(#ffffff, #161e38);
+    --color-sheet: light-dark(#e2e8f1, #929ebc);
+    --color-offer: light-dark(#ffa9bc, #ee9bae);
+    --color-paper-ink: #18203f;
+    --color-good: light-dark(#17663f, #7fd6a2);
+    --color-warning: light-dark(#7d4b00, #f0b95b);
+    --color-bad: light-dark(#b3261e, #ffa198);
+    --color-bad-ink: light-dark(#ffffff, #161e38);
 }
 
 @layer base {
-    #root { @apply flex min-h-screen flex-col; }
-    body { @apply bg-white text-ink; }
-    h1 { @apply text-3xl font-bold tracking-tight text-balance sm:text-4xl; }
-    h2 { @apply text-xl font-semibold; }
-    button:not(:disabled) { @apply cursor-pointer; }
-    :focus-visible { @apply outline-3 outline-offset-2 outline-spruce; }
-    header :focus-visible { @apply outline-label; }
+    :root { @apply scroll-pb-16; color-scheme: light dark; }
+    body { @apply bg-page text-ink; }
+    #root { @apply flex min-h-dvh flex-col; }
+    h1 { @apply font-display text-title font-extrabold text-balance wrap-anywhere; }
+    h2 { @apply font-display text-heading font-bold text-balance; }
+    button:not(:disabled, [aria-disabled="true"]) { @apply cursor-pointer; }
+    :focus-visible { @apply outline-3 outline-offset-2 outline-action; }
 }
 
-@utility button { @apply inline-block rounded-md border border-spruce px-4 py-2 font-medium text-spruce hover:bg-spruce hover:text-white disabled:opacity-60; }
-@utility button-primary { @apply inline-block rounded-md bg-spruce px-5 py-2.5 font-medium text-white hover:bg-spruce-dark disabled:opacity-60; }
-@utility text-link { @apply text-spruce underline underline-offset-2 hover:text-spruce-dark; }
-@utility field { @apply mt-1 block w-full rounded-md border border-field bg-white px-3 py-2; }
-@utility price-label { @apply rounded-b bg-label font-bold leading-none tabular-nums; }
+/* For the management area: smaller type and lower controls, but not where fingers have to hit them. */
+@utility dense {
+    --text-title: 2.25rem;
+    --text-heading: 1.5rem;
+    font-size: 0.9375rem;
+    @media (pointer: fine) { --spacing-control: 2.25rem; }
+}
+
+/* The lower edge of paper that was torn off the roll at the counter. */
+@utility torn {
+    padding-bottom: 0.75rem;
+    mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 0.875rem 100%;
+}

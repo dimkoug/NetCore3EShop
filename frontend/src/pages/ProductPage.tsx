@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useApi, type ProductDetails } from "../api";
 import { LoadError } from "../components/LoadError";
-import { Price } from "../components/Price";
-import { Shelf } from "../components/Shelf";
+import { ProductGrid } from "../components/ProductGrid";
+import { ProductSheet } from "../components/ProductSheet";
 import { useShop } from "../shop";
+import { Button } from "../ui/Button";
 import { NotFoundPage } from "./NotFoundPage";
 
 export function ProductPage({ id }: { id: number }) {
@@ -18,43 +19,40 @@ export function ProductPage({ id }: { id: number }) {
     return (
         <>
             <title>{`${product.title} - Asp Core E-shop`}</title>
-            <div className="grid gap-10 md:grid-cols-2">
-                <div>
-                    <div className="flex h-72 items-end justify-center border-b-10 border-shelf bg-wall px-6 pt-8 sm:h-96">
-                        <img src={product.pictures[picture]} alt={product.title} className="h-full max-w-full object-contain object-bottom" />
-                    </div>
-                    <Price product={product} className="-mt-2.5 ml-5 inline-block px-4 py-3 text-3xl" />
+            <div className="grid gap-x-14 gap-y-6 md:grid-cols-[7fr_5fr]">
+                <div className="min-w-0">
+                    <ProductSheet product={product} picture={product.pictures[picture]} alt={product.title} large />
                     {product.pictures.length > 1 && (
                         <div className="mt-4 flex flex-wrap gap-3">
                             {product.pictures.map((address, i) => (
                                 <button key={address} type="button" aria-label={`Show picture ${i + 1}`} aria-pressed={i === picture}
-                                    onClick={() => setPicture(i)} className="border-b-4 border-transparent bg-wall p-2 aria-pressed:border-spruce">
-                                    <img src={address} alt="" className="size-14 object-contain" />
+                                    onClick={() => setPicture(i)} className="border-b-4 border-transparent bg-sheet p-2 aria-pressed:border-action">
+                                    <img src={address} alt="" className="size-16 object-contain" />
                                 </button>
                             ))}
                         </div>
                     )}
                 </div>
-                <div>
-                    <p className="text-muted">{product.brand}</p>
+                <div className="min-w-0">
                     <h1>{product.title}</h1>
-                    {product.description && <p className="mt-4 max-w-prose whitespace-pre-line">{product.description}</p>}
+                    <p className="mt-2 text-lg text-muted">{product.brand}</p>
+                    {product.description && <p className="mt-6 max-w-prose text-lg wrap-break-word whitespace-pre-line">{product.description}</p>}
+                    <Button type="button" variant="primary" className="mt-8 w-full text-lg sm:w-auto sm:px-10" onClick={() => addToCart(product)}>Add to cart</Button>
                     {product.features.length > 0 && (
-                        <dl className="mt-6 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1">
+                        <dl className="mt-10 divide-y divide-line border-y border-line">
                             {product.features.map(({ name, value }) => (
-                                <div key={name + value} className="contents">
-                                    <dt className="text-muted">{name}</dt><dd className="font-medium">{value}</dd>
+                                <div key={name + value} className="flex justify-between gap-6 py-2">
+                                    <dt className="text-muted">{name}</dt><dd className="min-w-0 text-right font-semibold wrap-break-word">{value}</dd>
                                 </div>
                             ))}
                         </dl>
                     )}
-                    <button type="button" className="button-primary mt-8" onClick={() => addToCart(product)}>Add to cart</button>
                 </div>
             </div>
             {product.related.length > 0 && (
-                <section className="mt-14">
+                <section className="mt-16">
                     <h2 className="mb-5">Goes well with it</h2>
-                    <Shelf products={product.related} />
+                    <ProductGrid products={product.related} />
                 </section>
             )}
         </>

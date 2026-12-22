@@ -160,7 +160,8 @@ The repository tells the agent what it needs in small pieces, each loaded only w
 ## Front ends
 
 **React shop** (`frontend/`): React, TypeScript and Tailwind CSS. Vite bundles it while the image is built; nginx serves the
-files and forwards `/api` and pictures. Colours and shared styles are in `src/styles.css`.
+files and forwards `/api` and pictures. How it looks and why is in `DESIGN.md`; colours and type sizes are in
+`src/styles.css`. The typeface Sofia Sans, with Greek letters, comes with the shop.
 
 **MVC shop** (`backend/ShopProject.MVC`): Bootstrap 5.3, Bootstrap Icons and the Commissioner typeface are served from `backend/ShopProject.MVC/wwwroot/lib`; there is no
 build step. The theme is `wwwroot/css/site.css`. jQuery is only loaded on pages that validate forms, and stays on 3.7

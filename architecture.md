@@ -324,6 +324,8 @@ image is built.
 - `src/api.ts` is the only file that talks to the API. `useApi` loads what a page shows.
 - `src/shop.tsx` holds what all pages share: cart, sign-in and the last message.
 - `src/pages` has one component per page, `src/components` what they share.
+- `src/ui` has the building blocks without any knowledge of the shop, such as buttons, fields and tables, for the shop and
+  for the management area to come. `DESIGN.md` says when to use which.
 - Search, filters and page number are in the address, so results can be shared and the back button works.
 
 ## MVC front end

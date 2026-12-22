@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ApiError, request, type Cart } from "../api";
 import { deliveries, DeliveryAndPayment, payments } from "../components/CartOptions";
 import { CartTotals } from "../components/CartTotals";
-import { Field, FormError } from "../components/Form";
 import { messageOf, useShop } from "../shop";
+import { Button, ButtonLink, TextLink } from "../ui/Button";
+import { Field, FormError } from "../ui/Field";
+import { PageHeader } from "../ui/PageHeader";
 
 const titles = { account: "Account", address: "Address", delivery: "Delivery", review: "Review" };
 type Step = keyof typeof titles;
@@ -55,9 +57,9 @@ export function CheckoutPage() {
     }
 
     return (
-        <div className="mx-auto max-w-2xl">
+        <div>
             <title>Checkout - Asp Core E-shop</title>
-            <h1 className="mb-4">Checkout</h1>
+            <PageHeader title="Checkout" />
             <Steps current={step} signedIn={!!session} />
             {step === "account" && <AccountStep onGuest={() => setGuest(true)} />}
             {step === "address" && (
@@ -68,18 +70,22 @@ export function CheckoutPage() {
             )}
             {step === "delivery" && (
                 <Section title="Delivery and payment">
-                    <DeliveryAndPayment cart={cart} />
-                    <CartTotals cart={cart} />
-                    <div className="flex gap-3">
-                        <button type="button" className="button-primary" onClick={() => navigate("?step=review")}>Continue</button>
-                        <Link to="?step=address" className="button">Back</Link>
-                    </div>
+                    <TwoColumns>
+                        <DeliveryAndPayment cart={cart} />
+                        <div className="space-y-6">
+                            <CartTotals cart={cart} />
+                            <div className="flex justify-end gap-3">
+                                <ButtonLink to="?step=address">Back</ButtonLink>
+                                <Button type="button" variant="primary" onClick={() => navigate("?step=review")}>Continue</Button>
+                            </div>
+                        </div>
+                    </TwoColumns>
                 </Section>
             )}
             {step === "review" && (
                 <ReviewStep cart={cart} details={details!}>
                     <FormError message={error} />
-                    <button type="button" className="button-primary" disabled={busy} onClick={placeOrder}>Place order</button>
+                    <Button type="button" variant="primary" className="w-full" busy={busy} onClick={placeOrder}>Place order</Button>
                 </ReviewStep>
             )}
         </div>
@@ -89,10 +95,10 @@ export function CheckoutPage() {
 function Steps({ current, signedIn }: { current: Step; signedIn: boolean }) {
     const steps = (Object.keys(titles) as Step[]).filter(step => step !== "account" || !signedIn);
     return (
-        <ol aria-label="Checkout steps" className="mb-8 flex list-inside list-decimal flex-wrap gap-x-3 gap-y-2 text-muted sm:gap-x-6">
-            {steps.map(step => (
+        <ol aria-label="Checkout steps" className="mb-10 grid auto-cols-fr grid-flow-col gap-1.5">
+            {steps.map((step, i) => (
                 <li key={step} aria-current={step === current ? "step" : undefined}
-                    className={step === current ? "border-b-2 border-spruce font-bold text-ink" : ""}>{titles[step]}</li>
+                    className={`border-t-4 pt-2 [counter-increment:step] before:mr-1.5 before:content-[counter(step)] ${i > steps.indexOf(current) ? "border-line text-muted" : "border-action"} ${step === current ? "font-bold" : ""}`}>{titles[step]}</li>
             ))}
         </ol>
     );
@@ -114,15 +120,15 @@ function AccountStep({ onGuest }: { onGuest: () => void }) {
     const origin = { from: "/checkout" };
     return (
         <Section title="How do you want to order?">
-            <div className="space-y-3">
+            <div className="max-w-prose space-y-4">
                 <p>As a guest you only need an address. Guests do not collect points or cashback.</p>
-                <button type="button" className="button-primary" onClick={onGuest}>Continue as guest</button>
+                <Button type="button" variant="primary" onClick={onGuest}>Continue as guest</Button>
             </div>
-            <div className="space-y-3 border-t border-line pt-6">
+            <div className="max-w-prose space-y-4 border-t border-line pt-6">
                 <p>With an account you collect points, and can use your credit and the offers for your account.</p>
                 <div className="flex flex-wrap gap-3">
-                    <Link to="/sign-in" state={origin} className="button">Sign in to your account</Link>
-                    <Link to="/register" state={origin} className="button">Create an account</Link>
+                    <ButtonLink to="/sign-in" state={origin}>Sign in to your account</ButtonLink>
+                    <ButtonLink to="/register" state={origin}>Create an account</ButtonLink>
                 </div>
             </div>
         </Section>
@@ -138,8 +144,8 @@ function AddressStep({ details, onDone }: { details: Details; onDone: (typed: De
     const field = (name: string) => ({ name, defaultValue: details[name] });
     return (
         <Section title="Address">
-            <form onSubmit={onSubmit}>
-                <div className="grid gap-4 sm:grid-cols-2">
+            <form onSubmit={onSubmit} className="max-w-2xl">
+                <div className="grid gap-5 sm:grid-cols-2">
                     <Field label="First name" {...field("firstName")} autoComplete="given-name" />
                     <Field label="Last name" {...field("lastName")} autoComplete="family-name" />
                     <Field label="Email" {...field("email")} type="email" autoComplete="email" />
@@ -151,7 +157,7 @@ function AddressStep({ details, onDone }: { details: Details; onDone: (typed: De
                     <Field label="State" {...field("state")} autoComplete="address-level1" optional />
                     <Field label="Country" {...field("country")} autoComplete="country-name" />
                 </div>
-                <button className="button-primary mt-8">Continue</button>
+                <Button variant="primary" className="mt-8">Continue</Button>
             </form>
         </Section>
     );
@@ -164,36 +170,44 @@ function ReviewStep({ cart, details, children }: { cart: Cart; details: Details;
     ].filter(Boolean);
     return (
         <Section title="Check your order">
-            <div className="grid gap-6 sm:grid-cols-2">
-                <div>
-                    <address className="mb-2 not-italic">{address.map((line, i) => <div key={i}>{line}</div>)}</address>
-                    <Link to="?step=address" className="text-link">Change address</Link>
+            <TwoColumns>
+                <div className="space-y-6">
+                    <ul className="divide-y divide-line border-y border-line font-semibold">
+                        {cart.lines.map(line => <li key={line.productId} className="py-2 wrap-break-word">{`${line.quantity} × ${line.title}`}</li>)}
+                    </ul>
+                    <p><TextLink to="/cart">Change products or codes</TextLink></p>
+                    <div className="grid gap-6 sm:grid-cols-2">
+                        <div className="min-w-0">
+                            <address className="mb-2 wrap-anywhere not-italic">{address.map((line, i) => <div key={i}>{line}</div>)}</address>
+                            <TextLink to="?step=address">Change address</TextLink>
+                        </div>
+                        <div>
+                            <p>{`${deliveries[cart.deliveryMethod]} delivery`}</p>
+                            <p className="mb-2">{payments[cart.payment]}</p>
+                            <TextLink to="?step=delivery">Change delivery or payment</TextLink>
+                        </div>
+                    </div>
                 </div>
-                <div>
-                    <p>{`${deliveries[cart.deliveryMethod]} delivery`}</p>
-                    <p className="mb-2">{payments[cart.payment]}</p>
-                    <Link to="?step=delivery" className="text-link">Change delivery or payment</Link>
-                </div>
-            </div>
-            <ul className="divide-y divide-line border-y border-line">
-                {cart.lines.map(line => <li key={line.productId} className="py-2">{`${line.quantity} × ${line.title}`}</li>)}
-            </ul>
-            <CartTotals cart={cart} />
-            <p><Link to="/cart" className="text-link">Change products or codes</Link></p>
-            {children}
+                <div className="space-y-6"><CartTotals cart={cart} />{children}</div>
+            </TwoColumns>
         </Section>
     );
+}
+
+/** What was chosen, and beside it the total with the way forward. */
+function TwoColumns({ children }: { children: ReactNode }) {
+    return <div className="grid items-start gap-x-14 gap-y-8 lg:grid-cols-[1fr_22rem] lg:[&>:last-child]:bg-surface lg:[&>:last-child]:p-6">{children}</div>;
 }
 
 export function OrderPlacedPage() {
     const id = (useLocation().state as { id?: number } | null)?.id;
     if (!id) return <Navigate to="/" replace />;
     return (
-        <div className="mx-auto max-w-md py-8 text-center">
+        <>
             <title>Order placed - Asp Core E-shop</title>
-            <h1>Thank you!</h1>
-            <p className="my-6">{`Your order number is ${id}.`}</p>
-            <Link to="/" className="button-primary">Continue shopping</Link>
-        </div>
+            <PageHeader title="Thank you!" />
+            <p className="mb-8 font-display text-heading font-bold">{`Your order number is ${id}.`}</p>
+            <ButtonLink to="/" variant="primary">Continue shopping</ButtonLink>
+        </>
     );
 }

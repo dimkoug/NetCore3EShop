@@ -1,8 +1,13 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { useApi, type Category, type Filter, type ProductList } from "../api";
 import { LoadError } from "../components/LoadError";
-import { Shelf } from "../components/Shelf";
+import { ProductGrid } from "../components/ProductGrid";
+import { Button } from "../ui/Button";
+import { EmptyState } from "../ui/EmptyState";
+import { Choice } from "../ui/Field";
+import { PageHeader } from "../ui/PageHeader";
+import { Pager } from "../ui/Pager";
 import { NotFoundPage } from "./NotFoundPage";
 
 /** All products, search results or one category. What is shown is in the address, so it can be shared and bookmarked. */
@@ -31,27 +36,15 @@ export function CatalogPage({ categoryId }: { categoryId?: number }) {
         setParams(next);
     }
 
-    function pageLink(page: number) {
-        const next = new URLSearchParams(params);
-        next.set("page", String(page));
-        return `?${next}`;
-    }
-
     return (
         <>
-            {categoryId ? <CategoryTitle id={categoryId} /> : <><title>{`${title} - Asp Core E-shop`}</title><h1>{title}</h1></>}
-            <div className="mt-8 grid gap-8 lg:grid-cols-[12rem_1fr]">
+            {categoryId ? <CategoryTitle id={categoryId} /> : <><title>{`${title} - Asp Core E-shop`}</title><PageHeader title={title} /></>}
+            <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[12rem_1fr]">
                 <Filters filters={filters.data} chosen={chosen} toggle={toggle} />
-                <section aria-label="Products" aria-busy={products.loading} className={products.loading && data ? "opacity-60" : ""}>
-                    {data?.items.length === 0 && <p>No products found. Try another word or fewer filters.</p>}
-                    {data && <Shelf products={data.items} />}
-                    {data && data.totalPages > 1 && (
-                        <nav aria-label="Pages" className="mt-10 flex items-center justify-center gap-5">
-                            {data.page > 1 && <Link className="button" to={pageLink(data.page - 1)}>Previous</Link>}
-                            <span>Page {data.page} of {data.totalPages}</span>
-                            {data.page < data.totalPages && <Link className="button" to={pageLink(data.page + 1)}>Next</Link>}
-                        </nav>
-                    )}
+                <section aria-label="Products" aria-busy={products.loading} className={`min-w-0 ${products.loading && data ? "opacity-60" : ""}`}>
+                    {data?.items.length === 0 && <EmptyState title="No products found">Try another word or fewer filters.</EmptyState>}
+                    {data && <ProductGrid products={data.items} />}
+                    {data && <Pager page={data.page} totalPages={data.totalPages} />}
                 </section>
             </div>
         </>
@@ -61,7 +54,7 @@ export function CatalogPage({ categoryId }: { categoryId?: number }) {
 function CategoryTitle({ id }: { id: number }) {
     const { data } = useApi<Category[]>("/categories");
     const title = data && find(data, id)?.title;
-    return <>{title && <title>{`${title} - Asp Core E-shop`}</title>}<h1 className="min-h-10">{title}</h1></>;
+    return <>{title && <title>{`${title} - Asp Core E-shop`}</title>}<PageHeader title={title ?? "\u00a0"} /></>;
 }
 
 function find(categories: Category[], id: number): Category | undefined {
@@ -78,18 +71,15 @@ function Filters({ filters = [], chosen, toggle }: FiltersProps) {
     const [open, setOpen] = useState(false);
     return (
         <div>
-            <button type="button" className="button lg:hidden" aria-expanded={open} aria-controls="filters" onClick={() => setOpen(!open)}>
+            <Button type="button" className="lg:hidden" aria-expanded={open} aria-controls="filters" onClick={() => setOpen(!open)}>
                 Filters{chosen.length > 0 && ` (${chosen.length})`}
-            </button>
-            <div id="filters" className={`mt-5 space-y-5 lg:mt-0 lg:block ${open ? "" : "hidden"}`}>
+            </Button>
+            <div id="filters" className={`mt-5 grid-cols-2 items-start gap-6 sm:grid-cols-3 lg:mt-0 lg:grid lg:grid-cols-1 ${open ? "grid" : "hidden"}`}>
                 {filters.map(filter => (
-                    <fieldset key={filter.title}>
-                        <legend className="mb-1 font-semibold">{filter.title}</legend>
+                    <fieldset key={filter.title} className="min-w-0">
+                        <legend className="mb-1 text-lg font-bold">{filter.title}</legend>
                         {filter.values.map(value => (
-                            <label key={value} className="flex items-center gap-2 py-0.5">
-                                <input type="checkbox" checked={chosen.includes(value)} onChange={() => toggle(value)} className="size-4 accent-spruce" />
-                                {value}
-                            </label>
+                            <Choice key={value} type="checkbox" checked={chosen.includes(value)} onChange={() => toggle(value)}>{value}</Choice>
                         ))}
                     </fieldset>
                 ))}

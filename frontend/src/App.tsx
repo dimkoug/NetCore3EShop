@@ -20,7 +20,7 @@ export function App() {
         <ShopProvider>
             <Header />
             <Notice />
-            <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+            <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-16 sm:px-8 sm:pt-8">
                 <Routes>
                     <Route index element={<CatalogPage />} />
                     <Route path="category/:id" element={<ById page={id => <CatalogPage key={id} categoryId={id} />} />} />
@@ -36,8 +36,8 @@ export function App() {
                     <Route path="*" element={<NotFoundPage />} />
                 </Routes>
             </main>
-            <footer className="mt-12 border-t border-line text-muted">
-                <p className="mx-auto max-w-6xl px-4 py-6">Asp Core E-shop</p>
+            <footer className="bg-surface text-muted">
+                <p className="mx-auto max-w-7xl px-4 py-6 sm:px-8">Asp Core E-shop</p>
             </footer>
         </ShopProvider>
     );

@@ -35,3 +35,5 @@ of customers, nothing that `git log` or `architecture.md` already tells.
 - **A test that never failed proves little.** Several tests passed without the code they were written for. Take the fix
   out for a moment and see the test fail.
 - **PgBouncer hides sessions.** `LISTEN` and session locks need the direct connection to PostgreSQL.
+- **The browser check runs out of guest orders.** The API takes only a few orders per hour without an account, so a
+  script that is repeated ends in 429 on "Place order". `scripts/preview.sh down` and `up` starts the count anew.

@@ -9,7 +9,7 @@ const rules: [text: string, pattern: RegExp][] = [
     ["A symbol", /[^A-Za-z0-9]/],
 ];
 const labels = ["Very weak", "Weak", "Fair", "Good", "Strong"];
-const colours = ["bg-danger", "bg-danger", "bg-amber-600", "bg-spruce", "bg-spruce"];
+const colours = ["bg-bad", "bg-bad", "bg-warning", "bg-good", "bg-good"];
 
 /** Rates the password in the browser; it is not sent anywhere for this. */
 export function PasswordStrength({ password, email }: { password: string; email: string }) {
@@ -26,17 +26,17 @@ export function PasswordStrength({ password, email }: { password: string; email:
     return (
         <div>
             <div className="mb-1 grid grid-cols-4 gap-1" aria-hidden="true">
-                {[1, 2, 3, 4].map(n => <span key={n} className={`h-1.5 rounded ${result && n <= filled ? colours[result.score] : "bg-line"}`} />)}
+                {[1, 2, 3, 4].map(n => <span key={n} className={`h-1.5 ${result && n <= filled ? colours[result.score] : "bg-line"}`} />)}
             </div>
             <p aria-live="polite" className="min-h-6 font-medium">
                 {result && `${labels[result.score]}. ${result.score < 3 ? result.feedback.warning : ""}`.trim()}
             </p>
-            <ul className="text-sm">
+            <ul className="text-[0.9em]">
                 {rules.map(([text, pattern]) => {
                     const met = pattern.test(password);
                     return (
                         <li key={text} data-met={met}
-                            className={met ? "text-spruce before:mr-2 before:content-['✓']" : "text-muted before:mr-2 before:content-['•']"}>{text}</li>
+                            className={met ? "text-good before:mr-2 before:content-['✓']" : "text-muted before:mr-2 before:content-['•']"}>{text}</li>
                     );
                 })}
             </ul>
