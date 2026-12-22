@@ -27,14 +27,6 @@ public sealed class ApiSignInManager(
         UserManager.GetUserId(principal), principal.FindFirstValue(Options.ClaimsIdentity.SecurityStampClaimType),
         principal.FindFirstValue(EndedSessions.Claim));
 
-    /// <summary>Counts wrong codes, which the base class does only for those of the authenticator app.</summary>
-    public override async Task<SignInResult> TwoFactorRecoveryCodeSignInAsync(string recoveryCode)
-    {
-        var result = await base.TwoFactorRecoveryCodeSignInAsync(recoveryCode);
-        if (!result.Succeeded && await GetTwoFactorAuthenticationUserAsync() is { } user) await UserManager.AccessFailedAsync(user);
-        return result;
-    }
-
     /// <summary>Apps show a code in groups, and people type it that way.</summary>
     public static string PlainCode(string code) => code.Replace(" ", "").Replace("-", "");
 

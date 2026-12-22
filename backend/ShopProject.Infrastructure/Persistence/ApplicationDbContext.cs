@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ShopProject.Domain.Catalog;
 using ShopProject.Domain.Content;
@@ -51,6 +52,14 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        // Only ShopUserManager writes these two, straight in the database. Identity saves whole accounts, and would put back
+        // the count from before the latest wrong guesses.
+        builder.Entity<IdentityUser>(user =>
+        {
+            user.Property(u => u.AccessFailedCount).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+            user.Property(u => u.LockoutEnd).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+        });
 
         // Finds a text anywhere in a title or description without reading every product.
         builder.HasPostgresExtension("pg_trgm");

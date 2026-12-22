@@ -123,7 +123,7 @@ an owner.
 | `GET /api/account/security` | Whether two-step sign-in is on, and how many recovery codes are left |
 | `PUT /api/account/security/password` `{"currentPassword", "newPassword"}` | New password. Answers with new tokens, as all others stop working |
 | `POST /api/account/security/email` `{"newEmail", "password"}`, `POST .../email/confirm` `{"userId", "email", "code"}` | Email a link to the new address; change it with the values in the link, without a token |
-| `POST /api/account/security/authenticator`, `POST .../two-factor` `{"code", "password"}` | Key for an authenticator app; turn two-step sign-in on with a code from it. Answers with recovery codes and new tokens |
+| `POST /api/account/security/authenticator` `{"password"}`, `POST .../two-factor` `{"code", "password"}` | Key for an authenticator app; turn two-step sign-in on with a code from it. Answers with recovery codes and new tokens |
 | `DELETE /api/account/security/two-factor`, `POST .../recovery-codes` `{"password"}` | Turn it off, which answers with new tokens; replace the recovery codes |
 | `GET /api/account/security/personal-data`, `DELETE /api/account/security` `{"password"}` | What is stored about the account; delete it |
 | `POST /api/auth/register`, `POST /api/auth/login` `{"email": "...", "password": "..."}` | Account; access token for an hour and refresh token. With two-step sign-in also `code` or `recoveryCode`; without one the answer is 401 with the `reason` `code-required`, or `code-wrong` |

@@ -47,6 +47,8 @@ public class AccountSecurityController(
     ShopUserManager userManager, ApiSignInManager signInManager, IEmailOutbox outbox, IUnitOfWork unitOfWork,
     EmailSettings email, RequestLimits limits) : ControllerBase
 {
+    /// <summary>How authenticator apps list the account.</summary>
+    private const string ShopName = "Asp Core E-shop";
     private const int RecoveryCodes = 10;
 
     [HttpGet]
@@ -102,13 +104,13 @@ public class AccountSecurityController(
 
     /// <summary>The key for the authenticator app, as text and as the address in a QR code. The same until it is in use.</summary>
     [HttpPost("authenticator")]
-    public async Task<AuthenticatorModel> SetUpAuthenticator()
+    public async Task<AuthenticatorModel> SetUpAuthenticator(PasswordRequest request)
     {
         var user = await UserAsync();
         if (user.TwoFactorEnabled) throw AlreadyOn();
+        await CheckPasswordAsync(user, request.Password);
         var key = await userManager.PrepareAuthenticatorKeyAsync(user);
-        // The name that the MVC shop gives as well, so that the app does not list one account under two names.
-        var shop = UrlEncoder.Default.Encode("ShopProject.MVC");
+        var shop = UrlEncoder.Default.Encode(ShopName);
         return new AuthenticatorModel(
             string.Join(' ', key.Chunk(4).Select(part => new string(part))).ToLowerInvariant(),
             $"otpauth://totp/{shop}:{UrlEncoder.Default.Encode(user.Email!)}?secret={key}&issuer={shop}&digits=6");
@@ -124,10 +126,14 @@ public class AccountSecurityController(
         await CheckCodeAsync(user, request.Code);
         await CheckPasswordAsync(user, request.Password);
 
-        var codes = await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodes);
-        Check(await userManager.SetTwoFactorEnabledAsync(user, true));
+        IReadOnlyList<string> codes = [];
+        await unitOfWork.InTransactionAsync(async () =>
+        {
+            codes = await ReplaceRecoveryCodesAsync(user);
+            Check(await userManager.SetTwoFactorEnabledAsync(user, true));
+        });
         var tokens = await RenewAsync(user);
-        return new TwoFactorOnModel([.. codes!], tokens.TokenType, tokens.AccessToken, tokens.ExpiresIn, tokens.RefreshToken);
+        return new TwoFactorOnModel(codes, tokens.TokenType, tokens.AccessToken, tokens.ExpiresIn, tokens.RefreshToken);
     }
 
     /// <summary>Ends all other sign-ins. Turning it on again starts with a new key: the phone with the old one may be lost.</summary>
@@ -137,8 +143,11 @@ public class AccountSecurityController(
         var user = await UserAsync();
         if (!user.TwoFactorEnabled) throw NotOn();
         await CheckPasswordAsync(user, request.Password);
-        Check(await userManager.SetTwoFactorEnabledAsync(user, false));
-        Check(await userManager.ResetAuthenticatorKeyAsync(user));
+        await unitOfWork.InTransactionAsync(async () =>
+        {
+            Check(await userManager.SetTwoFactorEnabledAsync(user, false));
+            Check(await userManager.ResetAuthenticatorKeyAsync(user));
+        });
         return await RenewAsync(user);
     }
 
@@ -149,7 +158,7 @@ public class AccountSecurityController(
         var user = await UserAsync();
         if (!user.TwoFactorEnabled) throw NotOn();
         await CheckPasswordAsync(user, request.Password);
-        return new RecoveryCodesModel([.. (await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodes))!]);
+        return new RecoveryCodesModel(await ReplaceRecoveryCodesAsync(user));
     }
 
     /// <summary>What the account holds about its owner, for downloading. Without keys, which a stolen token could then read.</summary>
@@ -175,7 +184,10 @@ public class AccountSecurityController(
         return NoContent();
     }
 
-    private async Task<IdentityUser> UserAsync() => (await userManager.GetUserAsync(User))!;
+    private async Task<IdentityUser> UserAsync() => await userManager.GetUserAsync(User) ?? throw new AccountGoneException();
+
+    private async Task<IReadOnlyList<string>> ReplaceRecoveryCodesAsync(IdentityUser user) =>
+        [.. await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodes) ?? throw ChangedMeanwhile()];
 
     private Task<AccessTokenResponse> RenewAsync(IdentityUser user) =>
         signInManager.CreateTokensAsync(user, User.FindFirstValue(EndedSessions.Claim));
@@ -192,19 +204,19 @@ public class AccountSecurityController(
 
     private async Task CheckCodeAsync(IdentityUser user, string code)
     {
-        if (await userManager.IsLockedOutAsync(user)) throw Locked();
         if (await userManager.VerifyTwoFactorTokenAsync(
                 user, userManager.Options.Tokens.AuthenticatorTokenProvider, ApiSignInManager.PlainCode(code))) return;
-        await userManager.AccessFailedAsync(user);
         throw await userManager.IsLockedOutAsync(user) ? Locked() : new DomainException("This code is not right.");
     }
 
     private static DomainException Locked() => new("Too many wrong attempts. Try again in five minutes.");
+    private static DomainException ChangedMeanwhile() => new("Your account was changed at the same moment. Try again.");
     private static DomainException AlreadyOn() => new("Two-step sign-in is already on.");
     private static DomainException NotOn() => new("Two-step sign-in is not on.");
 
     private static void Check(IdentityResult result)
     {
+        if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure))) throw ChangedMeanwhile();
         if (!result.Succeeded) throw new DomainException(string.Join(' ', result.DistinctErrors().Select(e => e.Description)));
     }
 }

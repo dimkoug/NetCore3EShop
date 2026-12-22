@@ -7,6 +7,8 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +29,7 @@ public class ApiAccountTests(ShopFixture shop)
     private const string Locked = "Too many wrong attempts";
 
     private readonly string _email = $"{Guid.NewGuid():N}@example.com";
-    private readonly HttpClient _api = shop.ApiClient();
+    private HttpClient _api = shop.ApiClient();
 
     // Signing in
 
@@ -128,6 +130,7 @@ public class ApiAccountTests(ShopFixture shop)
 
     [Theory]
     [InlineData("PUT", "/password", false), InlineData("POST", "/email", false), InlineData("POST", "/two-factor", false)]
+    [InlineData("POST", "/authenticator", false)]
     [InlineData("DELETE", "/two-factor", true), InlineData("POST", "/recovery-codes", true), InlineData("DELETE", "", false)]
     public async Task Changes_need_the_password_and_guessing_it_locks_the_account(string method, string path, bool twoFactor)
     {
@@ -147,17 +150,89 @@ public class ApiAccountTests(ShopFixture shop)
     }
 
     /// <summary>Such an account can only come from a sign-in through another site.</summary>
-    [Fact]
-    public async Task An_account_without_a_password_is_told_to_set_one()
+    [Theory]
+    [InlineData("PUT", "/password", false), InlineData("POST", "/email", false), InlineData("POST", "/authenticator", false)]
+    [InlineData("POST", "/two-factor", false), InlineData("DELETE", "/two-factor", true), InlineData("POST", "/recovery-codes", true)]
+    [InlineData("DELETE", "", false)]
+    public async Task An_account_without_a_password_is_told_to_set_one(string method, string path, bool twoFactor)
     {
-        var tokens = await RegisterAsync();
+        JsonElement tokens;
+        string key;
+        if (twoFactor) (tokens, key, _) = await WithTwoFactorAsync();
+        else key = await KeyAsync(tokens = await RegisterAsync());
         await shop.QueryAsync(db => db.Users.Where(u => u.Email == _email)
             .ExecuteUpdateAsync(set => set.SetProperty(u => u.PasswordHash, (string?)null)));
 
-        foreach (var (method, path) in new[] { ("PUT", "/password"), ("POST", "/email"), ("DELETE", "") })
-            await AssertRefusedAsync("has no password yet", await SendAsync(method, path, tokens, Body(path)));
+        await AssertRefusedAsync("has no password yet", await SendAsync(method, path, tokens, Body(path, code: CodeFor(key))));
 
         Assert.Equal(0, (await UserAsync()).AccessFailedCount);
+    }
+
+    // Two things at the same moment
+
+    /// <summary>The account disappears after its token was found to be good.</summary>
+    [Theory, MemberData(nameof(Endpoints))]
+    public async Task An_account_that_was_just_deleted_is_no_longer_signed_in(string method, string path)
+    {
+        var tokens = await RegisterAsync();
+        await using var api = shop.Api.WithWebHostBuilder(web => web.ConfigureTestServices(services =>
+            services.Configure<MvcOptions>(o => o.Filters.Add(new BeforeAction(() =>
+                shop.QueryAsync(db => db.Users.Where(u => u.Email == _email).ExecuteDeleteAsync()))))));
+        _api = AccountHooks.Client(api);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(method, path, tokens, Body(path))).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("POST", "/two-factor", false, "ReplaceCodesAsync"), InlineData("POST", "/two-factor", false, "SetTwoFactorEnabledAsync")]
+    [InlineData("DELETE", "/two-factor", true, "SetTwoFactorEnabledAsync"), InlineData("DELETE", "/two-factor", true, "SetAuthenticatorKeyAsync")]
+    [InlineData("POST", "/recovery-codes", true, "ReplaceCodesAsync")]
+    public async Task When_a_step_fails_nothing_has_changed(string method, string path, bool twoFactor, string step)
+    {
+        JsonElement tokens;
+        string key;
+        if (twoFactor) (tokens, key, _) = await WithTwoFactorAsync();
+        else key = await KeyAsync(tokens = await RegisterAsync());
+        var before = (await GetAsync(Security, tokens)).GetRawText();
+        // Makes Identity believe that somebody else has just saved the account.
+        var hooks = new AccountHooks
+        {
+            Storing = async (name, user, db) =>
+            {
+                if (name == step) await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(set => set.SetProperty(u => u.ConcurrencyStamp, "other"));
+            }
+        };
+        await using var api = hooks.Host(shop.Api);
+        _api = AccountHooks.Client(api);
+
+        await AssertRefusedAsync("Try again", await SendAsync(method, path, tokens, Body(path, code: CodeFor(key))));
+
+        Assert.Equal(before, (await GetAsync(Security, tokens)).GetRawText());
+    }
+
+    [Fact]
+    public async Task Asking_twice_at_once_for_the_first_key_gives_the_same_one()
+    {
+        var tokens = await RegisterAsync();
+        var both = new TaskCompletionSource();
+        var arrived = 0;
+        var hooks = new AccountHooks
+        {
+            // Both have found no key and are about to store one.
+            Storing = async (_, _, _) =>
+            {
+                if (Interlocked.Increment(ref arrived) == 2) both.SetResult();
+                await both.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            }
+        };
+        await using var api = hooks.Host(shop.Api);
+        _api = AccountHooks.Client(api);
+
+        var keys = await Task.WhenAll(KeyAsync(tokens), KeyAsync(tokens));
+
+        Assert.Equal(2, arrived);
+        Assert.Equal(keys[0], keys[1]);
+        Assert.Equal(keys[0], await KeyAsync(tokens));
     }
 
     // Password
@@ -191,19 +266,49 @@ public class ApiAccountTests(ShopFixture shop)
 
     // Two-step sign-in
 
+    /// <summary>Whoever knew the old password may have seen it.</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task A_key_that_is_not_in_use_is_dropped_with_the_old_password(bool reset)
+    {
+        var tokens = await RegisterAsync();
+        var key = await KeyAsync(tokens);
+
+        if (reset)
+        {
+            await _api.PostAsJsonAsync("/api/auth/forgot-password", new { email = _email });
+            var html = Assert.Single(await shop.EmailsAsync(_email)).Html;
+            var code = Uri.UnescapeDataString(WebUtility.HtmlDecode(Regex.Match(html, "code=([^\"&]+)").Groups[1].Value));
+            (await _api.PostAsJsonAsync("/api/auth/reset-password", new { email = _email, code, password = NewPassword })).EnsureSuccessStatusCode();
+        }
+        else await JsonAsync(await SendAsync("PUT", "/password", tokens, Body("/password")));
+
+        tokens = await JsonAsync(await LoginAsync(password: NewPassword));
+        Assert.NotEqual(key, await KeyAsync(tokens, NewPassword));
+    }
+
+    [Fact]
+    public async Task A_key_that_is_in_use_stays_when_the_password_changes()
+    {
+        var (tokens, key, _) = await WithTwoFactorAsync();
+
+        await JsonAsync(await SendAsync("PUT", "/password", tokens, Body("/password")));
+
+        Assert.Equal(HttpStatusCode.OK, (await LoginAsync(password: NewPassword, code: CodeFor(key))).StatusCode);
+    }
+
     [Fact]
     public async Task The_key_for_the_authenticator_stays_the_same_until_it_is_used()
     {
         var tokens = await RegisterAsync();
 
-        var first = await JsonAsync(await SendAsync("POST", "/authenticator", tokens));
-        var second = await JsonAsync(await SendAsync("POST", "/authenticator", tokens));
+        var first = await JsonAsync(await SendAsync("POST", "/authenticator", tokens, Body("/authenticator")));
+        var second = await JsonAsync(await SendAsync("POST", "/authenticator", tokens, Body("/authenticator")));
 
         var key = first.GetProperty("sharedKey").GetString()!;
         Assert.Matches("^([a-z2-7]{4} )+[a-z2-7]{1,4}$", key);
         Assert.Equal(key, second.GetProperty("sharedKey").GetString());
         Assert.Equal(
-            $"otpauth://totp/ShopProject.MVC:{_email}?secret={key.Replace(" ", "").ToUpperInvariant()}&issuer=ShopProject.MVC&digits=6",
+            $"otpauth://totp/Asp%20Core%20E-shop:{_email}?secret={key.Replace(" ", "").ToUpperInvariant()}&issuer=Asp%20Core%20E-shop&digits=6",
             first.GetProperty("uri").GetString());
         // A key that nobody uses yet changes nothing about signing in, so no sign-in ends.
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(tokens));
@@ -247,7 +352,7 @@ public class ApiAccountTests(ShopFixture shop)
     {
         var (tokens, key, _) = await WithTwoFactorAsync();
 
-        await AssertRefusedAsync("already on", await SendAsync("POST", "/authenticator", tokens));
+        await AssertRefusedAsync("already on", await SendAsync("POST", "/authenticator", tokens, Body("/authenticator")));
         await AssertRefusedAsync("already on", await SendAsync("POST", "/two-factor", tokens, Body("/two-factor", code: CodeFor(key))));
 
         Assert.Equal(HttpStatusCode.OK, (await LoginAsync(code: CodeFor(key))).StatusCode);
@@ -448,11 +553,11 @@ public class ApiAccountTests(ShopFixture shop)
         return (on, key, Strings(on.GetProperty("recoveryCodes")));
     }
 
-    private async Task<string> KeyAsync(JsonElement tokens) =>
-        (await JsonAsync(await SendAsync("POST", "/authenticator", tokens))).GetProperty("sharedKey").GetString()!;
+    private async Task<string> KeyAsync(JsonElement tokens, string password = Password) =>
+        (await JsonAsync(await SendAsync("POST", "/authenticator", tokens, Body("/authenticator", password)))).GetProperty("sharedKey").GetString()!;
 
     /// <summary>What an authenticator app shows for this key now (RFC 6238).</summary>
-    private static string CodeFor(string sharedKey)
+    internal static string CodeFor(string sharedKey)
     {
         var bits = string.Concat(sharedKey.Replace(" ", "").ToUpperInvariant()
             .Select(c => Convert.ToString("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".IndexOf(c), 2).PadLeft(5, '0')));
@@ -525,6 +630,15 @@ public class ApiAccountTests(ShopFixture shop)
         var answer = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.BadRequest, $"{(int)response.StatusCode}: {answer}");
         Assert.Contains(text, JsonDocument.Parse(answer).RootElement.GetProperty("detail").GetString());
+    }
+
+    private sealed class BeforeAction(Func<Task> work) : IAsyncActionFilter
+    {
+        public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+        {
+            await work();
+            await next();
+        }
     }
 
     private static List<string> Strings(JsonElement list) => [.. list.EnumerateArray().Select(e => e.GetString()!)];

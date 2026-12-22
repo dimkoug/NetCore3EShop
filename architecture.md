@@ -279,9 +279,13 @@ stops at the wrong moment, but is not lost.
   that made the change gets new tokens in the answer. One query per request with a token checks the stamp and
   `EndedSessions` together.
 - **A stolen token** is not enough to take an account over: `AccountSecurityController` asks for the password for
-  everything that changes the way in, and never shows the key of the authenticator app while two-step sign-in is on.
+  everything that changes the way in, also for the key of the authenticator app. That key is never shown while two-step
+  sign-in is on, and one that is not in use yet is replaced when the password changes.
 - **Two-step sign-in:** wrong codes count towards the same lockout as wrong passwords. The right password alone does not
   reset that count, or whoever knows it could go on guessing codes.
+- **Lockout:** `ShopUserManager` counts an attempt before it looks at the password or code, with one statement, and takes it
+  back if it was right. So simultaneous guesses cannot get past the limit. Only it writes the count and the end of the
+  lockout; EF leaves both out when it saves an account.
 - **Scripts in the MVC shop** only run from its own files (`ContentPolicy`), so views must not contain any.
 - **Passwords:** new ones need 10 characters. Five wrong ones lock the account for five minutes in both apps. `RequestLimits` also stops a connection
   that fails too often, whichever accounts it tries. Changing the email address needs the current password.
