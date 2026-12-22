@@ -88,7 +88,7 @@ Rebuild and restart what you changed after every save:
 docker compose watch web frontend
 ```
 
-Run all tests: the .NET solution, then the React shop. The integration tests start their own PostgreSQL and
+Run all tests, the .NET solution and the React shop side by side (`scripts/check.sh`), or one after the other. The integration tests start their own PostgreSQL and
 PgBouncer, for which the test container gets access to Docker:
 
 ```
@@ -109,7 +109,7 @@ Browsing, carts, registering and ordering are open to everyone; changing tags ne
 
 | Request | Purpose |
 |---|---|
-| `GET /api/products?q=&attribute=&categoryId=&page=&pageSize=` | Search. `attribute` can be repeated. |
+| `GET /api/products?q=&attribute=&categoryId=&page=&pageSize=` | Search. `attribute` can be repeated. A category includes those below it. |
 | `GET /api/products/{id}` | One product |
 | `GET /api/categories`, `GET /api/filters?categoryId=` | Category tree, feature values to filter by |
 | `POST /api/carts`, `GET /api/carts/{id}` | New cart, its contents |
@@ -128,6 +128,20 @@ Browsing, carts, registering and ordering are open to everyone; changing tags ne
 
 Cart requests need no token, but with one they include the offers for that customer. Send the token as `Authorization: Bearer <accessToken>`. Refused requests answer with "problem details"; the text in
 `detail` or `errors` can be shown to the user.
+
+Look at a change in a separate shop with demo data, next to your own: `scripts/preview.sh up`, then `down`.
+
+### With Claude Code
+
+The repository tells the agent what it needs in small pieces, each loaded only when it matters:
+
+| File | Purpose |
+|---|---|
+| `CLAUDE.md` | Rules, commands and where to look; always loaded |
+| `backend/`, `backend/tests/`, `frontend/CLAUDE.md` | What to know there; loaded when it works there |
+| `.claude/skills/` | Steps for migrations and browser checks |
+| `.claude/hooks/containers-only.sh` | Refuses a local `dotnet` or `node`; tested by `scripts/test-hooks.sh` |
+| `scripts/` | The same checks for people and agents, with short output |
 
 ## Front ends
 
