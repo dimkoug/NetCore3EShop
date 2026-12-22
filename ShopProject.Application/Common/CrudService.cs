@@ -11,6 +11,9 @@ public interface IModel
 public interface ICrudService<TModel> where TModel : class, IModel
 {
     Task<List<TModel>> GetAllAsync(CancellationToken ct = default);
+
+    /// <summary>All items without their related data, for menus and select lists.</summary>
+    Task<List<TModel>> GetAllPlainAsync(CancellationToken ct = default);
     Task<PagedResult<TModel>> GetPageAsync(int page, int pageSize, CancellationToken ct = default);
     Task<TModel?> GetAsync(int id, CancellationToken ct = default);
 
@@ -40,6 +43,9 @@ public sealed class CrudService<TEntity, TModel>(
 {
     public async Task<List<TModel>> GetAllAsync(CancellationToken ct = default) =>
         [.. (await repository.ListAsync(ct)).Select(mapper.ToModel)];
+
+    public async Task<List<TModel>> GetAllPlainAsync(CancellationToken ct = default) =>
+        [.. (await repository.ListPlainAsync(ct)).Select(mapper.ToModel)];
 
     public async Task<PagedResult<TModel>> GetPageAsync(int page, int pageSize, CancellationToken ct = default)
     {

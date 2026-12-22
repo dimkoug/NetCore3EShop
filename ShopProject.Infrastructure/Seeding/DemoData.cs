@@ -103,6 +103,7 @@ internal sealed class DemoData(ApplicationDbContext context, DateTime now)
         {
             var product = new Product(new ProductDetails(
                 title, description, _brands[brand].Id, price, null, _products.Count, true, false, featured));
+            product.SetHero($"/images/demo/{title.ToLowerInvariant().Replace(' ', '-')}.svg");
             product.ReplaceCategories([_categories[category]]);
             product.ReplaceTags(tags.Select(t => _tags[t]));
             foreach (var attribute in attributes) product.AddAttribute(_attributes[attribute]);

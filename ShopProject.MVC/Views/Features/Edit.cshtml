@@ -1,10 +1,7 @@
 ﻿@model FeatureModel
-@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
 @{
     Layout = "_CmsLayout";
-    ViewData["Title"] = "Product Feature Edit";
+    ViewData["Title"] = "Edit product feature";
 }
 
 <div class="row">
@@ -12,44 +9,42 @@
         <form asp-action="Edit" method="post">
             <input type="hidden" asp-for="Id" />
             <div asp-validation-summary="All" class="text-danger"></div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="Title"></label>
+                    <label asp-for="Title" class="form-label"></label>
                     <input asp-for="Title" class="form-control">
                     <span asp-validation-for="Title" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="SelectedCategories"></label>
-                    <select asp-for="SelectedCategories" asp-items="@ViewBag.SelectedCategories" class="form-control">
+                    <label asp-for="SelectedCategories" class="form-label"></label>
+                    <select asp-for="SelectedCategories" asp-items="@ViewBag.SelectedCategories" class="form-select">
                     </select>
                     <span asp-validation-for="SelectedCategories" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
                     <div class="form-check">
-                        <input asp-for="Published" class="form-check-input" id="exampleCheck1">
-                        <label class="form-check-label" for="exampleCheck1">@Html.DisplayNameFor(model => model.Published)</label>
+                        <input asp-for="Published" class="form-check-input">
+                        <label asp-for="Published" class="form-check-label"></label>
                     </div>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
                     <div class="form-check">
-                        <input asp-for="Deleted" class="form-check-input" id="exampleCheck1">
-                        <label class="form-check-label" for="exampleCheck1">@Html.DisplayNameFor(model => model.Deleted)</label>
+                        <input asp-for="Deleted" class="form-check-input">
+                        <label asp-for="Deleted" class="form-check-label"></label>
                     </div>
                 </div>
             </div>
-            <div class="form-row">
-                <div class="col">
-                    <a asp-action="delete" asp-route-id="@Model.Id" class="btn btn-danger">Delete</a>
-                    <input type="submit" class="btn btn-primary" name="new" value="Save and add New" />
-                    <input type="submit" class="btn btn-primary" name="continue" value="Save and continue editing" />
-                    <input type="submit" class="btn btn-primary" value="Save" />
-                </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save</button>
+                <button type="submit" class="btn btn-outline-secondary" name="continue" value="1">Save and keep editing</button>
+                <button type="submit" class="btn btn-outline-secondary" name="new" value="1">Save and add another</button>
+                <a asp-action="delete" asp-route-id="@Model.Id" class="btn btn-outline-danger ms-sm-auto">Delete</a>
             </div>
         </form>
     </div>

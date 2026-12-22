@@ -1,105 +1,56 @@
 ﻿@model ProductAttributeModel
-@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-
-*@
 @{
     Layout = "_CmsLayout";
-    ViewData["Title"] = "Add Product Feature Attribute";
+    ViewData["Title"] = "Add feature to product";
 }
-
 
 <form asp-action="AddProductAttribute" method="post">
     <div asp-validation-summary="All" class="text-danger"></div>
-    <div class="row">
-        <div class="col-lg-12">
-            <div class="form-group">
-                <input type="hidden" asp-for="ProductId">
-                <input type="hidden" asp-for="FeatureAttributeId">
-            </div>
-        </div>
-        <div class="col-lg-12">
-            <div class="form-group">
-                <label class="control-label">Categories</label>
-                <select name="category" id="category" asp-items="@ViewBag.Categories" class="form-control">
-                    <option value="">Select</option>
-                </select>
-            </div>
-        </div>
-        <div class="col-lg-12">
-            <div class="form-group">
-                <label class="control-label">Features</label>
-                <select name="feature" id="feature" asp-items="@ViewBag.Features" class="form-control">
-                    <option value="">Select</option>
-                </select>
-            </div>
-        </div>
-        <div class="col-lg-12">
-            <div class="form-group">
-                <label class="control-label">Attributes</label>
-                <select id="attribute" asp-items="@ViewBag.Attributes" class="form-control">
-                    <option value="">Select</option>
-                </select>
-            </div>
+    <input type="hidden" asp-for="ProductId">
+    <div class="row mb-3">
+        <div class="col">
+            <label for="category" class="form-label">Shop category</label>
+            <select id="category" asp-items="@ViewBag.Categories" class="form-select">
+                <option value="">Select</option>
+            </select>
         </div>
     </div>
-    <div class="row">
-        <div class="col-lg-12">
-            <input class="btn btn-primary float-right" type="submit" value="Save" />
-            <a class="btn btn-light" asp-action="Index">Back</a>
+    <div class="row mb-3">
+        <div class="col">
+            <label for="feature" class="form-label">Feature</label>
+            <select id="feature" asp-items="@ViewBag.Features" class="form-select">
+                <option value="">Select</option>
+            </select>
         </div>
+    </div>
+    <div class="row mb-3">
+        <div class="col">
+            <label asp-for="FeatureAttributeId" class="form-label">Value</label>
+            <select asp-for="FeatureAttributeId" asp-items="@ViewBag.Attributes" class="form-select">
+                <option value="0">Select</option>
+            </select>
+        </div>
+    </div>
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Save</button>
+        <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@Model.ProductId">Cancel</a>
     </div>
 </form>
+
 @section Scripts {
     <script>
-    $(document).ready(function () {
-        $("body").on('change', '#category', function () {
-            $("#feature").html("");
-            $("#attribute").html("");
-            var id = $(this).val();
-            $.ajax({
-                url: '/products/getFeature',
-                data: { id: id },
-                type: 'get',
-                dataType: 'json',
-                success: function (data) {
-                    console.info(data);
-                    var s = '<option value="-1">Please Select a Feature</option>';
-                    for (var i = 0; i < data.length; i++) {
-                        s += '<option value="' + data[i].id + '">' + data[i].title + '</option>';
-                    }
-                    $("#feature").html(s);
-                }
-            });
+        // Choosing a category narrows the features, choosing a feature narrows its values.
+        const feature = document.getElementById("feature");
+        const value = document.getElementById("FeatureAttributeId");
+        const fill = async (select, empty, url) => {
+            const items = url ? await (await fetch(url)).json() : [];
+            select.replaceChildren(new Option("Select", empty), ...items.map(i => new Option(i.title, i.id)));
+        };
+        document.getElementById("category").addEventListener("change", e => {
+            fill(feature, "", e.target.value && "@Url.Action("GetFeature")?id=" + e.target.value);
+            fill(value, "0");
         });
-
-        $("body").on('change', '#feature', function () {
-            var id = $(this).val();
-            $("#attribute").html("");
-            $.ajax({
-                url: '/products/getFeatureAttribute',
-                data: { id: id },
-                type: 'get',
-                dataType: 'json',
-                success: function (data) {
-                    console.info(data);
-                    var s = '<option value="-1">Please Select a Feature Attribute</option>';
-                    for (var i = 0; i < data.length; i++) {
-                        s += '<option value="' + data[i].id + '">' + data[i].title + '</option>';
-                    }
-                    $("#attribute").html(s);
-                }
-            });
-        });
-
-        $("body").on('change', '#attribute', function () {
-            var id = $(this).val();
-            console.info(id);
-            $("#FeatureAttributeId").val(id);
-        });
-    })
-
+        feature.addEventListener("change", e =>
+            fill(value, "0", e.target.value && "@Url.Action("GetFeatureAttribute")?id=" + e.target.value));
     </script>
-
-
 }

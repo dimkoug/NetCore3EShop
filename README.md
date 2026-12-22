@@ -57,6 +57,7 @@ Tests (the integration tests start their own PostgreSQL and PgBouncer, so Docker
 
 ```
 dotnet test --solution ShopProject.slnx
+node --test tests/frontend/password-strength.test.mjs
 ```
 
 New migration:
@@ -75,6 +76,15 @@ Reading is open. Changes need a token of an owner account:
 POST /api/auth/login   {"email": "...", "password": "..."}   ->   {"accessToken": "...", ...}
 POST /api/tags         Authorization: Bearer <accessToken>
 ```
+
+## Front end
+
+Bootstrap 5.3, Bootstrap Icons and the Commissioner typeface are served from `ShopProject.MVC/wwwroot/lib`; there is no
+build step. The theme is `wwwroot/css/site.css`. jQuery is only loaded on pages that validate forms, and stays on 3.7
+because `jquery-validation-unobtrusive` does not work with jQuery 4 yet. Admin sections are listed in
+`Utilities/CmsMenu.cs`.
+
+`QueryCountTests` fails if a page starts to need more database queries as the shop grows (N+1).
 
 ## Upgrading from the .NET 5 version
 

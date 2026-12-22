@@ -1,114 +1,48 @@
 ﻿@model PagedResult<ProductModel>
 @{
-    ViewData["Title"] = "Home Page";
+    var q = ViewBag.q as string;
+    ViewData["Title"] = string.IsNullOrEmpty(q) ? "All products" : $"Results for “{q}”";
+    var filters = ((List<string>)ViewBag.SelectedItems)
+        .Select((title, i) => KeyValuePair.Create($"SelectedItems[{i}]", title))
+        .ToDictionary(pair => pair.Key, pair => pair.Value);
+    if (q is not null) filters["q"] = q;
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-</div>
-
-<div class="row">
-    <div class="col-4">
-        <form  method="get">
-            <div class="form-row">
-                <div class="col">
-                    <input type="text" name="q" value="@ViewBag.q" class="form-control" placeholder="Search" />
-                </div>
-            </div>
-            <hr />
-            <div class="form-row">
-                <div class="col">
-                    Product filters
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="col">
-                    @foreach (var item in ViewBag.Features)
-                    {
-                        @if (item.Attributes.Count > 0)
-                        {
-                            <div>@item.Title</div>
-                            @foreach (var attr in item.Attributes)
-                            {
-                <div class="form-check form-check-inline">
-                    @if (((List<string>)ViewBag.SelectedItems).Contains(attr.Title))
-                    {
-                        <input class="form-check-input" type="checkbox" id="inlineCheckbox1" name="SelectedItems" value="@attr.Title" checked>
-                    }
-                    else
-                    {
-                        <input class="form-check-input" type="checkbox" id="inlineCheckbox1" name="SelectedItems" value="@attr.Title" >
-                    }
-
-                    <label class="form-check-label" for="inlineCheckbox1">@attr.Title</label>
-                </div>
-                            }
-                        }
-
-
-                    }
-
-                </div>
-
-            </div>
-            <hr />
-            <div class="form-row">
-                <div class="col">
-                    <button type="submit" class="btn btn-primary float-right">Search</button>
-                    <a asp-action="index" class="btn btn-light float-right">Reset</a>
-                </div>
-            </div>
-        </form>
+<div class="row g-4 g-lg-5">
+    <div class="col-lg-3 col-xl-2">
+        <partial name="_FeatureFilters" model="(List<FeatureModel>)ViewBag.Features" />
     </div>
-</div>
-
-
-<div class="row">
-    @foreach (var item in Model.Items)
-    {
-
-        <div class="col-4">
-            <div class="card mb-4 box-shadow">
-                <img class="card-img-top" src="~/images/placeholder.svg" alt="Card image cap">
-                <div class="card-body">
-                    <p class="card-text"><a asp-controller="products" asp-action="details" asp-route-id="@item.Id">@item.Title</a></p>
-                    <p class="card-text"><a asp-controller="brands" asp-action="details" asp-route-id="@item.BrandId">@item.BrandTitle</a></p>
-                    <p class="card-text">@item.Price.ToString("C")</p>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div class="btn-group">
-                            <a asp-controller="ShoppingCart" asp-action="AddToShoppingCart" asp-route-productId="@item.Id" asp-route-p="1"><i class="fa fa-shopping-cart" aria-hidden="true"></i></a>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <div class="col-lg-9 col-xl-10">
+        <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-4">
+            <h1 class="mb-0">@ViewData["Title"]</h1>
+            <span class="text-body-secondary">@Model.TotalCount @(Model.TotalCount == 1 ? "product" : "products")</span>
         </div>
-
-    }
-
-</div>
-<div class="row">
-    <div class="col">
-
-        @{
-            var prevDisabled = !Model.HasPrevious ? "disabled" : "";
-            var filters = ((List<string>)ViewBag.SelectedItems)
-                .Select((title, i) => KeyValuePair.Create($"SelectedItems[{i}]", title))
-                .ToDictionary(pair => pair.Key, pair => pair.Value);
-            if (ViewBag.q is string q) filters["q"] = q;
-            var nextDisabled = !Model.HasNext ? "disabled" : "";
+        @if (Model.Items.Count == 0)
+        {
+            <p>No products match. Try another word or fewer filters, or <a asp-action="Index">see all products</a>.</p>
         }
-
-        <a asp-action="Index"
-           asp-all-route-data="@filters"
-           asp-route-pageNumber="@(Model.Page - 1)"
-           class="btn btn-default @prevDisabled">
-            Previous
-        </a>
-        <a asp-action="Index"
-           asp-all-route-data="@filters"
-           asp-route-pageNumber="@(Model.Page + 1)"
-           class="btn btn-default @nextDisabled">
-            Next
-        </a>
+        else
+        {
+            <partial name="_ProductShelves" model="Model.Items" />
+        }
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="mt-5" aria-label="Pages">
+                <ul class="pagination justify-content-center">
+                    @if (Model.HasPrevious)
+                    {
+                        <li class="page-item"><a class="page-link" rel="prev" asp-action="Index" asp-all-route-data="@filters" asp-route-pageNumber="@(Model.Page - 1)">Previous</a></li>
+                    }
+                    @for (var number = 1; number <= Model.TotalPages; number++)
+                    {
+                        <li class="page-item @(number == Model.Page ? "active" : "")"><a class="page-link" aria-current="@(number == Model.Page ? "page" : null)" asp-action="Index" asp-all-route-data="@filters" asp-route-pageNumber="@number">@number</a></li>
+                    }
+                    @if (Model.HasNext)
+                    {
+                        <li class="page-item"><a class="page-link" rel="next" asp-action="Index" asp-all-route-data="@filters" asp-route-pageNumber="@(Model.Page + 1)">Next</a></li>
+                    }
+                </ul>
+            </nav>
+        }
     </div>
 </div>

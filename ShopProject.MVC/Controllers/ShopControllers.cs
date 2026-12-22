@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ShopProject.Application.Abstractions;
@@ -8,7 +7,6 @@ using ShopProject.Application.Models;
 using ShopProject.Application.Ordering;
 using ShopProject.Domain.Common;
 using ShopProject.MVC.Services;
-using ShopProject.MVC.ViewModels;
 
 namespace ShopProject.MVC.Controllers;
 
@@ -26,10 +24,6 @@ public class HomeController(IProductCatalog catalog, ICrudService<FeatureModel> 
     }
 
     public IActionResult Privacy() => View();
-
-    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error() =>
-        View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
 }
 
 [Authorize(Roles = Roles.Owner)]
@@ -58,20 +52,20 @@ public class ShoppingCartController(IShoppingCartService cart, CartSession sessi
             return RedirectToAction("Index", "Home");
         }
 
-        return Done(p, $"Product with id {productId} added to");
+        return Done(p, "Added to your cart.");
     }
 
     public async Task<IActionResult> RemoveFromShoppingCart(int productId, int p = 0)
     {
         await cart.RemoveOneAsync(session.Id, productId);
-        return Done(p, $"Product with id {productId} removed from");
+        return Done(p, "Removed from your cart.");
     }
 
     /// <param name="p">1 when the visitor came from a product page and wants to keep shopping.</param>
     private RedirectToActionResult Done(int p, string message)
     {
         if (p != 1) return RedirectToAction(nameof(Index));
-        TempData.AlertHtml("success", $"{message} <a href='{Url.Action(nameof(Index))}'>Shopping cart</a>");
+        TempData.AlertHtml("success", $"{message} <a class='alert-link' href='{Url.Action(nameof(Index))}'>View cart</a>");
         return RedirectToAction("Index", "Home");
     }
 }

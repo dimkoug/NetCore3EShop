@@ -14,6 +14,9 @@ internal class Repository<T>(ApplicationDbContext context) : IRepository<T> wher
     public Task<List<T>> ListAsync(CancellationToken ct = default) =>
         Aggregate.AsNoTrackingWithIdentityResolution().OrderBy(e => e.Id).ToListAsync(ct);
 
+    public Task<List<T>> ListPlainAsync(CancellationToken ct = default) =>
+        context.Set<T>().AsNoTracking().OrderBy(e => e.Id).ToListAsync(ct);
+
     public Task<List<T>> FindManyAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default) =>
         ids.Count == 0
             ? Task.FromResult(new List<T>())

@@ -45,9 +45,13 @@ public class Program
 
         if (!app.Environment.IsDevelopment())
         {
-            app.UseExceptionHandler("/Home/Error");
+            app.UseExceptionHandler("/Error");
             app.UseHsts();
         }
+
+        // Only for pages: a missing picture or script needs no HTML page.
+        app.UseWhen(context => context.Request.Headers.Accept.ToString().Contains("text/html"),
+            pages => pages.UseStatusCodePagesWithReExecute("/Error/{0}"));
 
         app.UseHttpsRedirection();
 

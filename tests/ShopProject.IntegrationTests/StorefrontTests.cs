@@ -47,14 +47,14 @@ public class StorefrontTests(ShopFixture shop)
     [InlineData("%")]
     [InlineData("_")]
     public async Task Search_treats_wildcards_as_plain_text(string text) =>
-        Assert.DoesNotContain("card-body", await shop.Browser().GetStringAsync($"/?q={Uri.EscapeDataString(text)}"));
+        Assert.DoesNotContain("shelf-item", await shop.Browser().GetStringAsync($"/?q={Uri.EscapeDataString(text)}"));
 
     [Fact]
     public async Task Paging_keeps_the_search_and_filters()
     {
-        var html = await shop.Browser().GetStringAsync("/?q=e&SelectedItems=Black&SelectedItems=White");
+        var html = await shop.Browser().GetStringAsync("/?q=e&SelectedItems=Black&SelectedItems=White&SelectedItems=Blue");
 
-        var next = html[html.LastIndexOf("btn btn-default", StringComparison.Ordinal)..];
+        var next = html[html.IndexOf("rel=\"next\"", StringComparison.Ordinal)..];
         Assert.Contains("SelectedItems%5B0%5D=Black&amp;SelectedItems%5B1%5D=White", next);
         Assert.Contains("q=e", next);
         Assert.Contains("pageNumber=2", next);

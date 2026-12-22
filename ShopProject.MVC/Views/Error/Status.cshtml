@@ -1,0 +1,21 @@
+﻿@model int
+@{
+    ViewData["Title"] = Model == 404 ? "Page not found" : "This page can't be shown";
+}
+
+<div class="error-page">
+    <div class="shelf-item">
+        <div class="shelf-stand"></div>
+        <div class="price-label price-label-large">@Model</div>
+    </div>
+    <h1 class="mt-4">@ViewData["Title"]</h1>
+    @if (Model == 404)
+    {
+        <p>There is nothing on this shelf. The product or page may have been removed, or the address may be mistyped.</p>
+    }
+    else
+    {
+        <p>The request could not be handled. Go back, reload the page and try again.</p>
+    }
+    <a class="btn btn-primary" asp-area="" asp-controller="Home" asp-action="Index">See all products</a>
+</div>

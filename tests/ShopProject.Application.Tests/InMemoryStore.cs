@@ -17,6 +17,8 @@ internal class InMemoryRepository<T> : IRepository<T> where T : Entity
 
     public Task<List<T>> ListAsync(CancellationToken ct = default) => Task.FromResult(Items.ToList());
 
+    public Task<List<T>> ListPlainAsync(CancellationToken ct = default) => ListAsync(ct);
+
     public Task<List<T>> FindManyAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default) =>
         Task.FromResult(Items.Where(i => ids.Contains(i.Id)).ToList());
 

@@ -106,7 +106,7 @@ public abstract class CrudController<TModel>(ICrudService<TModel> service) : Con
 
     /// <summary>The asp-for of the select box decides what is selected.</summary>
     protected static async Task<SelectList> OptionsAsync<T>(ICrudService<T> source) where T : class, IModel =>
-        new(await source.GetAllAsync(), "Id", "Title");
+        new(await source.GetAllPlainAsync(), "Id", "Title");
 
     protected static async Task<string> SaveFileAsync(IFileStorage storage, IFormFile file)
     {

@@ -128,7 +128,7 @@ public class ProductsController(
         Json((await features.GetAllAsync()).Where(f => f.SelectedCategories.Contains(id)).Select(f => new { f.Id, f.Title }));
 
     public async Task<IActionResult> GetFeatureAttribute(int id) =>
-        Json((await attributes.GetAllAsync()).Where(a => a.FeatureId == id).Select(a => new { a.Id, a.Title }));
+        Json((await attributes.GetAllPlainAsync()).Where(a => a.FeatureId == id).Select(a => new { a.Id, a.Title }));
 
     private async Task<IActionResult> AttributeFormAsync(ProductAttributeModel model)
     {

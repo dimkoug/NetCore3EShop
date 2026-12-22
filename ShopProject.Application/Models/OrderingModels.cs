@@ -26,8 +26,8 @@ public class OfferModel : IModel
     public int Id { get; set; }
     [Required] public string Title { get; set; } = "";
     [Required] public string Description { get; set; } = "";
-    [Required] public DateTime StartDate { get; set; } = DateTime.Today;
-    [Required] public DateTime EndDate { get; set; } = DateTime.Today;
+    [Required, DisplayName("Starts at")] public DateTime StartDate { get; set; } = DateTime.Today;
+    [Required, DisplayName("Ends at")] public DateTime EndDate { get; set; } = DateTime.Today;
     public bool Published { get; set; }
     public bool Deleted { get; set; }
 }

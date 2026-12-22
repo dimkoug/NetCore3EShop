@@ -61,7 +61,7 @@ public sealed class CategoryMenuService(IRepository<ShopCategory> categories) : 
 {
     public async Task<IReadOnlyList<CategoryMenuItem>> GetAsync(CancellationToken ct = default)
     {
-        var byParent = (await categories.ListAsync(ct)).ToLookup(c => c.ParentId);
+        var byParent = (await categories.ListPlainAsync(ct)).ToLookup(c => c.ParentId);
         return Build(null);
 
         List<CategoryMenuItem> Build(int? parentId) =>

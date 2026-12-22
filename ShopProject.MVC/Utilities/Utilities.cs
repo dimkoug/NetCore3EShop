@@ -1,33 +1,14 @@
-﻿using Microsoft.AspNetCore.Html;
-using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.AspNetCore.Mvc.ViewFeatures;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text.Encodings.Web;
-using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
 
-namespace ShopProject.MVC.Utilities
+namespace ShopProject.MVC.Utilities;
+
+public static class UrlExtensions
 {
-    public static class Utilities
+    /// <summary>Address of a stored picture: an uploaded file, or a file of the site itself if it starts with "/".</summary>
+    public static string Picture(this IUrlHelper url, string path) => url.Content(path switch
     {
-        public static string IsActive(this IHtmlHelper html,
-                                  string control,
-                                  string action, string Path)
-        {
-            string url_link = "/" + control + "/" + action;
-            if (action.ToLower() == "index")
-            {
-                url_link = "/" + control;
-            }
-
-            if (url_link == Path)
-            {
-                return "active";
-            }
-            return "";
-        }
-
-
-    }
+        null or "" => "~/images/placeholder.svg",
+        ['/', ..] => "~" + path,
+        _ => "~/uploaded_files/" + path
+    });
 }

@@ -1,22 +1,14 @@
 ﻿@model IEnumerable<BannerModel>
-@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
 @{
     Layout = "_CmsLayout";
-    ViewData["Title"] = "Banner List";
+    ViewData["Title"] = "Banners";
 }
 
 
 <div class="row">
     <div class="col">
-        <a asp-action="create" class="btn btn-primary float-right">Add</a>
-    </div>
-</div>
-
-<div class="row">
-    <div class="col">
-        <table class="table table bordered">
+        <div class="table-responsive">
+        <table class="table align-middle">
             <thead>
                 <tr>
                     <th>@Html.DisplayNameFor(model=>model.Code)</th>
@@ -32,18 +24,18 @@
                         <td>
                             @if (item.ImagePath != null)
                             {
-                                <img src="~/uploaded_files/@Html.DisplayFor(modelItem=>item.ImagePath)" alt="Alternate Text" class="thumbnail"/>
+                                <img src="@Url.Picture(item.ImagePath)" alt="" class="thumbnail"/>
                             }
                         </td>
                         <td>
-                            <a asp-action="details" asp-route-Id="@item.Id" class="btn btn-primary">Details</a>
-                            <a asp-action="edit" asp-route-id="@item.Id" class="btn btn-warning">Edit</a>
-                            <a asp-action="delete" asp-route-id="@item.Id" class="btn btn-danger">Delete</a>
+                            <a asp-action="details" asp-route-Id="@item.Id" class="btn btn-sm btn-outline-secondary">Details</a>
+                            <a asp-action="edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
+                            <a asp-action="delete" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger">Delete</a>
                         </td>
                     </tr>
                 }
             </tbody>
         </table>
+        </div>
     </div>
 </div>
-

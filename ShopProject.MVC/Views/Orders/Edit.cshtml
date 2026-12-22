@@ -1,10 +1,7 @@
 ﻿@model OrderModel
-@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
 @{
     Layout = "_CmsLayout";
-    ViewData["Title"] = "Order Edit";
+    ViewData["Title"] = "Edit order";
 }
 
 <div class="row">
@@ -12,97 +9,95 @@
         <form asp-action="Edit" method="post">
             <input type="hidden" asp-for="Id" />
             <div asp-validation-summary="All" class="text-danger"></div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="FirstName"></label>
+                    <label asp-for="FirstName" class="form-label"></label>
                     <input asp-for="FirstName" class="form-control">
                     <span asp-validation-for="FirstName" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="LastName"></label>
+                    <label asp-for="LastName" class="form-label"></label>
                     <input asp-for="LastName" class="form-control">
                     <span asp-validation-for="LastName" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="AddressLine1"></label>
+                    <label asp-for="AddressLine1" class="form-label"></label>
                     <input asp-for="AddressLine1" class="form-control">
                     <span asp-validation-for="AddressLine1" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="AddressLine2"></label>
+                    <label asp-for="AddressLine2" class="form-label"></label>
                     <input asp-for="AddressLine2" class="form-control">
                     <span asp-validation-for="AddressLine2" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="ZipCode"></label>
+                    <label asp-for="ZipCode" class="form-label"></label>
                     <input asp-for="ZipCode" class="form-control">
                     <span asp-validation-for="ZipCode" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="City"></label>
+                    <label asp-for="City" class="form-label"></label>
                     <input asp-for="City" class="form-control">
                     <span asp-validation-for="City" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="Email"></label>
+                    <label asp-for="Email" class="form-label"></label>
                     <input asp-for="Email" class="form-control">
                     <span asp-validation-for="Email" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="Country"></label>
+                    <label asp-for="Country" class="form-label"></label>
                     <input asp-for="Country" class="form-control">
                     <span asp-validation-for="Country" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="State"></label>
+                    <label asp-for="State" class="form-label"></label>
                     <input asp-for="State" class="form-control">
                     <span asp-validation-for="State" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="PhoneNumber"></label>
+                    <label asp-for="PhoneNumber" class="form-label"></label>
                     <input asp-for="PhoneNumber" class="form-control">
                     <span asp-validation-for="PhoneNumber" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="OrderTotal"></label>
+                    <label asp-for="OrderTotal" class="form-label"></label>
                     <input asp-for="OrderTotal" class="form-control">
                     <span asp-validation-for="OrderTotal" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="OrderPlaced"></label>
-                    <input asp-for="OrderPlaced" class="form-control" type="text">
+                    <label asp-for="OrderPlaced" class="form-label"></label>
+                    <input asp-for="OrderPlaced" class="form-control" type="datetime-local">
                     <span asp-validation-for="OrderPlaced" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
-                <div class="col">
-                    <a asp-action="delete" asp-route-id="@Model.Id" class="btn btn-danger">Delete</a>
-                    <input type="submit" class="btn btn-primary" name="new" value="Save and add New" />
-                    <input type="submit" class="btn btn-primary" name="continue" value="Save and continue editing" />
-                    <input type="submit" class="btn btn-primary" value="Save" />
-                </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save</button>
+                <button type="submit" class="btn btn-outline-secondary" name="continue" value="1">Save and keep editing</button>
+                <button type="submit" class="btn btn-outline-secondary" name="new" value="1">Save and add another</button>
+                <a asp-action="delete" asp-route-id="@Model.Id" class="btn btn-outline-danger ms-sm-auto">Delete</a>
             </div>
         </form>
     </div>

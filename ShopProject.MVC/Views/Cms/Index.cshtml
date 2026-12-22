@@ -1,8 +1,24 @@
-﻿@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
-@{
+﻿@{
     Layout = "_CmsLayout";
+    ViewData["Title"] = "Manage shop";
 }
 
-fdfdsfsd
+<div class="row row-cols-1 row-cols-xl-3 g-4 g-xl-5">
+    @foreach (var group in CmsMenu.Groups)
+    {
+        <section class="col">
+            <h2>@group.Title</h2>
+            <table class="table align-middle">
+                <tbody>
+                    @foreach (var item in group.Items)
+                    {
+                        <tr>
+                            <td><a asp-controller="@item.Controller" asp-action="Index">@item.Title</a></td>
+                            <td><a class="btn btn-sm btn-outline-secondary" asp-controller="@item.Controller" asp-action="Create" aria-label="Add @item.Singular">Add</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
+</div>

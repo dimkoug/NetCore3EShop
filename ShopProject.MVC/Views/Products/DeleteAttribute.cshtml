@@ -1,7 +1,7 @@
 ﻿@model ProductAttributeModel
 
 @{
-    ViewData["Title"] = "Delete";
+    ViewData["Title"] = "Remove feature from product";
     Layout = "_CmsLayout";
 }
 
@@ -26,6 +26,6 @@
         <input type="hidden" asp-for="FeatureAttributeId" />
         <input type="hidden" asp-for="ProductId" />
         <input type="submit" value="Delete" class="btn btn-danger" /> |
-        <a class="btn btn-light" asp-action="Index">Back</a>
+        <a class="btn btn-outline-secondary" asp-action="Index">Back</a>
     </form>
 </div>

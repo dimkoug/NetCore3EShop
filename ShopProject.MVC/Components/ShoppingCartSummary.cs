@@ -6,5 +6,7 @@ namespace ShopProject.MVC.Components;
 
 public class ShoppingCartSummary(IShoppingCartService cart, CartSession session) : ViewComponent
 {
-    public async Task<IViewComponentResult> InvokeAsync() => View(await cart.GetAsync(session.Id));
+    /// <param name="view">"Default" for the header link, "Lines" for the order summary at checkout.</param>
+    public async Task<IViewComponentResult> InvokeAsync(string view = "Default") =>
+        View(view, await cart.GetAsync(session.Id));
 }

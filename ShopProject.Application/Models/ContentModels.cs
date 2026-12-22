@@ -10,7 +10,7 @@ public class AppointmentModel : IModel
     public int Id { get; set; }
     [Required] public string Title { get; set; } = "";
     [Required] public string Description { get; set; } = "";
-    [Required] public DateTime StartDate { get; set; } = DateTime.Today;
+    [Required, DisplayName("Starts at")] public DateTime StartDate { get; set; } = DateTime.Today;
     public bool Published { get; set; }
     public bool Deleted { get; set; }
 }
@@ -67,8 +67,8 @@ public class EventModel : IModel, IValidatableObject
     [DisplayName("Location"), Range(1, int.MaxValue, ErrorMessage = "Select a location.")] public int EventLocationId { get; set; }
     [DisplayName("Location")] public string? EventLocationTitle { get; set; }
     [Required] public string Description { get; set; } = "";
-    [Required] public DateTime StartDate { get; set; } = DateTime.Today;
-    [Required] public DateTime EndDate { get; set; } = DateTime.Today;
+    [Required, DisplayName("Starts at")] public DateTime StartDate { get; set; } = DateTime.Today;
+    [Required, DisplayName("Ends at")] public DateTime EndDate { get; set; } = DateTime.Today;
     public bool Published { get; set; }
     public bool Deleted { get; set; }
     [DisplayName("Tags")] public List<int> SelectedTags { get; set; } = [];

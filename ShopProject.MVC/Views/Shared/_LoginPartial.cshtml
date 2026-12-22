@@ -3,35 +3,35 @@
 @inject SignInManager<IdentityUser> SignInManager
 @inject UserManager<IdentityUser> UserManager
 
-<ul class="navbar-nav ml-auto">
+<ul class="navbar-nav ms-lg-auto">
     @if (SignInManager.IsSignedIn(User))
     {
-        <li class="nav-item">
-            <a id="manage" class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Manage/Index" title="Manage">Hello @UserManager.GetUserName(User)!</a>
-        </li>
         @if (User.IsInRole(Roles.Owner))
         {
             <li class="nav-item">
-                <a class="nav-link text-dark" asp-controller="cms" asp-action="index">E-shop CMS</a>
+                <a class="nav-link" asp-area="" asp-controller="Cms" asp-action="Index">Manage shop</a>
             </li>
         }
+        <li class="nav-item dropdown">
+            <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="bi bi-person" aria-hidden="true"></i> Account
+            </button>
+            <div class="dropdown-menu dropdown-menu-end" data-bs-theme="light">
+                <div class="dropdown-item-text text-body-secondary small">@UserManager.GetUserName(User)</div>
+                <a id="manage" class="dropdown-item" asp-area="Identity" asp-page="/Account/Manage/Index">Account settings</a>
+                <form id="logoutForm" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">
+                    <button id="logout" type="submit" class="dropdown-item">Log out</button>
+                </form>
+            </div>
+        </li>
     }
     else
     {
         <li class="nav-item">
-            <a class="nav-link text-dark" id="register" asp-area="Identity" asp-page="/Account/Register">Register</a>
+            <a class="nav-link" id="register" asp-area="Identity" asp-page="/Account/Register">Register</a>
         </li>
         <li class="nav-item">
-            <a class="nav-link text-dark" id="login" asp-area="Identity" asp-page="/Account/Login">Login</a>
+            <a class="nav-link" id="login" asp-area="Identity" asp-page="/Account/Login">Log in</a>
         </li>
     }
-
 </ul>
-@if (SignInManager.IsSignedIn(User))
-{
-
-    <form id="logoutForm" class="form-inline my-2 my-lg-0" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">
-        <button id="logout" type="submit" class="btn btn-link text-dark">Logout</button>
-    </form>
-
-}

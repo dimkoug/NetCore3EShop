@@ -1,51 +1,24 @@
 ﻿@model IReadOnlyList<CategoryMenuItem>
 
-<div class="mega-menu-container">
-    <div class="row">
-        <div class="col-12">
-            <button type="button" class="btn btn-primary float-right" name="button" id="close-menu">Close</button>
-        </div>
-    </div>
-    <div class="row">
-        @foreach (var item in Model)
-        {
-            <div class="col-4">
-                <div class="">@item.Title</div>
-                @if (item.Children.Count > 0)
-                {
+<nav class="category-panel collapse" id="categories" aria-label="Categories">
+    <div class="container py-4">
+        <div class="row row-cols-1 row-cols-md-3 g-4">
+            @foreach (var item in Model)
+            {
+                <div class="col">
+                    <h2 class="mb-3">@item.Title</h2>
                     @foreach (var child in item.Children)
                     {
-
-                        <div class="row">
-                            <div class="col-12">
-                                <div style="padding-left:0.8rem;">
-                                    @child.Title
-                                </div>
-                                @if (child.Children.Count > 0)
-                                {
-
-                                    @foreach (var level3 in child.Children)
-                                    {
-                                        <div class="row">
-                                            <div class="col-12">
-                                                <div><a asp-controller="shopcategories" asp-action="details" asp-route-id="@level3.Id" style="display:inline-block;padding-left:1.2rem;">@level3.Title</a></div>
-                                            </div>
-                                        </div>
-                                    }
-
-                                }
-
-                            </div>
-                        </div>
+                        <h3 class="mb-1 text-body-secondary">@child.Title</h3>
+                        <ul class="list-unstyled mb-3">
+                            @foreach (var level3 in child.Children)
+                            {
+                                <li class="py-1"><a asp-area="" asp-controller="ShopCategories" asp-action="Details" asp-route-id="@level3.Id">@level3.Title</a></li>
+                            }
+                        </ul>
                     }
-
-
-                }
-
-            </div>
-
-        }
-
+                </div>
+            }
+        </div>
     </div>
-
-</div>
+</nav>

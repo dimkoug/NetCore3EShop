@@ -102,7 +102,7 @@ public sealed class ShopFixture : IAsyncLifetime
         {
             ["Input.Email"] = email, ["Input.Password"] = Password
         });
-        Assert.Contains($"Hello {email}", await response.Content.ReadAsStringAsync());
+        Assert.Contains("id=\"logout\"", await response.Content.ReadAsStringAsync());
         return browser;
     }
 

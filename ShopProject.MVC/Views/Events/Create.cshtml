@@ -1,10 +1,7 @@
 ﻿@model EventModel
-@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
 @{
     Layout = "_CmsLayout";
-    ViewData["Title"] = "Event Create";
+    ViewData["Title"] = "New event";
 }
 
 
@@ -12,79 +9,77 @@
     <div class="col">
         <form asp-action="Create" method="post" enctype="multipart/form-data">
             <div asp-validation-summary="All" class="text-danger"></div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="Title"></label>
+                    <label asp-for="Title" class="form-label"></label>
                     <input asp-for="Title" class="form-control">
                     <span asp-validation-for="Title" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="EventLocationId" class="control-label"></label>
-                    <select asp-for="EventLocationId" asp-items="@ViewBag.EventLocations" class="form-control">
+                    <label asp-for="EventLocationId" class="form-label"></label>
+                    <select asp-for="EventLocationId" asp-items="@ViewBag.EventLocations" class="form-select">
                         <option value="">Select</option>
                     </select>
                     <span asp-validation-for="EventLocationId" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="Description"></label>
+                    <label asp-for="Description" class="form-label"></label>
                     <textarea asp-for="Description" class="form-control"></textarea>
                     <span asp-validation-for="Description" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="StartDate"></label>
-                    <input asp-for="StartDate" class="form-control" type="text">
+                    <label asp-for="StartDate" class="form-label"></label>
+                    <input asp-for="StartDate" class="form-control" type="datetime-local">
                     <span asp-validation-for="StartDate" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="EndDate"></label>
-                    <input asp-for="EndDate" class="form-control" type="text">
+                    <label asp-for="EndDate" class="form-label"></label>
+                    <input asp-for="EndDate" class="form-control" type="datetime-local">
                     <span asp-validation-for="EndDate" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label asp-for="SelectedTags"></label>
-                    <select asp-for="SelectedTags" asp-items="@ViewBag.SelectedTags" class="form-control">
+                    <label asp-for="SelectedTags" class="form-label"></label>
+                    <select asp-for="SelectedTags" asp-items="@ViewBag.SelectedTags" class="form-select">
                     </select>
                     <span asp-validation-for="SelectedTags" class="text-danger"></span>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
-                    <label for="files">Pictures</label>
+                    <label for="files" class="form-label">Pictures</label>
                     <input type="file" multiple id="files" name="files" class="form-control">
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
                     <div class="form-check">
-                        <input asp-for="Published" class="form-check-input" id="exampleCheck1">
-                        <label class="form-check-label" for="exampleCheck1">@Html.DisplayNameFor(model => model.Published)</label>
+                        <input asp-for="Published" class="form-check-input">
+                        <label asp-for="Published" class="form-check-label"></label>
                     </div>
                 </div>
             </div>
-            <div class="form-row">
+            <div class="row mb-3">
                 <div class="col">
                     <div class="form-check">
-                        <input asp-for="Deleted" class="form-check-input" id="exampleCheck1">
-                        <label class="form-check-label" for="exampleCheck1">@Html.DisplayNameFor(model => model.Deleted)</label>
+                        <input asp-for="Deleted" class="form-check-input">
+                        <label asp-for="Deleted" class="form-check-label"></label>
                     </div>
                 </div>
             </div>
-            <div class="form-row">
-                <div class="col">
-                    <input type="submit" class="btn btn-primary" name="new" value="Save and add New" />
-                    <input type="submit" class="btn btn-primary" name="continue" value="Save and continue editing" />
-                    <input type="submit" class="btn btn-primary" value="Save" />
-                </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save</button>
+                <button type="submit" class="btn btn-outline-secondary" name="continue" value="1">Save and keep editing</button>
+                <button type="submit" class="btn btn-outline-secondary" name="new" value="1">Save and add another</button>
             </div>
         </form>
     </div>
