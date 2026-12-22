@@ -32,7 +32,7 @@ public class Program
             options.ReturnHttpNotAcceptable = true;
             // Models state what is required with [Required], as in the MVC shop; only null lists are refused too.
             options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
-            options.ModelMetadataDetailsProviders.Add(new Controllers.Manage.RequiredLists());
+            options.ModelMetadataDetailsProviders.Add(new RequiredLists());
             options.OutputFormatters.Add(new XmlDataContractSerializerOutputFormatter());
         }).AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 

@@ -1,11 +1,18 @@
-using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using ShopProject.Application.Abstractions;
 using ShopProject.Application.Common;
 
 namespace ShopProject.Api.Controllers.Manage;
+
+/// <summary>How long the lists of the management area are.</summary>
+public static class ListSizes
+{
+    public const int Page = 50;
+
+    /// <summary>The most that a lookup by text answers with.</summary>
+    public const int Options = 20;
+}
 
 public sealed record CreatedItem(int Id);
 
@@ -25,8 +32,6 @@ public sealed record PictureValue(string Field, string? Value, string? Stored = 
 public abstract class ManageController<TModel>(ICrudService<TModel> service) : ControllerBase
     where TModel : class, IModel
 {
-    protected const int PageSize = 50;
-
     protected ICrudService<TModel> Service => service;
 
     /// <param name="q">Only some lists can be searched.</param>
@@ -59,7 +64,7 @@ public abstract class ManageController<TModel>(ICrudService<TModel> service) : C
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id) => await service.RemoveAsync(id) ? NoContent() : NotFound();
 
-    protected virtual Task<PagedResult<TModel>> PageAsync(int page, string? q) => service.GetPageAsync(page, PageSize);
+    protected virtual Task<PagedResult<TModel>> PageAsync(int page, string? q) => service.GetPageAsync(page, ListSizes.Page);
 
     protected virtual IEnumerable<PictureValue> Pictures(TModel model, TModel? stored) => [];
 
@@ -81,20 +86,4 @@ public abstract class ManageOptionsController<TModel>(ICrudService<TModel> servi
     [HttpGet("options")]
     public async Task<IEnumerable<Option>> Options() =>
         (await Service.GetAllPlainAsync()).Select(item => new Option(item.Id, title(item)));
-}
-
-/// <summary>
-/// A list that a request sets to null is a mistake to report. Only lists: strings say what is required themselves.
-/// </summary>
-public sealed class RequiredLists : IValidationMetadataProvider
-{
-    public void CreateValidationMetadata(ValidationMetadataProviderContext context)
-    {
-        var type = context.Key.ModelType;
-        if (context.Key.MetadataKind != ModelMetadataKind.Property || !type.IsGenericType
-            || type.GetGenericTypeDefinition() != typeof(List<>)) return;
-
-        context.ValidationMetadata.IsRequired = true;
-        context.ValidationMetadata.ValidatorMetadata.Add(new RequiredAttribute());
-    }
 }

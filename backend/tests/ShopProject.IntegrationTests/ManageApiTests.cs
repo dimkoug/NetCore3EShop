@@ -121,12 +121,84 @@ public class ManageApiTests(ShopFixture shop)
         await AssertInvalidAsync(await owner.PostAsJsonAsync("/api/manage/brands", new { }), "Title");
         await AssertInvalidAsync(await owner.PostAsJsonAsync("/api/manage/events",
             new { title = "x", description = "x", eventLocationId = 1, startDate = "2030-01-02T10:00:00", endDate = "2030-01-01T10:00:00" }), "EndDate");
-        // A list that is left out stays empty, but null is a mistake of the caller and not a crash.
+    }
+
+    [Fact]
+    public async Task A_list_set_to_null_is_an_invalid_value_and_not_a_crash()
+    {
+        var owner = await OwnerAsync();
+
+        // Leaving a list out keeps it empty; null is a mistake of the caller.
         await AssertInvalidAsync(await owner.PostAsJsonAsync("/api/manage/blog-posts",
             new { title = "x", description = "x", selectedTags = (int[]?)null }), "SelectedTags");
-        await AssertInvalidAsync(await owner.PostAsJsonAsync("/api/manage/banners", new { location = 99 }), "Location");
-        await AssertInvalidAsync(await owner.PostAsJsonAsync("/api/manage/offers",
-            new { title = "x", description = "x", type = 99 }), "Type");
+    }
+
+    [Theory]
+    [InlineData("banners", "location")]
+    [InlineData("offers", "type")]
+    [InlineData("offers", "discount")]
+    [InlineData("offers", "delivery")]
+    [InlineData("offers", "audience")]
+    [InlineData("offers", "activation")]
+    [InlineData("offers", "payment")]
+    public async Task A_number_that_names_no_choice_is_an_invalid_value(string section, string field)
+    {
+        var item = new JsonObject { ["title"] = "x", ["description"] = "x", ["value"] = 5, [field] = 99 };
+
+        await AssertInvalidAsync(await (await OwnerAsync()).PostAsync($"/api/manage/{section}", Json(item.ToJsonString())), field);
+    }
+
+    [Fact]
+    public async Task Saving_an_unchanged_product_keeps_its_related_products_attributes_and_pictures()
+    {
+        var owner = await OwnerAsync();
+        var (hero, picture) = (await UploadedAsync(owner), await UploadedAsync(owner));
+        var id = await CreateAsync(owner, "products",
+            new { title = "Complete", brandId = 1, price = 3, selectedCategories = new[] { 14 }, selectedTags = new[] { 1 }, hero, newMedia = new[] { picture } });
+        var child = await CreateAsync(owner, "products",
+            new { title = "Goes with it", brandId = 1, price = 1, parentId = id, selectedCategories = new[] { 14 } });
+        var red = await shop.QueryAsync(db => db.FeatureAttributes.Where(a => a.Title == "Red").Select(a => a.Id).SingleAsync());
+        await AssertStatusAsync(HttpStatusCode.NoContent,
+            await owner.PostAsJsonAsync($"/api/manage/products/{id}/attributes", new { featureAttributeId = red }));
+
+        var saved = await SaveUnchangedAsync(owner, $"products/{id}");
+
+        foreach (var list in new[] { "children", "attributes", "media", "selectedCategories", "selectedTags" })
+            Assert.Equal(1, saved.GetProperty(list).GetArrayLength());
+        await owner.DeleteAsync($"/api/manage/products/{child}");
+        await owner.DeleteAsync($"/api/manage/products/{id}");
+        await shop.QueryAsync(db => db.Media.Where(m => m.MediaPath == picture).ExecuteDeleteAsync());
+    }
+
+    [Fact]
+    public async Task Saving_an_unchanged_category_keeps_its_features()
+    {
+        var id = await shop.QueryAsync(db => db.ShopCategories.Where(c => c.Title == "Smartphones").Select(c => c.Id).SingleAsync());
+
+        var saved = await SaveUnchangedAsync(await OwnerAsync(), $"shop-categories/{id}");
+
+        Assert.True(saved.GetProperty("features").GetArrayLength() >= 2);
+    }
+
+    [Fact]
+    public async Task Saving_an_unchanged_order_keeps_its_lines()
+    {
+        var id = await shop.QueryAsync(db => db.Orders
+            .Where(o => o.Customer.LastName == "Demou" && o.Lines.Count > 1).Select(o => o.Id).FirstAsync());
+
+        var saved = await SaveUnchangedAsync(await OwnerAsync(), $"orders/{id}");
+
+        Assert.Equal(2, saved.GetProperty("content").GetProperty("lines").GetArrayLength());
+    }
+
+    /// <summary>Sends back what was read and checks that reading it again gives the same.</summary>
+    private static async Task<JsonElement> SaveUnchangedAsync(HttpClient owner, string url)
+    {
+        var before = await owner.GetStringAsync($"/api/manage/{url}");
+        await AssertStatusAsync(HttpStatusCode.NoContent, await owner.PutAsync($"/api/manage/{url}", Json(before)));
+        var after = await owner.GetStringAsync($"/api/manage/{url}");
+        Assert.Equal(before, after);
+        return JsonSerializer.Deserialize<JsonElement>(after);
     }
 
     [Fact]

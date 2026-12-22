@@ -9,18 +9,15 @@ namespace ShopProject.Api.Controllers.Manage;
 [ApiController, Route("api/manage/customers"), Authorize(Roles = Roles.Owner)]
 public class ManageCustomersController(ICrudService<CustomerModel> customers, IOwnerList<CustomerModel> list) : ControllerBase
 {
-    private const int PageSize = 50;
-    private const int MaxOptions = 20;
-
     /// <param name="q">A part of the email address.</param>
     [HttpGet]
-    public Task<PagedResult<CustomerModel>> List(int page = 1, string? q = null) => list.SearchAsync(q, page, PageSize);
+    public Task<PagedResult<CustomerModel>> List(int page = 1, string? q = null) => list.SearchAsync(q, page, ListSizes.Page);
 
     /// <summary>The customers with these ids, or otherwise the first ones whose email contains the text.</summary>
     [HttpGet("options")]
     public async Task<IEnumerable<Option>> Options([FromQuery] int[] ids, string? q = null)
     {
-        var found = ids.Length > 0 ? await list.FindManyAsync(ids) : (await list.SearchAsync(q, 1, MaxOptions)).Items;
+        var found = ids.Length > 0 ? await list.FindManyAsync(ids) : (await list.SearchAsync(q, 1, ListSizes.Options)).Items;
         return found.Select(c => new Option(c.Id, c.Email!));
     }
 

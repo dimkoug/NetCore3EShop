@@ -12,7 +12,7 @@ public class ManageOrdersController(ICrudService<OrderModel> service, IOwnerList
     : ManageController<OrderModel>(service)
 {
     /// <summary>Searches name, email and order number.</summary>
-    protected override Task<PagedResult<OrderModel>> PageAsync(int page, string? q) => orders.SearchAsync(q, page, PageSize);
+    protected override Task<PagedResult<OrderModel>> PageAsync(int page, string? q) => orders.SearchAsync(q, page, ListSizes.Page);
 }
 
 public sealed record AttributeRequest(int FeatureAttributeId);
@@ -22,14 +22,12 @@ public class ManageProductsController(
     ICrudService<ProductModel> service, IProductCatalog catalog, IProductAttributeService attributes)
     : ManageController<ProductModel>(service)
 {
-    private const int MaxOptions = 20;
-
     /// <summary>The products with these ids, or otherwise the first ones whose title contains the text.</summary>
     [HttpGet("options")]
     public async Task<IEnumerable<Option>> Options([FromQuery] int[] ids, string? q = null) =>
         ids.Length > 0
             ? (await catalog.GetTitlesAsync(ids)).Select(p => new Option(p.Key, p.Value))
-            : (await catalog.ListAllAsync(q, 1, MaxOptions)).Items.Select(p => new Option(p.Id, p.Title));
+            : (await catalog.ListAllAsync(q, 1, ListSizes.Options)).Items.Select(p => new Option(p.Id, p.Title));
 
     [HttpPost("{id:int}/attributes")]
     public async Task<IActionResult> AddAttribute(int id, AttributeRequest request)
@@ -47,7 +45,7 @@ public class ManageProductsController(
         return NoContent();
     }
 
-    protected override Task<PagedResult<ProductModel>> PageAsync(int page, string? q) => catalog.ListAllAsync(q, page, PageSize);
+    protected override Task<PagedResult<ProductModel>> PageAsync(int page, string? q) => catalog.ListAllAsync(q, page, ListSizes.Page);
 
     protected override IEnumerable<PictureValue> Pictures(ProductModel model, ProductModel? stored) =>
         [new("Hero", model.Hero, stored?.Hero), .. PictureValue.Added(model.NewMedia)];
