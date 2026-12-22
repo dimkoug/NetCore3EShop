@@ -16,6 +16,9 @@ internal sealed class OfferRepository(ApplicationDbContext context) : Repository
     public Task<List<Voucher>> FindVouchersAsync(IReadOnlyCollection<string> codes, CancellationToken ct = default) =>
         Context.Vouchers.Where(v => codes.Contains(v.Code) && v.UsedAt == null).OrderBy(v => v.Id).ToListAsync(ct);
 
+    public Task<List<Voucher>> FindAllVouchersAsync(IReadOnlyCollection<string> codes, CancellationToken ct = default) =>
+        Context.Vouchers.Where(v => codes.Contains(v.Code)).OrderBy(v => v.Id).ToListAsync(ct);
+
     public Task<List<Voucher>> ListVouchersAsync(int offerId, CancellationToken ct = default) =>
         Context.Vouchers.AsNoTracking().Where(v => v.OfferId == offerId).OrderBy(v => v.Id).ToListAsync(ct);
 

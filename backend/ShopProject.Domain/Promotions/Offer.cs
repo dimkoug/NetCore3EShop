@@ -67,6 +67,12 @@ public class Offer : Entity
         if (MaxUses is not null) UseCount++;
     }
 
+    /// <summary>For when an order that used the offer is deleted.</summary>
+    public void TakeBackUse()
+    {
+        if (UseCount > 0) UseCount--;
+    }
+
     /// <summary>Codes are compared without regard to capitals and surrounding spaces.</summary>
     public static string NormalizeCode(string code) => code.Trim().ToUpperInvariant();
 

@@ -20,10 +20,11 @@ start frontend node --test tests/frontend/*.test.mjs
 # The slowest classes get a database of their own; the last line picks up every other class, also new ones.
 start storefront $integration --filter-class $classes.StorefrontTests
 start administration $integration --filter-class $classes.AdministrationTests
-start other $integration --filter-not-class $classes.StorefrontTests $classes.AdministrationTests
+start offers $integration --filter-class $classes.OfferTests
+start other $integration --filter-not-class $classes.StorefrontTests $classes.AdministrationTests $classes.OfferTests
 
 failed=0
-for name in domain application frontend storefront administration other; do
+for name in domain application frontend storefront administration offers other; do
     if wait "${jobs[$name]}"; then
         echo "passed  $name ($(grep -E '^ +total:|^(#|ℹ) tests ' "$logs/$name" | grep -oE '[0-9]+' | tail -1) tests)"
     else

@@ -155,12 +155,21 @@ public sealed class CheckoutService(
         var now = clock.GetUtcNow().UtcDateTime;
         var ids = cart.Items.Select(i => i.ProductId).Union(quote.Offers.Where(o => o.GiftProductId is not null).Select(o => o.GiftProductId!.Value));
         var credit = CreditFor(cart, account, quote);
+        var usedOffers = quote.Offers.Select(o => o.OfferId).ToHashSet();
+        var usedVouchers = vouchers.Where(v => usedOffers.Contains(v.OfferId)).DistinctBy(v => v.OfferId).ToList();
         var order = Order.Place(
-            OrderMapper.ToCustomer(customer), cart, await products.FindManyAsync([.. ids], ct), now, quote, credit, account?.Id);
+            OrderMapper.ToCustomer(customer), cart, await products.FindManyAsync([.. ids], ct), now, quote, credit, account?.Id,
+            usedVouchers.Select(v => v.Code));
         if (customer.ExpectedTotal is { } expected && expected != quote.Total)
             throw new DomainException("The price of your cart has changed. Check the new total before you order.");
 
-        await UseOffersAsync(quote, vouchers, now, ct);
+        foreach (var voucher in usedVouchers) voucher.Use(now);
+        foreach (var offer in await offers.FindManyAsync(usedOffers, ct))
+        {
+            if (offer.UseCount >= offer.MaxUses) throw new DomainException("An offer in your cart has just been used up.");
+            offer.RecordUse();
+        }
+
         account?.RecordOrder(quote, credit);
         if (quote.ReferralReward > 0 && await customers.FindAsync(account!.ReferredById!.Value, ct) is { } referrer)
             referrer.AddCredit(quote.ReferralReward);
@@ -177,16 +186,24 @@ public sealed class CheckoutService(
     /// <summary>The part of the total that the customer's credit covers.</summary>
     internal static decimal CreditFor(ShoppingCart cart, Customer? customer, Quote quote) =>
         cart.UseCredit && customer is not null ? Math.Min(customer.Credit, quote.Total) : 0;
+}
 
-    private async Task UseOffersAsync(Quote quote, IReadOnlyList<Voucher> vouchers, DateTime now, CancellationToken ct)
+/// <summary>The owner's order screens. Deleting an order also undoes what it did to balances, vouchers and offers.</summary>
+public sealed class OrderAdministration(
+    IRepository<Order> orders, IOfferRepository offers, ICustomerRepository customers, IUnitOfWork unitOfWork,
+    IEntityMapper<Order, OrderModel> mapper) : CrudService<Order, OrderModel>(orders, unitOfWork, mapper)
+{
+    protected override async Task BeforeRemoveAsync(Order order, CancellationToken ct)
     {
-        var used = quote.Offers.Select(o => o.OfferId).ToHashSet();
-        foreach (var voucher in vouchers.Where(v => used.Contains(v.OfferId)).DistinctBy(v => v.OfferId)) voucher.Use(now);
-        foreach (var offer in await offers.FindManyAsync(used, ct))
-        {
-            if (offer.UseCount >= offer.MaxUses) throw new DomainException("An offer in your cart has just been used up.");
-            offer.RecordUse();
-        }
+        foreach (var voucher in await offers.FindAllVouchersAsync(order.VoucherCodes, ct)) voucher.MakeUsable();
+        var used = order.Offers.Select(o => o.OfferId).OfType<int>().ToHashSet();
+        foreach (var offer in await offers.FindManyAsync(used, ct)) offer.TakeBackUse();
+
+        if (order.CustomerId is not { } id || await customers.FindAsync(id, ct) is not { } customer) return;
+        customer.TakeBackOrder(order);
+        if (order.ReferralReward > 0 && customer.ReferredById is { } referrerId
+            && await customers.FindAsync(referrerId, ct) is { } referrer)
+            referrer.TakeBackCredit(order.ReferralReward);
     }
 }
 

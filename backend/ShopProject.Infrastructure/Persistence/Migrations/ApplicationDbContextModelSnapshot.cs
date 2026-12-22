@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222143820_Offers";
+    public override string LastMigrationId => "20261222170916_OrderRewards";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1036,12 +1036,19 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("PlacedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<int>("PointsSpent")
+                    .HasColumnType("integer");
+
                 b.Property<decimal>("Total")
                     .HasPrecision(18, 2)
                     .HasColumnType("numeric(18,2)");
 
                 b.Property<DateTime>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.PrimitiveCollection<List<string>>("VoucherCodes")
+                    .IsRequired()
+                    .HasColumnType("text[]");
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Customer", "ShopProject.Domain.Ordering.Order.Customer#CustomerDetails", b1 =>
                     {

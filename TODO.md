@@ -3,7 +3,6 @@
 ## Offers
 
 - [ ] Email customers about abandoned carts, birthdays and vouchers (needs a real email sender)
-- [ ] Take back points, credit, cashback and vouchers when an order is cancelled or deleted
 - [ ] Give loyalty groups such as Gold automatically, for example by yearly spend
 - [ ] Confirm email addresses, so that referral rewards cannot be earned with made-up accounts
 - [ ] A form for special prices per product (they can only be seeded)

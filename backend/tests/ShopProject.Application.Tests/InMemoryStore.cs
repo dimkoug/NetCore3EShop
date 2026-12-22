@@ -66,6 +66,9 @@ internal sealed class InMemoryOffers : InMemoryRepository<Offer>, IOfferReposito
     public Task<List<Voucher>> FindVouchersAsync(IReadOnlyCollection<string> codes, CancellationToken ct = default) =>
         Task.FromResult(Vouchers.Where(v => codes.Contains(v.Code) && v.UsedAt is null).ToList());
 
+    public Task<List<Voucher>> FindAllVouchersAsync(IReadOnlyCollection<string> codes, CancellationToken ct = default) =>
+        Task.FromResult(Vouchers.Where(v => codes.Contains(v.Code)).ToList());
+
     public Task<List<Voucher>> ListVouchersAsync(int offerId, CancellationToken ct = default) =>
         Task.FromResult(Vouchers.Where(v => v.OfferId == offerId).ToList());
 

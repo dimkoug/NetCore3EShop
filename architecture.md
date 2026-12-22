@@ -126,6 +126,9 @@ At checkout:
   When two orders use the last one at the same moment, one of them is refused.
 - Cashback, points and referral credit are booked in the same transaction as the order.
 
+Deleting an order (`OrderAdministration`) undoes all of this, also in one transaction. Rewards that were already spent
+are the shop's loss: balances stop at zero.
+
 Product lists show an offer price only where everyone gets it for a single piece, without conditions.
 
 ## How a request is handled
@@ -279,7 +282,7 @@ already show the message.
 - A product that is unpublished while it is in a cart is still shown there; the customer only learns at checkout that
   it has to be removed.
 - The payment method is recorded, but nothing is charged.
-- Cancelling or deleting an order does not take back its points, credit, cashback or voucher.
+- Orders cannot be marked as cancelled, only deleted.
 - Email addresses are not confirmed, so referral rewards could be earned with made-up accounts.
 - An abandoned cart gets its offer when the visitor returns; no email invites them back.
 - The public pages for blog, events, press releases and offers are empty, and the React shop has none.

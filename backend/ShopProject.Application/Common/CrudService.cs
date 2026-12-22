@@ -42,7 +42,7 @@ public interface IEntityMapper<TEntity, TModel>
 /// <summary>
 /// The one implementation for all entities. What differs between them is in the mapper and the repository.
 /// </summary>
-public sealed class CrudService<TEntity, TModel>(
+public class CrudService<TEntity, TModel>(
     IRepository<TEntity> repository, IUnitOfWork unitOfWork, IEntityMapper<TEntity, TModel> mapper)
     : ICrudService<TModel>
     where TEntity : Entity
@@ -84,8 +84,12 @@ public sealed class CrudService<TEntity, TModel>(
     public async Task<bool> RemoveAsync(int id, CancellationToken ct = default)
     {
         if (await repository.FindAsync(id, ct) is not { } entity) return false;
+        await BeforeRemoveAsync(entity, ct);
         repository.Remove(entity);
         await unitOfWork.SaveChangesAsync(ct);
         return true;
     }
+
+    /// <summary>For items whose removal changes others too. Saved together with the removal.</summary>
+    protected virtual Task BeforeRemoveAsync(TEntity entity, CancellationToken ct) => Task.CompletedTask;
 }

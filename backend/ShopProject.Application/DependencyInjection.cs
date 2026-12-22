@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.AddCrud<Feature, FeatureModel, FeatureMapper>();
         services.AddCrud<FeatureAttribute, FeatureAttributeModel, FeatureAttributeMapper>();
         services.AddCrud<Order, OrderModel, OrderMapper>();
+        services.AddScoped<ICrudService<OrderModel>, OrderAdministration>();
         services.AddCrud<Offer, OfferModel, OfferMapper>();
         services.AddCrud<Customer, CustomerModel, CustomerMapper>();
         services.AddCrud<Appointment, AppointmentModel, AppointmentMapper>();

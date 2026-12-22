@@ -68,15 +68,28 @@ public class Order : Entity
     public decimal CreditUsed { get; private set; }
     public decimal AmountDue => Total - CreditUsed;
 
+    /// <summary>What the products cost after discounts, without delivery. This is what earns points.</summary>
+    public decimal Goods => Total - DeliveryCost;
+    public decimal Cashback => Sum(OfferEffect.Cashback);
+
+    /// <summary>What the friend who brought in this customer received.</summary>
+    public decimal ReferralReward => Sum(OfferEffect.Referral);
+    public int PointsSpent { get; private set; }
+
+    /// <summary>The vouchers that this order used up.</summary>
+    public List<string> VoucherCodes { get; private set; } = [];
+
     /// <summary>The account that ordered. Null for back-office orders.</summary>
     public int? CustomerId { get; private set; }
+
+    private decimal Sum(OfferEffect effect) => _offers.Where(o => o.Effect == effect).Sum(o => o.Amount);
 
     /// <summary>Turns a cart into an order, fixing each line at the product's current price.</summary>
     /// <param name="products">The products of the cart and any gifts.</param>
     /// <param name="quote">The price with offers and delivery; without it the lines are simply added up.</param>
     public static Order Place(
         CustomerDetails customer, ShoppingCart cart, IReadOnlyCollection<Product> products, DateTime placedAt,
-        Quote? quote = null, decimal creditUsed = 0, int? customerId = null)
+        Quote? quote = null, decimal creditUsed = 0, int? customerId = null, IEnumerable<string>? voucherCodes = null)
     {
         if (cart.IsEmpty) throw new DomainException("Your cart is empty.");
 
@@ -102,6 +115,8 @@ public class Order : Entity
         order.DeliveryCost = quote.Delivery;
         order.Total = quote.Total;
         order.CreditUsed = creditUsed;
+        order.PointsSpent = quote.PointsSpent;
+        order.VoucherCodes = [.. voucherCodes ?? []];
         return order;
 
         Product Find(int id) => products.FirstOrDefault(p => p.Id == id)

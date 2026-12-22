@@ -1,4 +1,5 @@
 using ShopProject.Domain.Common;
+using ShopProject.Domain.Ordering;
 using ShopProject.Domain.Promotions;
 
 namespace ShopProject.Domain.Customers;
@@ -68,9 +69,24 @@ public class Customer : Entity
         if (quote.PointsSpent > Points || creditUsed > Credit)
             throw new DomainException("You do not have enough points or credit for this order.");
         OrderCount++;
-        Points += (int)quote.Goods - quote.PointsSpent;
+        Points += PointsFor(quote.Goods) - quote.PointsSpent;
         Credit += quote.Cashback - creditUsed;
     }
+
+    /// <summary>
+    /// Undoes <see cref="RecordOrder"/>. Rewards that were already spent are the shop's loss: balances stop at zero.
+    /// </summary>
+    public void TakeBackOrder(Order order)
+    {
+        OrderCount = Math.Max(0, OrderCount - 1);
+        Points = Math.Max(0, Points + order.PointsSpent - PointsFor(order.Goods));
+        Credit = Math.Max(0, Credit + order.CreditUsed - order.Cashback);
+    }
+
+    /// <summary>Undoes <see cref="AddCredit"/>, as far as the credit has not been spent.</summary>
+    public void TakeBackCredit(decimal amount) => Credit = Math.Max(0, Credit - Guard.Money(amount, "Credit"));
+
+    private static int PointsFor(decimal goods) => (int)goods;
 
     /// <summary>For accounts that ordered before the shop kept count.</summary>
     public void AddEarlierOrders(int count) => OrderCount += count;

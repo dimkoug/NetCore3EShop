@@ -12,6 +12,9 @@ public interface IOfferRepository : IRepository<Offer>
     /// <summary>The unused ones of these vouchers, ready to be used.</summary>
     Task<List<Voucher>> FindVouchersAsync(IReadOnlyCollection<string> codes, CancellationToken ct = default);
 
+    /// <summary>These vouchers, used or not, ready to be changed.</summary>
+    Task<List<Voucher>> FindAllVouchersAsync(IReadOnlyCollection<string> codes, CancellationToken ct = default);
+
     Task<List<Voucher>> ListVouchersAsync(int offerId, CancellationToken ct = default);
 
     void Add(Voucher voucher);

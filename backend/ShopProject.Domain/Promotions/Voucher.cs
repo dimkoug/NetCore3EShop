@@ -21,4 +21,7 @@ public class Voucher : Entity
 
     public void Use(DateTime now) =>
         UsedAt = UsedAt is null ? now : throw new DomainException("This voucher has already been used.");
+
+    /// <summary>For when its order is deleted.</summary>
+    public void MakeUsable() => UsedAt = null;
 }

@@ -252,6 +252,110 @@ public class OfferTests(ShopFixture shop)
         await shop.QueryAsync(db => db.Offers.Where(o => o.Id == reward).ExecuteDeleteAsync());
     }
 
+    private async Task DeleteOrderAsync(JsonElement order)
+    {
+        var owner = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+        var response = await owner.SubmitAsync($"/Orders/Delete/{order.GetProperty("id").GetInt32()}", []);
+        Assert.True(response.IsSuccessStatusCode);
+    }
+
+    private static async Task<(int Points, decimal Credit)> BalanceAsync(HttpClient customer)
+    {
+        var account = await AccountAsync(customer);
+        return (account.GetProperty("points").GetInt32(), Number(account, "credit"));
+    }
+
+    [Fact]
+    public async Task Deleting_an_order_takes_back_what_it_earned_and_returns_what_it_used()
+    {
+        var code = NewCode();
+        await AddOfferAsync(new OfferRule { Type = OfferType.Cashback, Discount = DiscountKind.Amount, Value = 50, MinSpend = 500, Activation = OfferActivation.CouponCode }, code);
+        var pointsOffer = await AddOfferAsync(Basket(10, OfferActivation.Points) with { PointsCost = 600 });
+        var (customer, _) = await NewCustomerAsync();
+        var cart = await CartWithAsync(customer, Phone);
+        await customer.PostAsJsonAsync($"{cart}/codes", new { code });
+        var first = await JsonAsync(await OrderAsync(customer, cart, 699m));
+        Assert.Equal((699, 50m), await BalanceAsync(customer));
+
+        var next = await CartWithAsync(customer, Phone);
+        await JsonAsync(await customer.PutAsync($"{next}/points/{pointsOffer}", null));
+        await JsonAsync(await customer.PutAsJsonAsync($"{next}/choices", new { delivery = "Standard", payment = "BankTransfer", useCredit = true }));
+        var second = await JsonAsync(await OrderAsync(customer, next, 629.10m));
+        Assert.Equal((728, 0m), await BalanceAsync(customer));
+
+        await DeleteOrderAsync(second);
+        Assert.Equal((699, 50m), await BalanceAsync(customer));
+
+        await DeleteOrderAsync(first);
+        Assert.Equal((0, 0m), await BalanceAsync(customer));
+        await shop.QueryAsync(db => db.Offers.Where(o => o.Id == pointsOffer).ExecuteDeleteAsync());
+    }
+
+    [Fact]
+    public async Task Balances_stop_at_zero_when_the_rewards_of_a_deleted_order_are_already_spent()
+    {
+        var (customer, email) = await NewCustomerAsync();
+        var order = await JsonAsync(await OrderAsync(customer, await CartWithAsync(customer, Phone)));
+        await shop.QueryAsync(db => db.Customers.Where(c => c.Email == email)
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.Points, 100)));
+
+        await DeleteOrderAsync(order);
+
+        Assert.Equal((0, 0m), await BalanceAsync(customer));
+    }
+
+    [Fact]
+    public async Task Deleting_an_order_makes_its_voucher_and_limited_offer_usable_again()
+    {
+        var code = NewCode();
+        var limited = await AddOfferAsync(Basket(10), code, maxUses: 1);
+        var voucherOffer = await AddOfferAsync(new OfferRule { Type = OfferType.ItemDiscount, Value = 10, Activation = OfferActivation.Voucher });
+        var voucher = await shop.QueryAsync(async db =>
+        {
+            var added = new Voucher(voucherOffer);
+            db.Add(added);
+            await db.SaveChangesAsync();
+            return added.Code;
+        });
+        var (customer, _) = await NewCustomerAsync();
+        var order = await JsonAsync(await OrderAsync(customer, await CartWithCodesAsync(), 566.19m));
+        Assert.Equal((1, false), await UsesAsync());
+
+        await DeleteOrderAsync(order);
+
+        Assert.Equal((0, true), await UsesAsync());
+        await JsonAsync(await OrderAsync(customer, await CartWithCodesAsync(), 566.19m));
+
+        async Task<string> CartWithCodesAsync()
+        {
+            var cart = await CartWithAsync(customer, Phone);
+            foreach (var entered in new[] { code, voucher }) await JsonAsync(await customer.PostAsJsonAsync($"{cart}/codes", new { code = entered }));
+            return cart;
+        }
+
+        async Task<(int UseCount, bool VoucherIsFree)> UsesAsync() => (
+            await shop.QueryAsync(db => db.Offers.Where(o => o.Id == limited).Select(o => o.UseCount).SingleAsync()),
+            await shop.QueryAsync(db => db.Vouchers.Where(v => v.Code == voucher).Select(v => v.UsedAt == null).SingleAsync()));
+    }
+
+    [Fact]
+    public async Task Deleting_the_first_order_of_a_friend_takes_back_the_referral_reward()
+    {
+        var reward = await AddOfferAsync(new OfferRule { Type = OfferType.Referral, Discount = DiscountKind.Amount, Value = 10 });
+        var (referrer, _) = await NewCustomerAsync();
+        var referralCode = (await AccountAsync(referrer)).GetProperty("referralCode").GetString();
+        var (friend, _) = await NewCustomerAsync(new { referralCode });
+        var order = await JsonAsync(await OrderAsync(friend, await CartWithAsync(friend, Phone)));
+
+        await DeleteOrderAsync(order);
+        Assert.Equal(0m, Number(await AccountAsync(referrer), "credit"));
+
+        // The next order is the friend's first one again.
+        await JsonAsync(await OrderAsync(friend, await CartWithAsync(friend, Phone)));
+        Assert.Equal(10m, Number(await AccountAsync(referrer), "credit"));
+        await shop.QueryAsync(db => db.Offers.Where(o => o.Id == reward).ExecuteDeleteAsync());
+    }
+
     [Fact]
     public async Task An_unknown_referral_code_creates_no_account()
     {
