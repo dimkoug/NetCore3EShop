@@ -30,7 +30,11 @@ public class Program
         services.AddAuthentication(IdentityConstants.BearerScheme).AddBearerToken(IdentityConstants.BearerScheme);
         services.AddAuthorization();
 
+        services.AddProblemDetails();
+        services.AddExceptionHandler<DomainExceptionHandler>();
+
         var app = builder.Build();
+        app.UseExceptionHandler();
         app.UseHttpsRedirection();
         app.UseAuthentication();
         app.UseAuthorization();

@@ -1,3 +1,4 @@
+using ShopProject.Application.Abstractions;
 using ShopProject.Application.Models;
 using ShopProject.Application.Ordering;
 using ShopProject.Domain.Catalog;
@@ -14,6 +15,7 @@ public class OrderingTests
     private readonly InMemoryRepository<Product> _products = new();
     private readonly InMemoryRepository<Order> _orders = new();
     private readonly CountingUnitOfWork _unitOfWork = new();
+    private readonly RecordingNotifier _notifier;
     private readonly ShoppingCartService _cartService;
     private readonly CheckoutService _checkout;
 
@@ -21,7 +23,8 @@ public class OrderingTests
     {
         _products.With(NewProduct("Phone", 100m), NewProduct("Case", 9.99m));
         _cartService = new ShoppingCartService(_carts, _products, _unitOfWork);
-        _checkout = new CheckoutService(_carts, _products, _orders, _unitOfWork, new FixedClock(Now));
+        _notifier = new RecordingNotifier(_unitOfWork);
+        _checkout = new CheckoutService(_carts, _products, _orders, _unitOfWork, _notifier, new FixedClock(Now));
     }
 
     private static Product NewProduct(string title, decimal price) =>
@@ -84,6 +87,30 @@ public class OrderingTests
         Assert.Equal(Now.UtcDateTime, order.PlacedAt);
         Assert.True(Assert.Single(_carts.Items).IsEmpty);
         Assert.Equal(savesBefore + 1, _unitOfWork.Saves);
+    }
+
+    [Fact]
+    public async Task Checkout_announces_the_order_once_it_is_saved()
+    {
+        await _cartService.AddAsync("s", 1);
+
+        var id = await _checkout.PlaceOrderAsync("s", Customer());
+
+        var (order, savesBefore) = Assert.Single(_notifier.Sent);
+        Assert.Equal(new OrderPlaced(id, "Ada Lovelace", 100m), order);
+        Assert.Equal(_unitOfWork.Saves, savesBefore);
+    }
+
+    [Fact]
+    public async Task A_rejected_order_is_not_announced()
+    {
+        await _cartService.AddAsync("s", 1);
+        var customer = Customer();
+        customer.City = "";
+
+        await Assert.ThrowsAsync<DomainException>(() => _checkout.PlaceOrderAsync("s", customer));
+
+        Assert.Empty(_notifier.Sent);
     }
 
     [Fact]

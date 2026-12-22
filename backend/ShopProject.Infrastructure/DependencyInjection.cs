@@ -7,6 +7,7 @@ using ShopProject.Domain.Content;
 using ShopProject.Domain.Ordering;
 using ShopProject.Domain.Promotions;
 using ShopProject.Infrastructure.Files;
+using ShopProject.Infrastructure.Notifications;
 using ShopProject.Infrastructure.Persistence;
 using ShopProject.Infrastructure.Persistence.Repositories;
 
@@ -26,6 +27,7 @@ public static class DependencyInjection
             .UseNpgsql(connectionString)
             .AddInterceptors(sp.GetServices<IInterceptor>()));
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+        services.AddScoped<IOrderNotifier, PostgresOrderNotifier>();
 
         // The default for simple entities; those below also load related data.
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
@@ -41,6 +43,18 @@ public static class DependencyInjection
         services.AddScoped<IRepository<BlogPost>, BlogPostRepository>();
         services.AddScoped<IRepository<Event>, EventRepository>();
         return services;
+    }
+
+    /// <summary>For the program that shows new orders to the owners.</summary>
+    /// <param name="connectionString">
+    /// Straight to PostgreSQL: listening needs a connection of its own, which PgBouncer does not give in transaction mode.
+    /// </param>
+    public static IServiceCollection AddOrderFeed(this IServiceCollection services, string? connectionString)
+    {
+        if (string.IsNullOrWhiteSpace(connectionString))
+            throw new InvalidOperationException(
+                "Set the connection string 'Notifications', for example through ConnectionStrings__Notifications.");
+        return services.AddSingleton<IOrderFeed>(new PostgresOrderFeed(connectionString));
     }
 
     /// <summary>Separate from AddInfrastructure because only the web shop accepts uploads.</summary>

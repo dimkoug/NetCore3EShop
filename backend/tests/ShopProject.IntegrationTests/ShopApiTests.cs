@@ -1,0 +1,198 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using ShopProject.Application.Common;
+using ShopProject.Domain.Catalog;
+
+namespace ShopProject.IntegrationTests;
+
+/// <summary>The part of the API that the React shop uses.</summary>
+public class ShopApiTests(ShopFixture shop)
+{
+    [Fact]
+    public async Task Products_come_in_pages()
+    {
+        var page = await GetAsync("/api/products?page=2&pageSize=5");
+
+        Assert.Equal(5, page.GetProperty("items").GetArrayLength());
+        Assert.Equal(2, page.GetProperty("page").GetInt32());
+        Assert.True(page.GetProperty("totalCount").GetInt32() >= 19);
+        Assert.Equal((page.GetProperty("totalCount").GetInt32() + 4) / 5, page.GetProperty("totalPages").GetInt32());
+    }
+
+    [Theory]
+    [InlineData("q=burr", "Kallisto Burr Grinder")]
+    [InlineData("attribute=512 GB", "Northwind Book 14")]
+    [InlineData("q=tee&attribute=Red", "Pelagos Logo Tee")]
+    public async Task Products_can_be_searched_and_filtered(string query, string expected)
+    {
+        var item = Assert.Single((await GetAsync($"/api/products?{query}")).GetProperty("items").EnumerateArray());
+
+        Assert.Equal(expected, item.GetProperty("title").GetString());
+        Assert.StartsWith("/images/demo/", item.GetProperty("picture").GetString());
+        Assert.True(item.GetProperty("price").GetDecimal() > 0);
+        Assert.NotEmpty(item.GetProperty("brand").GetString()!);
+    }
+
+    [Fact]
+    public async Task A_category_lists_its_own_products_and_filters()
+    {
+        var category = await shop.QueryAsync(db => db.ShopCategories.SingleAsync(c => c.Title == "Shoes"));
+
+        var items = (await GetAsync($"/api/products?categoryId={category.Id}")).GetProperty("items").EnumerateArray();
+        var filters = (await GetAsync($"/api/filters?categoryId={category.Id}")).EnumerateArray().ToList();
+
+        Assert.Equal(["Pelagos Deck Shoe", "Pelagos Runner"], items.Select(i => i.GetProperty("title").GetString()!));
+        Assert.Equal("Colour", Assert.Single(filters).GetProperty("title").GetString());
+        Assert.Equal(4, filters[0].GetProperty("values").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Categories_come_as_a_tree()
+    {
+        var electronics = (await GetAsync("/api/categories")).EnumerateArray()
+            .Single(c => c.GetProperty("title").GetString() == "Electronics");
+
+        var phones = electronics.GetProperty("children")[0];
+        Assert.Equal("Phones & Tablets", phones.GetProperty("title").GetString());
+        Assert.Equal("Smartphones", phones.GetProperty("children")[0].GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task A_product_has_its_features_pictures_and_related_products()
+    {
+        var product = await GetAsync("/api/products/1");
+
+        Assert.Equal("Aurora One", product.GetProperty("title").GetString());
+        Assert.Equal("/images/demo/aurora-one.svg", product.GetProperty("pictures")[0].GetString());
+        Assert.Contains(product.GetProperty("features").EnumerateArray(),
+            f => f.GetProperty("name").GetString() == "Colour" && f.GetProperty("value").GetString() == "Black");
+        Assert.Contains(product.GetProperty("related").EnumerateArray(),
+            r => r.GetProperty("title").GetString() == "Aurora One Case");
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task Unpublished_and_deleted_products_are_not_for_the_public(bool published, bool deleted)
+    {
+        var title = $"Hidden {Guid.NewGuid():N}";
+        var id = await shop.QueryAsync(async db =>
+        {
+            var product = new Product(new ProductDetails(title, null, 1, 1, null, 999, published, deleted, false));
+            product.ReplaceCategories([(await db.ShopCategories.FindAsync(3))!]);
+            db.Add(product);
+            await db.SaveChangesAsync();
+            return product.Id;
+        });
+
+        Assert.Equal(0, (await GetAsync($"/api/products?q={title}")).GetProperty("totalCount").GetInt32());
+        Assert.Equal(HttpStatusCode.NotFound, (await shop.ApiClient().GetAsync($"/api/products/{id}")).StatusCode);
+        var visitor = shop.ApiClient();
+        var added = await visitor.PostAsJsonAsync($"{await NewCartAsync(visitor)}/items", new { productId = id });
+        Assert.Equal(HttpStatusCode.BadRequest, added.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_cart_needs_no_account()
+    {
+        var visitor = shop.ApiClient();
+        var cart = await NewCartAsync(visitor);
+
+        await visitor.PostAsJsonAsync($"{cart}/items", new { productId = 1 });
+        await visitor.PostAsJsonAsync($"{cart}/items", new { productId = 1 });
+        var filled = await ReadAsync(await visitor.PostAsJsonAsync($"{cart}/items", new { productId = 11 }));
+        Assert.Equal(1417.99m, filled.GetProperty("total").GetDecimal());
+
+        var reduced = await ReadAsync(await visitor.DeleteAsync($"{cart}/items/1"));
+        Assert.Equal(718.99m, reduced.GetProperty("total").GetDecimal());
+        Assert.Equal(1, reduced.GetProperty("lines")[0].GetProperty("quantity").GetInt32());
+    }
+
+    [Fact]
+    public async Task Broken_rules_are_explained()
+    {
+        var visitor = shop.ApiClient();
+
+        var response = await visitor.PostAsJsonAsync($"{await NewCartAsync(visitor)}/items", new { productId = 99999 });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("This product no longer exists.",
+            (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString());
+    }
+
+    [Fact]
+    public async Task Ordering_needs_an_account()
+    {
+        var response = await shop.ApiClient().PostAsJsonAsync("/api/orders", Order(Guid.NewGuid()));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_new_customer_can_register_and_order()
+    {
+        var email = $"{Guid.NewGuid():N}@example.com";
+        var browser = shop.ApiClient();
+        var registered = await browser.PostAsJsonAsync("/api/auth/register", new { email, password = ShopFixture.Password });
+        Assert.Equal(HttpStatusCode.NoContent, registered.StatusCode);
+
+        var customer = await shop.SignedInApiClientAsync(email);
+        var cart = await NewCartAsync(customer);
+        await customer.PostAsJsonAsync($"{cart}/items", new { productId = 1 });
+        var ordered = await customer.PostAsJsonAsync("/api/orders", Order(Guid.Parse(cart.Split('/')[^1])));
+
+        Assert.Equal(HttpStatusCode.Created, ordered.StatusCode);
+        var id = (await ReadAsync(ordered)).GetProperty("id").GetInt32();
+        var order = await shop.QueryAsync(db => db.Orders.Include(o => o.Lines).SingleAsync(o => o.Id == id));
+        Assert.Equal((699m, 1), (order.Total, order.Lines.Count));
+        Assert.Empty((await ReadAsync(await customer.GetAsync(cart))).GetProperty("lines").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task An_empty_cart_cannot_be_ordered()
+    {
+        var customer = await shop.SignedInApiClientAsync(ShopFixture.Client);
+
+        var response = await customer.PostAsJsonAsync("/api/orders", Order(Guid.NewGuid()));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Your cart is empty.", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Registering_checks_the_password_and_never_makes_an_owner()
+    {
+        var email = $"{Guid.NewGuid():N}@example.com";
+        var weak = await shop.ApiClient().PostAsJsonAsync("/api/auth/register", new { email, password = "abcdef" });
+        Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
+        Assert.Contains("errors", await weak.Content.ReadAsStringAsync());
+
+        await shop.ApiClient().PostAsJsonAsync("/api/auth/register",
+            new { email, password = ShopFixture.Password, role = Roles.Owner });
+        var client = await shop.SignedInApiClientAsync(email);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync("/api/tags/1")).StatusCode);
+    }
+
+    internal static object Order(Guid cartId) => new
+    {
+        cartId, firstName = "Ada", lastName = "Lovelace", email = "ada@example.com", addressLine1 = "1 Main St",
+        zipCode = "12345", city = "Athens", country = "Greece"
+    };
+
+    /// <returns>The address of the new cart.</returns>
+    internal static async Task<string> NewCartAsync(HttpClient client)
+    {
+        var response = await client.PostAsync("/api/carts", null);
+        return $"/api/carts/{(await ReadAsync(response)).GetProperty("id").GetGuid()}";
+    }
+
+    private Task<JsonElement> GetAsync(string url) => shop.ApiClient().GetFromJsonAsync<JsonElement>(url);
+
+    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response)
+    {
+        Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+}

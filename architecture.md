@@ -1,6 +1,6 @@
 # Architecture
 
-An e-shop with a management area and a small REST API, on .NET 11 and PostgreSQL. This document explains how the code
+An e-shop with a React front end, a REST API and a management area, on .NET 11 and PostgreSQL. This document explains how the code
 is divided, how a request travels through it, and why it is built this way. How to run it is in the
 [README](README.md).
 
@@ -8,23 +8,27 @@ is divided, how a request travels through it, and why it is built this way. How 
 
 ```mermaid
 flowchart LR
-    visitor([Visitor or owner]) --> web[web<br/>ShopProject.MVC]
-    client([API client]) --> api[api<br/>ShopProject.Api]
+    customer([Customer]) --> frontend[frontend<br/>React on nginx]
+    owner([Owner or customer]) --> web[web<br/>ShopProject.MVC]
+    frontend -->|/api| api[api<br/>ShopProject.Api]
+    frontend -->|pictures| web
     web --> pgbouncer[pgbouncer]
     api --> pgbouncer
     pgbouncer --> db[(db<br/>PostgreSQL 19)]
+    db -.->|new orders| web
     migrator[migrator<br/>ShopProject.DbMigrator] --> db
     web --- uploads[/uploads volume/]
 ```
 
 | Container | Task |
 |---|---|
-| `web` | The shop and the management area, rendered on the server. Stores uploaded files in a volume. |
-| `api` | REST API. Covers tags so far. |
+| `frontend` | The React shop: static files on nginx, which forwards `/api` to `api` and pictures to `web`. One address for the browser, so no CORS. |
+| `web` | The MVC shop and the management area, rendered on the server. Stores uploaded files in a volume. |
+| `api` | REST API: catalogue, carts, accounts, orders and tags. |
 | `pgbouncer` | Shares a small number of database connections between all requests. |
 | `db` | PostgreSQL. |
 | `migrator` | Updates the schema, creates roles, the owner account and demo data, then exits. `web` and `api` wait for it. |
-| `tests` | Runs all tests. Only started on request. |
+| `tests`, `frontend-tests` | Run the tests. Only started on request. |
 
 **PgBouncer runs in transaction mode**: a connection belongs to a request only for the length of one transaction.
 Code that uses it must therefore not rely on session state such as `LISTEN` or session-level advisory locks, and the
@@ -33,7 +37,7 @@ straight to PostgreSQL.
 
 ## Projects
 
-Everything is in `backend/`. Dependencies point inwards only; the domain knows nothing about databases or web pages.
+The .NET projects are in `backend/`. Dependencies point inwards only; the domain knows nothing about databases or web pages.
 
 ```mermaid
 flowchart TD
@@ -123,9 +127,34 @@ sequenceDiagram
     S->>S: empty the cart
     S->>U: SaveChangesAsync()
     Note over U: order and empty cart in one transaction
+    S->>S: announce the order
     S-->>C: order number
     C-->>Customer: confirmation
 ```
+
+The React shop takes the same path through `POST /api/orders`, with the cart's id instead of a session.
+
+### Telling owners about a new order
+
+```mermaid
+sequenceDiagram
+    participant S as CheckoutService<br/>(api or web)
+    participant D as PostgreSQL
+    participant B as OrderBroadcaster<br/>(web)
+    actor O as Owners in the<br/>management area
+    S->>D: NOTIFY order_placed, through PgBouncer
+    D-->>B: LISTEN, over a direct connection
+    B-->>O: SignalR, /hubs/orders
+```
+
+Orders arrive in two programs, but owners are connected to one of them. PostgreSQL passes the message on, so no separate
+message server is needed. Three consequences:
+
+- `web` needs a second connection string, `Notifications`, straight to PostgreSQL. Listening holds a connection open,
+  which transaction mode does not allow.
+- The order is saved first. If announcing it fails, that is logged and the customer notices nothing.
+- A notification is a convenience, not a record. Orders placed while `web` or an owner is disconnected are not announced
+  later; the order list has them all. The connections are restored by themselves within seconds.
 
 ### Searching products
 
@@ -154,6 +183,10 @@ what a product list shows, so lists do not pay for the related data that an edit
 - **Uploads** get a generated name, and only picture, PDF and office files are accepted, because the web server
   publishes that folder.
 - **Forms** carry an antiforgery token. Known exception: adding to and removing from the cart are plain links.
+- **Notifications** name customers, so only owners can connect to the hub.
+- **Carts in the API** are protected by their random id alone; whoever has it can see and change that cart.
+- **React shop:** the access token is kept for one browser tab and expires after an hour. nginx sends a content security
+  policy that only allows scripts from the site itself.
 - **Secrets** are only in `.env`, which is not in the repository. All ports are bound to `127.0.0.1`.
 
 ## Errors
@@ -161,17 +194,28 @@ what a product list shows, so lists do not pay for the related data that an edit
 | Situation | Result |
 |---|---|
 | A business rule is broken (`DomainException`) | The form or list is shown again with the message |
+| The same in the API | 400 with "problem details"; the React shop shows the text |
 | Page not found, or another 4xx | `Views/Error/Status.cshtml`, for page requests only; a missing picture gets no HTML |
 | Unexpected failure | `Views/Error/Error.cshtml`, which does not use the shop layout, because that needs the database |
 
-## Front end
+## React shop
+
+`frontend/` is a single-page app in TypeScript with React, React Router and Tailwind CSS. Vite only bundles it while the
+image is built.
+
+- `src/api.ts` is the only file that talks to the API. `useApi` loads what a page shows.
+- `src/shop.tsx` holds what all pages share: cart, sign-in and the last message.
+- `src/pages` has one component per page, `src/components` what they share.
+- Search, filters and page number are in the address, so results can be shared and the back button works.
+
+## MVC front end
 
 Razor views with Bootstrap 5.3, served from `ShopProject.MVC/wwwroot/lib` without a build step or CDN.
 
 - `wwwroot/css/site.css` is the theme of both the shop and the management area.
 - `_Layout.cshtml` is the shop, `_CmsLayout.cshtml` the management area, whose menu is defined in `CmsMenu.cs`.
 - `_ProductShelves.cshtml` shows products everywhere they are listed.
-- JavaScript is limited to form validation, the password meter and the dependent select boxes for product features.
+- JavaScript is limited to form validation, the password meter, order notifications and the dependent select boxes for product features.
 
 ## Tests
 
@@ -180,9 +224,10 @@ Razor views with Bootstrap 5.3, served from `ShopProject.MVC/wwwroot/lib` withou
 | `ShopProject.Domain.Tests` | Business rules | Nothing |
 | `ShopProject.Application.Tests` | Use cases, on an in-memory store | Nothing |
 | `ShopProject.IntegrationTests` | Both apps over HTTP, permissions, seeding, error pages, query counts | Real PostgreSQL and PgBouncer, started by the tests |
-| `frontend` | The password meter | Node |
+| `backend/tests/frontend` | Scripts of the MVC shop | Node |
+| `frontend/tests` | The whole React app, clicked through against a fake API | Node |
 
-They run in the `tests` container. That container can control Docker, because it starts the databases itself; treat it
+The first four run in the `tests` container, the last in `frontend-tests`. The `tests` container can control Docker, because it starts the databases itself; treat it
 as a development tool and do not deploy it. New behaviour starts with a failing test.
 
 ## Adding things
@@ -197,9 +242,11 @@ already show the message.
 
 ## Known limits
 
-- The shop shows products that are unpublished or marked as deleted.
+- The MVC shop shows products that are unpublished or marked as deleted.
 - Offer prices are not applied in the cart.
-- The public pages for blog, events, press releases and offers are empty.
+- The public pages for blog, events, press releases and offers are empty, and the React shop has none.
+- The two shops have separate carts: a cart filled in one does not show in the other.
+- The React shop does not renew the access token; after an hour customers sign in again.
 - Emails are discarded (`NullEmailSender`).
 - Sessions, which hold the cart's id, are kept in the memory of `web`. Restarting it empties visitors' carts, and
   running several copies would need a shared session store.

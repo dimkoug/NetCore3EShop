@@ -62,7 +62,10 @@ services:
     build:
       context: ./backend
       args: { PROJECT: ShopProject.MVC }
-    environment: *app-connection
+    environment:
+      <<: *app-connection
+      # Straight to PostgreSQL: waiting for new orders takes a connection of its own.
+      ConnectionStrings__Notifications: Host=db;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Keepalive=30
     # "docker compose watch web" rebuilds and restarts the shop after every change.
     develop:
       watch:
@@ -96,6 +99,26 @@ services:
       pgbouncer:
         condition: service_started
     restart: unless-stopped
+
+  # The React shop for customers: static files on nginx, which forwards /api to "api" and pictures to "web".
+  frontend:
+    build: ./frontend
+    develop:
+      watch:
+        - action: rebuild
+          path: ./frontend
+          ignore: [tests/, node_modules/]
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5082}:8080"
+    depends_on: [api, web]
+    restart: unless-stopped
+
+  # Not part of the shop: docker compose run --rm --build frontend-tests
+  frontend-tests:
+    profiles: [tests]
+    build:
+      context: ./frontend
+      target: test
 
   # Not part of the shop: docker compose run --rm --build tests
   tests:

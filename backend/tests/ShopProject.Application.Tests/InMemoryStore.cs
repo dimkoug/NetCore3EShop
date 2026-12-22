@@ -57,6 +57,17 @@ internal sealed class CountingUnitOfWork : IUnitOfWork
     }
 }
 
+internal sealed class RecordingNotifier(CountingUnitOfWork unitOfWork) : IOrderNotifier
+{
+    public List<(OrderPlaced Order, int SavesBefore)> Sent { get; } = [];
+
+    public Task OrderPlacedAsync(OrderPlaced order)
+    {
+        Sent.Add((order, unitOfWork.Saves));
+        return Task.CompletedTask;
+    }
+}
+
 internal sealed class FixedClock(DateTimeOffset now) : TimeProvider
 {
     public override DateTimeOffset GetUtcNow() => now;

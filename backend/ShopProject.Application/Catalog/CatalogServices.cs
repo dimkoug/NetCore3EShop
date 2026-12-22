@@ -11,9 +11,13 @@ public interface IProductCatalog
 {
     Task<PagedResult<ProductModel>> SearchAsync(
         ProductFilter filter, int page = 1, int pageSize = int.MaxValue, CancellationToken ct = default);
+
+    /// <returns>The product with its related products, or null if the public may not see it.</returns>
+    Task<ProductModel?> FindVisibleAsync(int id, CancellationToken ct = default);
 }
 
-public sealed class ProductCatalog(IProductSearch search, IEntityMapper<Product, ProductModel> mapper) : IProductCatalog
+public sealed class ProductCatalog(
+    IProductSearch search, IRepository<Product> products, IEntityMapper<Product, ProductModel> mapper) : IProductCatalog
 {
     public async Task<PagedResult<ProductModel>> SearchAsync(
         ProductFilter filter, int page = 1, int pageSize = int.MaxValue, CancellationToken ct = default)
@@ -21,6 +25,14 @@ public sealed class ProductCatalog(IProductSearch search, IEntityMapper<Product,
         page = Math.Max(page, 1);
         var (items, total) = await search.SearchAsync(filter, page, pageSize, ct);
         return new PagedResult<ProductModel>([.. items.Select(mapper.ToModel)], total, page, pageSize);
+    }
+
+    public async Task<ProductModel?> FindVisibleAsync(int id, CancellationToken ct = default)
+    {
+        if (await products.FindAsync(id, ct) is not { Published: true, Deleted: false } product) return null;
+        var model = mapper.ToModel(product);
+        model.Children.RemoveAll(c => !c.Published || c.Deleted);
+        return model;
     }
 }
 

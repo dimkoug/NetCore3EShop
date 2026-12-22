@@ -61,6 +61,7 @@ public sealed class CheckoutService(
     IRepository<Product> products,
     IRepository<Order> orders,
     IUnitOfWork unitOfWork,
+    IOrderNotifier notifier,
     TimeProvider clock) : ICheckoutService
 {
     public async Task<int> PlaceOrderAsync(string sessionId, OrderModel customer, CancellationToken ct = default)
@@ -74,6 +75,8 @@ public sealed class CheckoutService(
         orders.Add(order);
         cart.Clear();
         await unitOfWork.SaveChangesAsync(ct);
+
+        await notifier.OrderPlacedAsync(new OrderPlaced(order.Id, $"{customer.FirstName} {customer.LastName}", order.Total));
         return order.Id;
     }
 }

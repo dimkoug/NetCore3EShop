@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.UI.Services;
 using ShopProject.Application;
 using ShopProject.Infrastructure;
 using ShopProject.Infrastructure.Persistence;
+using ShopProject.MVC.Notifications;
 using ShopProject.MVC.Services;
 
 namespace ShopProject.MVC;
@@ -16,6 +17,7 @@ public class Program
 
         services.AddApplication();
         services.AddInfrastructure(builder.Configuration.GetConnectionString("DefaultContext"));
+        services.AddOrderFeed(builder.Configuration.GetConnectionString("Notifications"));
         services.AddLocalFileStorage(Path.Combine(builder.Environment.WebRootPath, "uploaded_files"));
 
         // Models state what is required with [Required]; a non-nullable string alone must not add to that.
@@ -40,6 +42,9 @@ public class Program
         services.AddHttpContextAccessor();
         services.AddScoped<CartSession>();
         services.AddSingleton<IEmailSender, NullEmailSender>();
+
+        services.AddSignalR();
+        services.AddHostedService<OrderBroadcaster>();
 
         var app = builder.Build();
 
@@ -67,6 +72,7 @@ public class Program
 
         app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
         app.MapRazorPages();
+        app.MapHub<OrdersHub>("/hubs/orders");
 
         app.Run();
     }

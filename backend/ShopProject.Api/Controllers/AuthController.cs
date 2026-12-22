@@ -1,14 +1,35 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using ShopProject.Application.Common;
 
 namespace ShopProject.Api.Controllers;
 
 public sealed record LoginRequest([Required] string Email, [Required] string Password);
 
+public sealed record RegisterRequest(
+    [Required, EmailAddress, StringLength(256)] string Email, [Required, StringLength(100)] string Password);
+
 [ApiController, Route("api/auth")]
-public class AuthController(SignInManager<IdentityUser> signInManager) : ControllerBase
+public class AuthController(SignInManager<IdentityUser> signInManager, UserManager<IdentityUser> userManager)
+    : ControllerBase
 {
+    /// <summary>Creates a customer account. Owner accounts are only created by the migrator.</summary>
+    [HttpPost("register")]
+    public async Task<IActionResult> Register(RegisterRequest request)
+    {
+        var user = new IdentityUser { UserName = request.Email, Email = request.Email };
+        var result = await userManager.CreateAsync(user, request.Password);
+        if (!result.Succeeded)
+        {
+            foreach (var error in result.Errors) ModelState.AddModelError("", error.Description);
+            return ValidationProblem(ModelState);
+        }
+
+        await userManager.AddToRoleAsync(user, Roles.Client);
+        return NoContent();
+    }
+
     /// <summary>Exchanges credentials for a bearer token. Repeated failures lock the account for a while.</summary>
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request)

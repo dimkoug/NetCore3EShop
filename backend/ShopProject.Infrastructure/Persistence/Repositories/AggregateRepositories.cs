@@ -43,6 +43,8 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
             query = query.Where(p => p.Categories.Any(c => c.Id == categoryId));
         if (filter.BrandId is { } brandId)
             query = query.Where(p => p.BrandId == brandId);
+        if (filter.OnlyVisible)
+            query = query.Where(p => p.Published && !p.Deleted);
 
         var total = await query.CountAsync(ct);
         // long arithmetic: a far-out page number must give an empty page, not overflow

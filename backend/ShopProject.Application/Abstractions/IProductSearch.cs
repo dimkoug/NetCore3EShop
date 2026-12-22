@@ -12,6 +12,9 @@ public sealed record ProductFilter
     public IReadOnlyCollection<string> AttributeTitles { get; init; } = [];
     public int? CategoryId { get; init; }
     public int? BrandId { get; init; }
+
+    /// <summary>Leaves out products that are unpublished or marked as deleted.</summary>
+    public bool OnlyVisible { get; init; }
 }
 
 /// <summary>

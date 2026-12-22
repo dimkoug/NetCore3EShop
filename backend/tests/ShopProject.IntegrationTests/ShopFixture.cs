@@ -68,6 +68,7 @@ public sealed class ShopFixture : IAsyncLifetime
                      "Database=shop;Username=shop;Password=shop;No Reset On Close=true";
         Mvc = new WebApplicationFactory<MVC.Program>().WithWebHostBuilder(web => web
             .UseSetting("ConnectionStrings:DefaultContext", pooled)
+            .UseSetting("ConnectionStrings:Notifications", _postgres.GetConnectionString())
             .ConfigureTestServices(services => services.AddLocalFileStorage(UploadPath)));
         Api = new WebApplicationFactory<Api.Program>().WithWebHostBuilder(web => web
             .UseSetting("ConnectionStrings:DefaultContext", pooled));

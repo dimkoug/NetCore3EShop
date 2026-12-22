@@ -1,0 +1,46 @@
+import { useEffect } from "react";
+import { Route, Routes, useLocation, useParams } from "react-router";
+import { Header } from "./components/Header";
+import { Notice } from "./components/Notice";
+import { RegisterPage, SignInPage } from "./pages/AccountPages";
+import { CartPage } from "./pages/CartPage";
+import { CatalogPage } from "./pages/CatalogPage";
+import { CheckoutPage, OrderPlacedPage } from "./pages/CheckoutPages";
+import { NotFoundPage } from "./pages/NotFoundPage";
+import { ProductPage } from "./pages/ProductPage";
+import { ShopProvider } from "./shop";
+
+export function App() {
+    const { pathname } = useLocation();
+    useEffect(() => {
+        window.scrollTo(0, 0);
+    }, [pathname]);
+
+    return (
+        <ShopProvider>
+            <Header />
+            <Notice />
+            <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+                <Routes>
+                    <Route index element={<CatalogPage />} />
+                    <Route path="category/:id" element={<ById page={id => <CatalogPage key={id} categoryId={id} />} />} />
+                    <Route path="product/:id" element={<ById page={id => <ProductPage key={id} id={id} />} />} />
+                    <Route path="cart" element={<CartPage />} />
+                    <Route path="checkout" element={<CheckoutPage />} />
+                    <Route path="order-placed" element={<OrderPlacedPage />} />
+                    <Route path="sign-in" element={<SignInPage />} />
+                    <Route path="register" element={<RegisterPage />} />
+                    <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+            </main>
+            <footer className="mt-12 border-t border-line text-muted">
+                <p className="mx-auto max-w-6xl px-4 py-6">Asp Core E-shop</p>
+            </footer>
+        </ShopProvider>
+    );
+}
+
+function ById({ page }: { page: (id: number) => React.ReactNode }) {
+    const { id = "" } = useParams();
+    return /^\d{1,9}$/.test(id) ? page(Number(id)) : <NotFoundPage />;
+}
