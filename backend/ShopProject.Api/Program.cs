@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
@@ -7,6 +8,7 @@ using ShopProject.Application.Common;
 using ShopProject.Infrastructure;
 using ShopProject.Infrastructure.Email;
 using ShopProject.Infrastructure.Persistence;
+using ShopProject.Infrastructure.Sessions;
 using IPNetwork = System.Net.IPNetwork;
 
 namespace ShopProject.Api;
@@ -33,10 +35,12 @@ public class Program
         services.AddIdentityCore<IdentityUser>(IdentityRules.Apply)
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
-            .AddSignInManager()
+            .AddUserManager<ShopUserManager>()
+            .AddSignInManager<ApiSignInManager>()
             .AddDefaultTokenProviders();
         services.AddAuthentication(IdentityConstants.BearerScheme).AddBearerToken(IdentityConstants.BearerScheme);
         services.AddAuthorization();
+        services.AddScoped<EndedSessions>();
 
         // The visitor's own address, for RequestLimits, and whether they use HTTPS, for the cookies. Every proxy adds the address it sees at the end. Only internal proxies
         // are believed, so what a visitor sends along is never used.
@@ -56,6 +60,14 @@ public class Program
         app.UseExceptionHandler();
         app.UseHttpsRedirection();
         app.UseAuthentication();
+        app.Use(async (context, next) =>
+        {
+            // Treated like no token at all. Only requests that carry a token cause this query.
+            if (context.User.FindFirstValue(EndedSessions.Claim) is { } session
+                && await context.RequestServices.GetRequiredService<EndedSessions>().ContainsAsync(session))
+                context.User = new ClaimsPrincipal(new ClaimsIdentity());
+            await next(context);
+        });
         app.UseAuthorization();
         app.MapControllers();
         app.Run();

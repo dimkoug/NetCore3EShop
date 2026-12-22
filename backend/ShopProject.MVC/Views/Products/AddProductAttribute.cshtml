@@ -1,10 +1,11 @@
-﻿@model ProductAttributeModel
+@model ProductAttributeModel
 @{
     Layout = "_CmsLayout";
     ViewData["Title"] = "Add feature to product";
 }
 
-<form asp-action="AddProductAttribute" method="post">
+<form asp-action="AddProductAttribute" method="post"
+      data-features="@Url.Action("GetFeature")" data-values="@Url.Action("GetFeatureAttribute")">
     <div asp-validation-summary="All" class="text-danger"></div>
     <input type="hidden" asp-for="ProductId">
     <div class="row mb-3">
@@ -38,19 +39,5 @@
 </form>
 
 @section Scripts {
-    <script>
-        // Choosing a category narrows the features, choosing a feature narrows its values.
-        const feature = document.getElementById("feature");
-        const value = document.getElementById("FeatureAttributeId");
-        const fill = async (select, empty, url) => {
-            const items = url ? await (await fetch(url)).json() : [];
-            select.replaceChildren(new Option("Select", empty), ...items.map(i => new Option(i.title, i.id)));
-        };
-        document.getElementById("category").addEventListener("change", e => {
-            fill(feature, "", e.target.value && "@Url.Action("GetFeature")?id=" + e.target.value);
-            fill(value, "0");
-        });
-        feature.addEventListener("change", e =>
-            fill(value, "0", e.target.value && "@Url.Action("GetFeatureAttribute")?id=" + e.target.value));
-    </script>
+    <script type="module" src="~/js/product-attribute.js" asp-append-version="true"></script>
 }

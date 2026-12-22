@@ -27,7 +27,7 @@ public sealed class ShopFixture : IAsyncLifetime
 {
     public const string Owner = "owner@example.com";
     public const string Client = "client@example.com";
-    public const string Password = "Passw0rd!";
+    public const string Password = "Passw0rd!23";
 
     public static readonly SeedOptions Seed = new()
     {
@@ -94,7 +94,7 @@ public sealed class ShopFixture : IAsyncLifetime
     {
         var services = new ServiceCollection().AddLogging().AddSingleton(TimeProvider.System);
         services.AddInfrastructure(_postgres.GetConnectionString());
-        services.AddIdentityCore<IdentityUser>().AddRoles<IdentityRole>()
+        services.AddIdentityCore<IdentityUser>(IdentityRules.Apply).AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>();
         services.AddScoped<DatabaseInitializer>();
         await using var provider = services.BuildServiceProvider();

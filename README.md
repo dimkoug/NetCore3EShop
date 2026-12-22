@@ -121,6 +121,7 @@ Browsing, carts, registering and ordering are open to everyone; changing tags ne
 | `GET /api/account`, `PUT /api/account/birthday` | Points, credit, referral code; enter the birthday once |
 | `POST /api/auth/register`, `POST /api/auth/login` `{"email": "...", "password": "..."}` | Account; access token for an hour and refresh token |
 | `POST /api/auth/refresh` `{"refreshToken": "..."}` | New tokens, without the password |
+| `POST /api/auth/logout` | End this sign-in, with all its tokens |
 | `POST /api/auth/forgot-password` `{"email": "..."}`, `POST /api/auth/reset-password` `{"email", "code", "password"}` | Email a link; set the new password with the code in it |
 | `POST /api/orders` | Order a cart, as a guest or with a token. With `expectedTotal`, only at that price. |
 | `/api/tags` | Read, and for owners create, change and delete |

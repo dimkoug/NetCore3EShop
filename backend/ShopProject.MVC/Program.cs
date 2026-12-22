@@ -37,6 +37,7 @@ public class Program
 
         services.AddIdentity<IdentityUser, IdentityRole>(IdentityRules.Apply)
             .AddEntityFrameworkStores<ApplicationDbContext>()
+            .AddUserManager<ShopUserManager>()
             .AddDefaultTokenProviders();
         services.ConfigureApplicationCookie(options =>
         {
@@ -75,6 +76,7 @@ public class Program
 
         var app = builder.Build();
         app.UseForwardedHeaders();
+        app.UseContentPolicy();
 
         if (!app.Environment.IsDevelopment())
         {

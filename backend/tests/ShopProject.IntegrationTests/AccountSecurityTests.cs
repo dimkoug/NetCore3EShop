@@ -96,6 +96,52 @@ public class AccountSecurityTests(ShopFixture shop)
         Assert.Single(await shop.EmailsAsync(wanted));
     }
 
+    [Fact]
+    public async Task Customers_are_told_about_a_new_password_once_it_is_set()
+    {
+        await RegisterAsync(_email);
+        var browser = await shop.SignedInBrowserAsync(_email);
+        await ChangePasswordAsync(Wrong);
+        await ChangePasswordAsync(ShopFixture.Password);
+
+        // The refused attempt came first, so its message would have arrived too.
+        var (subject, html) = Assert.Single(await shop.EmailsAsync(_email));
+        Assert.Equal("Your password was changed", subject);
+        Assert.Contains("If it was not you", html);
+
+        Task<HttpResponseMessage> ChangePasswordAsync(string old) => browser.SubmitAsync("/Identity/Account/Manage/ChangePassword", new()
+        {
+            ["Input.OldPassword"] = old, ["Input.NewPassword"] = "N3w-Passw0rd!", ["Input.ConfirmPassword"] = "N3w-Passw0rd!"
+        });
+    }
+
+    [Fact]
+    public async Task Customers_are_told_about_a_password_that_was_reset_in_the_react_shop()
+    {
+        await RegisterAsync(_email);
+        var api = shop.ApiClient();
+        await api.PostAsJsonAsync("/api/auth/forgot-password", new { email = _email });
+        var link = WebUtility.HtmlDecode(Regex.Match((await shop.EmailsAsync(_email))[0].Html, "code=([^\"&]+)").Groups[1].Value);
+
+        await api.PostAsJsonAsync("/api/auth/reset-password", new { email = _email, code = Uri.UnescapeDataString(link), password = "N3w-Passw0rd!" });
+
+        Assert.Contains(await shop.EmailsAsync(_email, 2), e => e.Subject == "Your password was changed");
+    }
+
+    [Fact]
+    public async Task The_old_address_is_told_about_a_new_one()
+    {
+        await RegisterAsync(_email);
+        var wanted = $"{Guid.NewGuid():N}@example.com"; // the search for emails also finds longer addresses
+        var browser = await shop.SignedInBrowserAsync(_email);
+        await ChangeEmailAsync(browser, wanted, ShopFixture.Password);
+        await browser.GetAsync(await ConfirmationAsync(wanted));
+
+        var (subject, html) = Assert.Single(await shop.EmailsAsync(_email));
+        Assert.Equal("Your email address was changed", subject);
+        Assert.DoesNotContain(wanted, html);
+    }
+
     /// <summary>Two accounts with one address: the owner of the address could no longer reset the password.</summary>
     [Fact]
     public async Task An_address_cannot_be_taken_from_another_account()

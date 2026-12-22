@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 /** The password rules of ASP.NET Identity, which the API checks again. */
 const rules: [text: string, pattern: RegExp][] = [
-    ["At least 6 characters", /^.{6,}$/s],
+    ["At least 10 characters", /^.{10,}$/s],
     ["An upper-case letter", /[A-Z]/],
     ["A lower-case letter", /[a-z]/],
     ["A digit", /\d/],

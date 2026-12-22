@@ -17,11 +17,10 @@
 
 ## Security
 
-- [ ] Email customers when their password or email address was changed, so that they notice if it was not them
-- [ ] End the sign-in on the server when a React customer signs out; until then a stolen refresh token keeps working until
-      the password changes
-- [ ] Longer passwords (now 6 characters), and two-step sign-in for owners
-- [ ] A content security policy for the MVC shop, like the React shop has
+- [ ] Require two-step sign-in for owners; until then every owner should turn it on
+- [ ] End the sign-in on the server when a customer signs out of the MVC shop too; a stolen cookie keeps working until it
+      expires or the password changes
+- [ ] Remove the scripts in `wwwroot/js` that no page uses, such as the old CKEditor 4
 
 ## Operations
 

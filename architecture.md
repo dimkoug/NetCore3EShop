@@ -260,7 +260,11 @@ stops at the wrong moment, but is not lost.
 - **React shop:** the tokens are kept for one browser tab. The access token expires after an hour and is renewed with the
   refresh token; a new password ends that. nginx sends a content security
   policy that only allows scripts from the site itself.
-- **Passwords:** five wrong ones lock the account for five minutes in both apps. `RequestLimits` also stops a connection
+- **Changes to the way in:** `ShopUserManager` emails the customer after a new password, and the old address after a new one.
+- **Signing out of the API** (`POST /api/auth/logout`) ends that sign-in: all its tokens carry one id, and `EndedSessions`
+  keeps the ids of ended ones until their tokens have expired. Every request with a token looks there.
+- **Scripts in the MVC shop** only run from its own files (`ContentPolicy`), so views must not contain any.
+- **Passwords:** new ones need 10 characters. Five wrong ones lock the account for five minutes in both apps. `RequestLimits` also stops a connection
   that fails too often, whichever accounts it tries. Changing the email address needs the current password.
 - **One account per email address** (`IdentityRules`), because a password reset has to find exactly one.
 - **Limits:** `RequestLimits` allows only so many password resets, guest orders and new accounts per hour, by email address

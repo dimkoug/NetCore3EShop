@@ -10,6 +10,7 @@ using ShopProject.Domain.Customers;
 using ShopProject.Domain.Messaging;
 using ShopProject.Domain.Ordering;
 using ShopProject.Domain.Promotions;
+using ShopProject.Infrastructure.Sessions;
 
 namespace ShopProject.Infrastructure.Persistence;
 
@@ -41,6 +42,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<PressRelease> PressReleases => Set<PressRelease>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
+    public DbSet<EndedSession> EndedSessions => Set<EndedSession>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration) =>
         configuration.Properties<decimal>().HavePrecision(18, 2);
@@ -138,6 +140,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             RowVersion(customer);
         });
         builder.Entity<OutgoingEmail>().HasIndex(e => e.NextAttemptAt);
+        builder.Entity<EndedSession>().HasIndex(s => s.Until);
         builder.Entity<OfferLine>(line =>
         {
             line.ToTable("OfferLines");

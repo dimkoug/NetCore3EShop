@@ -551,6 +551,28 @@ describe("account and checkout", () => {
         expect(localStorage.getItem("cart")).toBeNull();
     });
 
+    test("signing out also ends the session on the server", async () => {
+        const api = fakeApi();
+        const user = open("/sign-in");
+        await signIn(user);
+
+        await user.click(await screen.findByRole("button", { name: "Sign out" }));
+
+        await waitFor(() => expect(api.requests.find(r => r.call === "POST /api/auth/logout")?.token).toBe("Bearer token-1"));
+    });
+
+    test("signing out works when the server cannot be reached", async () => {
+        const api = fakeApi({ "POST /auth/logout": () => { throw new TypeError("Failed to fetch"); } });
+        const user = open("/sign-in");
+        await signIn(user);
+
+        await user.click(await screen.findByRole("button", { name: "Sign out" }));
+
+        expect(await screen.findByRole("link", { name: "Sign in" })).toBeVisible();
+        expect(sessionStorage.getItem("session")).toBeNull();
+        expect(api.calls()).toContain("POST /api/auth/logout");
+    });
+
     test("when the carts cannot be merged, signing in can be tried again", async () => {
         let failures = 1;
         const answers = { "POST /carts/mine": () => [500] as [number] };
@@ -583,6 +605,7 @@ describe("account and checkout", () => {
         await user.type(await screen.findByLabelText("Password"), "password");
         expect(await screen.findByText(/^Very weak/)).toBeVisible();
         expect(screen.getByText("An upper-case letter")).toHaveAttribute("data-met", "false");
+        expect(screen.getByText("At least 10 characters")).toHaveAttribute("data-met", "false");
 
         await user.clear(screen.getByLabelText("Password"));
         await user.type(screen.getByLabelText("Password"), "Correct-Horse-7-Battery");

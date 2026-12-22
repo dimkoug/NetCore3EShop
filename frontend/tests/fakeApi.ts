@@ -113,6 +113,7 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
         if (path === "/auth/refresh") return [200, { accessToken: "token-2", refreshToken: "refresh-2", expiresIn: 3600 }];
         if (path === "/auth/forgot-password" || path === "/auth/reset-password") return [204];
         if (path === "/auth/register") return [204];
+        if (path === "/auth/logout") return token ? [204] : [401];
         if (path === "/orders") {
             if (token && !["Bearer token-1", "Bearer token-2"].includes(token)) return [401];
             quantities.clear();

@@ -88,9 +88,11 @@ function useShopState() {
 
     /** The cart stays with the account; the next visitor of this browser starts with a new one. */
     const signOut = useCallback(() => {
+        // Makes copies of the tokens useless. This browser forgets them at once, also when the server cannot be reached.
+        if (token) request("/auth/logout", { method: "POST", token }).catch(() => {});
         localStorage.removeItem(cartKey);
         expire();
-    }, [expire]);
+    }, [expire, token]);
 
     return useMemo(
         () => ({

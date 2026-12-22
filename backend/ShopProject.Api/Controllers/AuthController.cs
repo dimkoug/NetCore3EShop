@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -8,6 +10,7 @@ using ShopProject.Application.Common;
 using ShopProject.Application.Customers;
 using ShopProject.Infrastructure;
 using ShopProject.Infrastructure.Email;
+using ShopProject.Infrastructure.Sessions;
 
 namespace ShopProject.Api.Controllers;
 
@@ -28,7 +31,7 @@ public sealed record ResetPasswordRequest(
 public class AuthController(
     SignInManager<IdentityUser> signInManager, UserManager<IdentityUser> userManager, IAccountService accounts,
     IEmailOutbox outbox, IUnitOfWork unitOfWork, EmailSettings email, IOptionsMonitor<BearerTokenOptions> tokens, TimeProvider clock,
-    RequestLimits limits)
+    RequestLimits limits, EndedSessions endedSessions)
     : ControllerBase
 {
     /// <summary>Creates a customer account. Owner accounts are only created by the migrator.</summary>
@@ -61,7 +64,7 @@ public class AuthController(
         return new EmptyResult(); // the bearer handler has already written the token to the response
     }
 
-    /// <summary>Exchanges the refresh token of a sign-in for new tokens, unless the password has changed since.</summary>
+    /// <summary>Exchanges the refresh token for new tokens, unless the customer signed out or the password has changed.</summary>
     [HttpPost("refresh")]
     public async Task<IActionResult> Refresh(RefreshRequest request)
     {
@@ -69,7 +72,22 @@ public class AuthController(
         if (ticket?.Properties.ExpiresUtc is not { } expires || clock.GetUtcNow() >= expires
             || await signInManager.ValidateSecurityStampAsync(ticket.Principal) is not { } user)
             return Unauthorized();
-        return SignIn(await signInManager.CreateUserPrincipalAsync(user), IdentityConstants.BearerScheme);
+
+        // Tokens from before sign-ins had an id get one now.
+        var session = ticket.Principal.FindFirstValue(EndedSessions.Claim) ?? Guid.NewGuid().ToString();
+        if (await endedSessions.ContainsAsync(session)) return Unauthorized();
+        var principal = await signInManager.CreateUserPrincipalAsync(user);
+        principal.Identities.First().AddClaim(new Claim(EndedSessions.Claim, session));
+        return SignIn(principal, IdentityConstants.BearerScheme);
+    }
+
+    /// <summary>Ends this sign-in: none of its tokens work any more. Other devices stay signed in.</summary>
+    [HttpPost("logout"), Authorize]
+    public async Task<IActionResult> Logout()
+    {
+        if (User.FindFirstValue(EndedSessions.Claim) is { } session)
+            await endedSessions.AddAsync(session, tokens.Get(IdentityConstants.BearerScheme).RefreshTokenExpiration);
+        return NoContent();
     }
 
     /// <summary>Emails a link for a new password. The answer never tells whether the account exists.</summary>
