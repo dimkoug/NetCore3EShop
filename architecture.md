@@ -276,7 +276,8 @@ already show the message.
 
 ## Known limits
 
-- A product that is unpublished while it is in a cart is still shown there and can be ordered.
+- A product that is unpublished while it is in a cart is still shown there; the customer only learns at checkout that
+  it has to be removed.
 - The payment method is recorded, but nothing is charged.
 - Cancelling or deleting an order does not take back its points, credit, cashback or voucher.
 - Email addresses are not confirmed, so referral rewards could be earned with made-up accounts.

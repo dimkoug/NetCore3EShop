@@ -98,6 +98,24 @@ public class StorefrontTests(ShopFixture shop)
     }
 
     [Fact]
+    public async Task Checkout_refuses_a_product_that_was_unpublished_until_it_is_removed()
+    {
+        var product = await AddProductAsync(published: true, deleted: false);
+        var browser = await shop.SignedInBrowserAsync(ShopFixture.Client);
+        await browser.GetAsync($"/ShoppingCart/AddToShoppingCart?productId={product.Id}");
+        await browser.GetAsync($"/ShoppingCart/AddToShoppingCart?productId={await ProductId("Aurora One Case")}");
+        await shop.QueryAsync(db => db.Products.Where(p => p.Id == product.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(p => p.Published, false)));
+
+        var refused = await (await browser.SubmitAsync("/Checkout/Create", Customer())).Content.ReadAsStringAsync();
+        Assert.Contains($"{product.Title}&quot; is no longer available.", refused);
+
+        await browser.GetAsync($"/ShoppingCart/RemoveFromShoppingCart?productId={product.Id}");
+        var done = await browser.SubmitAsync("/Checkout/Create", Customer());
+        Assert.Contains("Your order number is", await done.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Checkout_with_an_empty_cart_explains_the_problem()
     {
         var browser = await shop.SignedInBrowserAsync(ShopFixture.Client);

@@ -66,6 +66,18 @@ public class OrderTests
     private static Product Product(int id, decimal price) =>
         new Product(new ProductDetails($"P{id}", null, 1, price, null, 0, true, false, false)).WithId(id);
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void A_product_that_was_unpublished_or_deleted_cannot_be_ordered(bool published, bool deleted)
+    {
+        var hidden = new Product(new ProductDetails("Old phone", null, 1, 5m, null, 0, published, deleted, false)).WithId(2);
+
+        var error = Assert.Throws<DomainException>(() => Order.Place(Customer, Cart(1, 2), [Product(1, 10m), hidden], Now));
+
+        Assert.Equal("\"Old phone\" is no longer available. Remove it from your cart to order the rest.", error.Message);
+    }
+
     private static ShoppingCart Cart(params int[] productIds)
     {
         var cart = new ShoppingCart("s");

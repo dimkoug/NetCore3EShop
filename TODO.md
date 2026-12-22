@@ -12,7 +12,6 @@
 
 - [ ] Card payments: bank transfer and cash on delivery are only recorded with the order
 - [ ] A real email sender (messages are currently discarded)
-- [ ] Decide what happens to a product that is unpublished while it is in a cart: both shops still show and sell it
 - [ ] Public pages for blog, events, press releases and offers (still empty in the MVC shop, missing in React)
 - [ ] API for blog, events and the other content
 - [ ] One cart for both shops

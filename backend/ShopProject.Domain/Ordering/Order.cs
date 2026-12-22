@@ -84,6 +84,9 @@ public class Order : Entity
         foreach (var item in cart.Items)
         {
             var product = Find(item.ProductId);
+            if (product is not { Published: true, Deleted: false })
+                throw new DomainException(
+                    $"\"{product.Title}\" is no longer available. Remove it from your cart to order the rest.");
             order._lines.Add(new OrderLine(product, item.Quantity, product.Price));
         }
 
