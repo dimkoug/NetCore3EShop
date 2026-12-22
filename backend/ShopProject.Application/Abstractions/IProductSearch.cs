@@ -27,6 +27,11 @@ public interface IProductSearch
     Task<(List<Product> Items, int TotalCount)> SearchAsync(
         ProductFilter filter, int page, int pageSize, CancellationToken ct = default);
 
+    /// <summary>All products for the owner, hidden ones too, with their parent.</summary>
+    /// <param name="title">A part of the title, or null for every product.</param>
+    Task<(List<Product> Items, int TotalCount)> ListAllAsync(
+        string? title, int page, int pageSize, CancellationToken ct = default);
+
     /// <summary>The products with these ids. Unknown ids are left out.</summary>
     Task<List<ProductScope>> ListScopesAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default);
 }

@@ -51,6 +51,9 @@ internal sealed class InMemorySearch(InMemoryRepository<Product> products) : IPr
     public Task<(List<Product> Items, int TotalCount)> SearchAsync(ProductFilter filter, int page, int pageSize, CancellationToken ct = default) =>
         products.PageAsync(page, pageSize, ct);
 
+    public Task<(List<Product> Items, int TotalCount)> ListAllAsync(string? title, int page, int pageSize, CancellationToken ct = default) =>
+        products.PageAsync(page, pageSize, ct);
+
     public Task<List<ProductScope>> ListScopesAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default) =>
         Task.FromResult(products.Items.Where(p => ids.Contains(p.Id)).Select(p => new ProductScope(
             p.Id, p.Title, p.Price, p.BrandId, [.. p.Categories.Select(c => c.Id)], [.. p.Tags.Select(t => t.Id)])).ToList());

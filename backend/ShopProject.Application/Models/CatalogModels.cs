@@ -47,7 +47,6 @@ public class BrandModel : IModel
     [Required] public string Title { get; set; } = "";
     public bool Published { get; set; }
     public bool Deleted { get; set; }
-    public List<ProductModel> Products { get; set; } = [];
 }
 
 public class ShopCategoryModel : IModel
@@ -61,7 +60,6 @@ public class ShopCategoryModel : IModel
     public bool Published { get; set; }
     public bool Deleted { get; set; }
     public List<FeatureModel> Features { get; set; } = [];
-    public List<ProductModel> Products { get; set; } = [];
 }
 
 public class FeatureModel : IModel

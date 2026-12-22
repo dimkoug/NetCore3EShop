@@ -16,6 +16,11 @@ public abstract class CrudController<TModel>(ICrudService<TModel> service) : Con
 {
     protected ICrudService<TModel> Service => service;
 
+    protected const int ProductsPerPage = 12;
+
+    /// <summary>From ?pageNumber=2. Anything that is not a number counts as the first page.</summary>
+    protected int PageNumber => int.TryParse(Request.Query["pageNumber"], out var number) ? number : 1;
+
     protected bool IsOwner => User.IsInRole(Roles.Owner);
 
     /// <summary>Fills the select lists of the create and edit forms.</summary>
@@ -24,8 +29,9 @@ public abstract class CrudController<TModel>(ICrudService<TModel> service) : Con
     /// <summary>Stores posted files and records their names in the model.</summary>
     protected virtual Task SaveFilesAsync(TModel model, IFormFileCollection files) => Task.CompletedTask;
 
+    /// <summary>The public pages show nothing yet, so they do not load anything either.</summary>
     public virtual async Task<IActionResult> Index() =>
-        View(IsOwner ? "Manage" : "Index", await service.GetAllAsync());
+        IsOwner ? View("Manage", await service.GetAllAsync()) : View("Index");
 
     public virtual async Task<IActionResult> Details(int id) =>
         await service.GetAsync(id) is { } model ? View(IsOwner ? "ManageDetail" : "Detail", model) : NotFound();

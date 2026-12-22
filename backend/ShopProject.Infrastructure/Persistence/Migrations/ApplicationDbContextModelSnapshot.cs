@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222170916_OrderRewards";
+    public override string LastMigrationId => "20261222172740_ProductListIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -517,6 +517,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("BrandId");
 
                 b.HasIndex("ParentId");
+
+                b.HasIndex("Order", "Id")
+                    .HasFilter("\"Published\" AND NOT \"Deleted\"");
 
                 b.ToTable("Products");
             });

@@ -43,14 +43,29 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
         if (filter.BrandId is { } brandId)
             query = query.Where(p => p.BrandId == brandId);
 
-        var total = await query.CountAsync(ct);
+        return await PageAsync(query, query.Include(p => p.Brand).OrderBy(p => p.Order).ThenBy(p => p.Id), page, pageSize, ct);
+    }
+
+    public Task<(List<Product> Items, int TotalCount)> ListAllAsync(
+        string? title, int page, int pageSize, CancellationToken ct = default)
+    {
+        var query = Context.Products.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(title))
+        {
+            var pattern = $"%{EscapeLike(title.Trim())}%";
+            query = query.Where(p => EF.Functions.ILike(p.Title, pattern, "\\"));
+        }
+
+        return PageAsync(query, query.Include(p => p.Parent).OrderBy(p => p.Id), page, pageSize, ct);
+    }
+
+    private static async Task<(List<Product> Items, int TotalCount)> PageAsync(
+        IQueryable<Product> matches, IQueryable<Product> sorted, int page, int pageSize, CancellationToken ct)
+    {
+        var total = await matches.CountAsync(ct);
         // long arithmetic: a far-out page number must give an empty page, not overflow
         var skip = (int)Math.Min((long)(page - 1) * pageSize, int.MaxValue);
-        var items = await query.Include(p => p.Brand)
-            .OrderBy(p => p.Order).ThenBy(p => p.Id)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-        return (items, total);
+        return (await sorted.Skip(skip).Take(pageSize).ToListAsync(ct), total);
     }
 
     public Task<List<ProductScope>> ListScopesAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default) =>

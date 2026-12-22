@@ -14,7 +14,11 @@ namespace ShopProject.Application.Catalog;
 public interface IProductCatalog
 {
     Task<PagedResult<ProductModel>> SearchAsync(
-        ProductFilter filter, int page = 1, int pageSize = int.MaxValue, CancellationToken ct = default);
+        ProductFilter filter, int page, int pageSize, CancellationToken ct = default);
+
+    /// <summary>For the owner: hidden products too, without offer prices.</summary>
+    /// <param name="title">A part of the title, or null for every product.</param>
+    Task<PagedResult<ProductModel>> ListAllAsync(string? title, int page, int pageSize, CancellationToken ct = default);
 
     /// <returns>The product with its related products, or null if the public may not see it.</returns>
     Task<ProductModel?> FindVisibleAsync(int id, CancellationToken ct = default);
@@ -24,8 +28,16 @@ public sealed class ProductCatalog(
     IProductSearch search, IRepository<Product> products, IEntityMapper<Product, ProductModel> mapper, CartPricing pricing)
     : IProductCatalog
 {
+    public async Task<PagedResult<ProductModel>> ListAllAsync(
+        string? title, int page, int pageSize, CancellationToken ct = default)
+    {
+        page = Math.Max(page, 1);
+        var (items, total) = await search.ListAllAsync(title, page, pageSize, ct);
+        return new PagedResult<ProductModel>([.. items.Select(mapper.ToModel)], total, page, pageSize);
+    }
+
     public async Task<PagedResult<ProductModel>> SearchAsync(
-        ProductFilter filter, int page = 1, int pageSize = int.MaxValue, CancellationToken ct = default)
+        ProductFilter filter, int page, int pageSize, CancellationToken ct = default)
     {
         page = Math.Max(page, 1);
         var (items, total) = await search.SearchAsync(filter, page, pageSize, ct);

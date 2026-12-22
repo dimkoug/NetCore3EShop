@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using ShopProject.Domain.Catalog;
 
@@ -6,6 +7,8 @@ namespace ShopProject.IntegrationTests;
 
 public class StorefrontTests(ShopFixture shop)
 {
+    private static int _order;
+
     private static Dictionary<string, string> Customer() => new()
     {
         ["FirstName"] = "Ada", ["LastName"] = "Lovelace", ["AddressLine1"] = "1 Main St", ["ZipCode"] = "12345",
@@ -59,6 +62,60 @@ public class StorefrontTests(ShopFixture shop)
         Assert.Contains("SelectedItems%5B0%5D=Black&amp;SelectedItems%5B1%5D=White", next);
         Assert.Contains("q=e", next);
         Assert.Contains("pageNumber=2", next);
+    }
+
+    [Fact]
+    public async Task Category_and_brand_pages_show_one_page_at_a_time()
+    {
+        var last = await AddProductAsync(published: true, deleted: false);
+        for (var i = 0; i < 12; i++) await AddProductAsync(published: true, deleted: false);
+
+        foreach (var url in new[] { "/ShopCategories/Details/3", "/Brands/Details/1" })
+        {
+            var first = await shop.Browser().GetStringAsync(url);
+            Assert.Equal(12, Regex.Count(first, "class=\"shelf-item\""));
+            Assert.DoesNotContain($">{last.Title}</a>", first);
+            Assert.Contains($"href=\"{url}?pageNumber=2\"", first);
+
+            Assert.Contains($">{last.Title}</a>", await shop.Browser().GetStringAsync($"{url}?pageNumber=2"));
+        }
+    }
+
+    [Fact]
+    public async Task Pages_of_a_category_keep_its_filters()
+    {
+        await shop.QueryAsync(async db =>
+        {
+            var attribute = await db.FeatureAttributes.SingleAsync(a => a.Title == "Blue");
+            for (var i = 0; i < 13; i++)
+            {
+                var product = new Product(new ProductDetails($"Blue {i}", null, 1, 1, null, 999, true, false, false));
+                product.ReplaceCategories([(await db.ShopCategories.FindAsync(3))!]);
+                product.AddAttribute(attribute);
+                db.Add(product);
+            }
+            return await db.SaveChangesAsync();
+        });
+
+        var html = await shop.Browser().GetStringAsync("/ShopCategories/Details/3?SelectedItems=Blue");
+
+        Assert.Contains("href=\"/ShopCategories/Details/3?SelectedItems%5B0%5D=Blue&amp;pageNumber=2\"", html);
+    }
+
+    [Fact]
+    public async Task A_long_list_links_only_to_the_pages_nearby()
+    {
+        await shop.QueryAsync(async db =>
+        {
+            for (var i = 0; i < 120; i++)
+                db.Add(new Product(new ProductDetails($"Longlist {i}", null, 1, 1, null, 999, true, false, false)));
+            return await db.SaveChangesAsync();
+        });
+
+        var html = await shop.Browser().GetStringAsync("/?q=longlist&pageNumber=10");
+
+        var pages = Regex.Matches(html, "class=\"page-link\"[^>]*>(\\d+)</a>").Select(m => m.Groups[1].Value);
+        Assert.Equal(["1", "8", "9", "10", "11", "12", "20"], pages);
     }
 
     [Fact]
@@ -261,11 +318,11 @@ public class StorefrontTests(ShopFixture shop)
         Assert.DoesNotContain(hidden.Title, await browser.GetStringAsync("/ShoppingCart"));
     }
 
-    /// <summary>A product of brand 1 in category 3, with a title of its own.</summary>
+    /// <summary>A product of brand 1 in category 3, with a title of its own. The newest one is the first in every list.</summary>
     private Task<Product> AddProductAsync(bool published, bool deleted, int? parentId = null) => shop.QueryAsync(async db =>
     {
         var product = new Product(
-            new ProductDetails($"Test {Guid.NewGuid():N}", null, 1, 1, parentId, 999, published, deleted, false));
+            new ProductDetails($"Test {Guid.NewGuid():N}", null, 1, 1, parentId, --_order, published, deleted, false));
         product.ReplaceCategories([(await db.ShopCategories.FindAsync(3))!]);
         db.Add(product);
         await db.SaveChangesAsync();

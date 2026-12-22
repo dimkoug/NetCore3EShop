@@ -53,6 +53,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             product.HasOne(p => p.Brand).WithMany().HasForeignKey(p => p.BrandId).OnDelete(DeleteBehavior.Restrict);
             product.HasOne(p => p.Parent).WithMany(p => p.Children).HasForeignKey(p => p.ParentId)
                 .OnDelete(DeleteBehavior.Restrict);
+            // The order of every list in the shop. With it the first pages are fast however many products there are.
+            product.HasIndex(p => new { p.Order, p.Id }).HasFilter("\"Published\" AND NOT \"Deleted\"");
             product.HasMany(p => p.Categories).WithMany().UsingEntity("ProductShopCategories");
             product.HasMany(p => p.Tags).WithMany().UsingEntity("ProductTags");
             product.HasMany(p => p.Media).WithMany().UsingEntity("ProductMedia");

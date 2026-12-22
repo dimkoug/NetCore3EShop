@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ShopProject.Domain.Catalog;
 
 namespace ShopProject.IntegrationTests;
 
@@ -23,6 +24,26 @@ public class AdministrationTests(ShopFixture shop)
             var response = await browser.GetAsync($"/{section}{page}");
             Assert.True(response.StatusCode == HttpStatusCode.OK, $"/{section}{page}: {response.StatusCode}");
         }
+    }
+
+    [Fact]
+    public async Task The_product_list_has_pages_and_a_search_that_include_hidden_products()
+    {
+        await shop.QueryAsync(async db =>
+        {
+            for (var i = 1; i <= 51; i++)
+                db.Add(new Product(new ProductDetails($"Pagetest {i:00}", null, 1, 1, 1, 0, i % 2 == 0, false, false)));
+            return await db.SaveChangesAsync();
+        });
+        var browser = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+
+        Assert.DoesNotContain("Pagetest 51", await browser.GetStringAsync("/Products"));
+        var first = await browser.GetStringAsync("/Products?q=pageTEST");
+        Assert.Contains("Pagetest 01", first);
+        Assert.Contains("<td>Aurora One</td>", first); // its parent
+        Assert.DoesNotContain("Pagetest 51", first);
+        Assert.Contains("href=\"/Products?q=pageTEST&amp;pageNumber=2\"", first);
+        Assert.Contains("Pagetest 51", await browser.GetStringAsync("/Products?q=pageTEST&pageNumber=2"));
     }
 
     [Theory, MemberData(nameof(Sections))]

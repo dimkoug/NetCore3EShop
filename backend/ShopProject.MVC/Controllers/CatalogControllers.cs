@@ -16,7 +16,7 @@ public class BrandsController(ICrudService<BrandModel> service, IProductCatalog 
     {
         if (IsOwner) return await base.Details(id);
         if (await Service.GetAsync(id) is not { } brand) return NotFound();
-        brand.Products = [.. (await catalog.SearchAsync(new ProductFilter { BrandId = id })).Items];
+        ViewBag.Products = await catalog.SearchAsync(new ProductFilter { BrandId = id }, PageNumber, ProductsPerPage);
         return View("Detail", brand);
     }
 }
@@ -33,7 +33,7 @@ public class ShopCategoriesController(
 
         List<string> selected = [.. Request.Query["SelectedItems"]];
         var filter = new ProductFilter { CategoryId = id, AttributeTitles = selected };
-        category.Products = [.. (await catalog.SearchAsync(filter)).Items];
+        ViewBag.Products = await catalog.SearchAsync(filter, PageNumber, ProductsPerPage);
         ViewBag.SelectedItems = selected;
         return View("Detail", category);
     }
@@ -72,6 +72,17 @@ public class ProductsController(
     ICrudService<FeatureAttributeModel> attributes,
     IFileStorage storage) : CrudController<ProductModel>(service)
 {
+    private const int RowsPerPage = 50;
+
+    /// <summary>There can be too many products for one page, so owners get pages and a search.</summary>
+    public override async Task<IActionResult> Index()
+    {
+        if (!IsOwner) return await base.Index();
+        string q = Request.Query["q"];
+        ViewBag.q = q;
+        return View("Manage", await catalog.ListAllAsync(q, PageNumber, RowsPerPage));
+    }
+
     public override async Task<IActionResult> Details(int id)
     {
         if (IsOwner) return await base.Details(id);

@@ -203,6 +203,9 @@ message server is needed. Three consequences:
 `HomeController`, category and brand pages use `IProductCatalog`, which reads through `IProductSearch`. It loads only
 what a product list shows, so lists do not pay for the related data that an edit form needs.
 
+Every product list has pages. An index on the order of the lists, limited to visible products, keeps the first pages fast
+with a million products. Pages far into a list, and the number of matches, still take time that grows with the list.
+
 ## Data
 
 - **Transactions:** repositories only collect changes. `IUnitOfWork.SaveChangesAsync` writes them all or none.

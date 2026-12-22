@@ -48,7 +48,7 @@ h3, .h3, h4, .h4 { font-size: 1.1rem; font-weight: 650; }
 .form-check-input:checked { background-color: var(--spruce); border-color: var(--spruce); }
 .form-label { font-weight: 550; margin-bottom: .3rem; }
 .nav-pills { --bs-nav-pills-link-active-bg: var(--spruce); }
-.pagination { --bs-pagination-color: var(--spruce); --bs-pagination-hover-color: var(--spruce-dark); --bs-pagination-focus-color: var(--spruce-dark); --bs-pagination-focus-box-shadow: none; }
+.pagination { --bs-pagination-active-bg: var(--spruce); --bs-pagination-active-border-color: var(--spruce); --bs-pagination-color: var(--spruce); --bs-pagination-hover-color: var(--spruce-dark); --bs-pagination-focus-color: var(--spruce-dark); --bs-pagination-focus-box-shadow: none; }
 .dropdown-menu { --bs-dropdown-link-active-bg: var(--spruce); }
 .text-danger:empty { display: none; }
 .validation-summary-valid { display: none; }

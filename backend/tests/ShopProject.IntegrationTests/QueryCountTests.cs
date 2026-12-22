@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Data.Common;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -90,15 +91,29 @@ public class QueryCountTests(ShopFixture shop, ITestOutputHelper output)
         }
     }
 
+    [Fact]
+    public async Task The_empty_public_product_page_does_not_load_the_products()
+    {
+        var counter = new QueryCounter();
+        await using var mvc = shop.Mvc.WithWebHostBuilder(web =>
+            web.ConfigureTestServices(services => services.AddSingleton<IInterceptor>(counter)));
+
+        (await mvc.CreateClient().GetAsync("/Products")).EnsureSuccessStatusCode();
+
+        Assert.DoesNotContain(counter.Commands, sql => sql.Contains("FROM \"Products\""));
+    }
+
     private sealed class QueryCounter : DbCommandInterceptor
     {
         public int Count;
+        public readonly ConcurrentBag<string> Commands = [];
 
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
             CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref Count);
+            Commands.Add(command.CommandText);
             return ValueTask.FromResult(result);
         }
 

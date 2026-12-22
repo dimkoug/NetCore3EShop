@@ -1,6 +1,7 @@
 ﻿@model ShopCategoryModel
 @{
     ViewData["Title"] = Model.Title;
+    var products = (PagedResult<ProductModel>)ViewBag.Products;
     var hasFilters = Model.Features.Any(f => f.Attributes.Count > 0);
 }
 
@@ -13,9 +14,10 @@
     }
     <div class="@(hasFilters ? "col-lg-9 col-xl-10" : "col")">
         <h1 class="mb-4">@Model.Title</h1>
-        @if (Model.Products.Count > 0)
+        @if (products.Items.Count > 0)
         {
-            <partial name="_ProductShelves" model="Model.Products" />
+            <partial name="_ProductShelves" model="products.Items" />
+            <partial name="_Pager" model="Pager.For(products, Pager.SelectedItems((List<string>)ViewBag.SelectedItems))" />
         }
         else
         {
