@@ -92,6 +92,32 @@ public sealed class ProductAttributeService(
         await products.FindAsync(id, ct) ?? throw new DomainException("This product no longer exists.");
 }
 
+/// <summary>Changes the place of a category in the tree. The database updates the closure table with it.</summary>
+public interface ICategoryArranger
+{
+    /// <param name="parentId">The category to put it below, or null for the top level.</param>
+    /// <param name="siblings">All categories that are then directly below the parent, in their new order.</param>
+    Task MoveAsync(int id, int? parentId, IReadOnlyCollection<int> siblings, CancellationToken ct = default);
+}
+
+public sealed class CategoryArranger(IRepository<ShopCategory> categories, ICategoryTree tree, IUnitOfWork unitOfWork) : ICategoryArranger
+{
+    public async Task MoveAsync(int id, int? parentId, IReadOnlyCollection<int> siblings, CancellationToken ct = default)
+    {
+        // The new order only makes sense for the categories that the owner saw.
+        var places = await tree.ListPlacesAsync(ct);
+        var expected = places.Where(p => p.Id == id || p.ParentId == parentId).Select(p => p.Id).ToHashSet();
+        if (!expected.Contains(id) || siblings.Count != expected.Count || !expected.SetEquals(siblings))
+            throw new DomainException("The categories were changed in the meantime. Load the page again.");
+
+        var found = (await categories.FindManyAsync(siblings, ct)).ToDictionary(c => c.Id);
+        foreach (var (order, sibling) in siblings.Index())
+            if (found.TryGetValue(sibling, out var category)) category.Order = order;
+        if (found.TryGetValue(id, out var moved)) moved.ParentId = parentId;
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+}
+
 /// <summary>Builds the category tree for the menus of both shops and the owner's lists.</summary>
 public interface ICategoryMenuService
 {

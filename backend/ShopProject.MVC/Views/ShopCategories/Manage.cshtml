@@ -1,38 +1,21 @@
-﻿@model IEnumerable<ShopCategoryModel>
+@model IEnumerable<ShopCategoryModel>
 @{
     Layout = "_CmsLayout";
     ViewData["Title"] = "Shop categories";
 }
 
+<p class="text-body-secondary">
+    This is the category tree of both shops. Drag a category by its handle, or use the arrows, to change its place. Every
+    change is saved at once. Products go only in categories without others below them.
+</p>
+<p id="category-status" role="status" class="category-status"></p>
 
-<div class="row">
-    <div class="col">
-        <div class="table-responsive">
-        <table class="table align-middle">
-            <thead>
-                <tr>
-                    <th>@Html.DisplayNameFor(model=>model.Title)</th>
-                    <th>@Html.DisplayNameFor(model=>model.ParentTitle)</th>
-                    <th>@Html.DisplayNameFor(model=>model.Order)</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach(var item in Model)
-                {
-                <tr>
-                    <td>@Html.DisplayFor(modelItem => item.Title)</td>
-                    <td>@Html.DisplayFor(modelItem => item.ParentTitle)</td>
-                    <td>@item.Order</td>
-                    <td>
-                        <a asp-action="details" asp-route-Id="@item.Id" class="btn btn-sm btn-outline-secondary">Details</a>
-                        <a asp-action="edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
-                        <a asp-action="delete" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger">Delete</a>
-                    </td>
-                </tr>
-                }
-            </tbody>
-        </table>
-        </div>
-    </div>
+<div data-category-tree data-url="@Url.Action("Move")">
+    @Html.AntiForgeryToken()
+    <partial name="_Branch" model='new CategoryBranch(Model.ToLookup(c => c.ParentId), null, "top level")' />
 </div>
+
+@section Scripts {
+    <script src="~/lib/sortable/Sortable.min.js"></script>
+    <script type="module" src="~/js/category-tree.js" asp-append-version="true"></script>
+}

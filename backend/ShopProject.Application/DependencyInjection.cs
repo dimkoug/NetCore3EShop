@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IProductCatalog, ProductCatalog>();
         services.AddScoped<IProductAttributeService, ProductAttributeService>();
         services.AddScoped<ICategoryMenuService, CategoryMenuService>();
+        services.AddScoped<ICategoryArranger, CategoryArranger>();
         services.AddScoped<IShoppingCartService, ShoppingCartService>();
         services.AddScoped<ICheckoutService, CheckoutService>();
         services.AddScoped<CartPricing>();

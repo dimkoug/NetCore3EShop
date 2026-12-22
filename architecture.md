@@ -232,6 +232,8 @@ The owner's lists of orders and customers have pages, newest first, and a search
   every category with each one above it and the distance, so "everything below Electronics" is one lookup. The
   menus, category pages and offers use it. It also has the `Order` of the lower category, by which every list of
   categories is sorted. Triggers on `ShopCategories` keep it up to date; code only reads it.
+  Owners change the tree on the page "Shop categories" by dragging or with buttons (`category-tree.js`, SortableJS);
+  `CategoryArranger` refuses a move when somebody else has changed the same categories in the meantime.
 - **Lowest categories:** products go only in categories without others below them. The database refuses anything else,
   and the product form offers no others.
 - **No circles:** the database refuses a shop category, blog category or product that would end up below itself, also when

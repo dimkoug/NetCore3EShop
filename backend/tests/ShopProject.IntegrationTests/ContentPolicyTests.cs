@@ -38,6 +38,7 @@ public partial class ContentPolicyTests(ShopFixture shop)
     [InlineData("/Offers/Create")]
     [InlineData("/Products/Create")]
     [InlineData("/Products/Edit/1")]
+    [InlineData("/ShopCategories")]
     [InlineData("/Products/AddProductAttribute?productId=1")]
     [InlineData("/BlogPosts/Create")]
     [InlineData("/Events/Create")]

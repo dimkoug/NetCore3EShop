@@ -48,6 +48,21 @@ public class ShopCategoriesController(
         return View("Detail", category);
     }
 
+    /// <summary>For category-tree.js, after dragging a category or using its buttons.</summary>
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = Roles.Owner)]
+    public async Task<IActionResult> Move([FromServices] ICategoryArranger arranger, int id, int? parentId, int[] siblings)
+    {
+        try
+        {
+            await arranger.MoveAsync(id, parentId, siblings);
+            return NoContent();
+        }
+        catch (DomainException e)
+        {
+            return BadRequest(new { message = e.Message });
+        }
+    }
+
     protected override async Task PrepareFormAsync(ShopCategoryModel model) =>
         ViewBag.Categories = await OptionsAsync(menu);
 

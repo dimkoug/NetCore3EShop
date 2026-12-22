@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -314,6 +315,98 @@ public class CategoryClosureTests(ShopFixture shop)
                 Assert.True(next.Success, $"{where}: {title} is not where it belongs");
                 at += next.Index + 1;
             }
+        }
+    }
+
+    [Fact]
+    public Task Owners_move_a_category_on_the_page_of_all_categories() => WithBranchAsync(async (owner, ids) =>
+    {
+        // Among its neighbours, then below one of them
+        Assert.Equal(HttpStatusCode.NoContent, (await MoveAsync(owner, ids["c"], ids["top"], ids["c"], ids["a"], ids["b"])).StatusCode);
+        Assert.Equal(["c", "a", "b"], await BelowAsync(ids["top"]));
+        Assert.Equal(HttpStatusCode.NoContent, (await MoveAsync(owner, ids["a"], ids["b"], ids["a"])).StatusCode);
+        Assert.Equal(["c", "b"], await BelowAsync(ids["top"]));
+        Assert.Equal(["a"], await BelowAsync(ids["b"]));
+
+        // The page shows the same tree
+        var html = await owner.GetStringAsync("/ShopCategories");
+        Assert.Matches($"(?s)<ul[^>]*data-parent=\"{ids["b"]}\"[^>]*>\\s*<li[^>]*data-id=\"{ids["a"]}\"", html);
+        Assert.Matches("(?s)<ul[^>]*data-parent=\"\"[^>]*>\\s*<li[^>]*data-id=\"1\"", html);
+
+        // To the top level and back
+        var roots = await shop.QueryAsync(db => db.ShopCategories.Where(c => c.ParentId == null).OrderBy(c => c.Order).ThenBy(c => c.Title).Select(c => c.Id).ToListAsync());
+        Assert.Equal(HttpStatusCode.NoContent, (await MoveAsync(owner, ids["a"], null, [.. roots, ids["a"]])).StatusCode);
+        Assert.Null(await shop.QueryAsync(db => db.ShopCategories.Where(c => c.Id == ids["a"]).Select(c => c.ParentId).SingleAsync()));
+        Assert.Equal(HttpStatusCode.NoContent, (await MoveAsync(owner, ids["a"], ids["b"], ids["a"])).StatusCode);
+        await shop.QueryAsync(async db => { await AssertCompleteAsync(db); return 0; });
+    });
+
+    [Fact]
+    public Task A_move_that_is_not_allowed_changes_nothing() => WithBranchAsync(async (owner, ids) =>
+    {
+        var shoes = await shop.QueryAsync(db => db.ShopCategories.Where(c => c.Title == "Shoes").Select(c => c.Id).SingleAsync());
+        const string stale = "The categories were changed in the meantime. Load the page again.";
+
+        await AssertRefusedAsync(ids["top"], ids["a"], "A category cannot be below itself. Choose another parent.", ids["top"]);
+        await AssertRefusedAsync(ids["a"], shoes, "The chosen parent has products, so no category can be below it. Move its products to another category first.", ids["a"]);
+        // The page of the owner is older than the last change: b is missing, twice there, or does not exist.
+        await AssertRefusedAsync(ids["a"], ids["top"], stale, ids["c"], ids["a"]);
+        await AssertRefusedAsync(ids["a"], ids["top"], stale, ids["c"], ids["a"], ids["c"]);
+        await AssertRefusedAsync(int.MaxValue, ids["top"], stale, ids["a"], ids["b"], ids["c"], int.MaxValue);
+
+        async Task AssertRefusedAsync(int id, int? parent, string message, params int[] siblings)
+        {
+            var response = await MoveAsync(owner, id, parent, siblings);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Equal(message, (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
+            Assert.Equal(["a", "b", "c"], await BelowAsync(ids["top"]));
+        }
+    });
+
+    [Fact]
+    public Task Only_owners_move_categories() => WithBranchAsync(async (owner, ids) =>
+    {
+        var client = await shop.SignedInBrowserAsync(ShopFixture.Client);
+        await MoveAsync(client, ids["c"], ids["top"], ids["c"], ids["a"], ids["b"]);
+        // Without the token of the page, as from another site
+        var forged = await owner.PostAsync("/ShopCategories/Move", new FormUrlEncodedContent([new("id", $"{ids["c"]}"), new("siblings", $"{ids["c"]}")]));
+
+        Assert.Equal(HttpStatusCode.BadRequest, forged.StatusCode);
+        Assert.Equal(["a", "b", "c"], await BelowAsync(ids["top"]));
+    });
+
+    private static async Task<HttpResponseMessage> MoveAsync(HttpClient browser, int id, int? parent, params int[] siblings) =>
+        await browser.PostAsync("/ShopCategories/Move", new FormUrlEncodedContent(
+        [
+            new("__RequestVerificationToken", await browser.TokenAsync("/Identity/Account/Manage")),
+            new("id", $"{id}"), new("parentId", $"{parent}"), .. siblings.Select(s => new KeyValuePair<string, string>("siblings", $"{s}"))
+        ]));
+
+    private Task<List<string>> BelowAsync(int id) => shop.QueryAsync(db =>
+        db.ShopCategories.Where(c => c.ParentId == id).OrderBy(c => c.Order).Select(c => c.Title).ToListAsync());
+
+    /// <summary>A category "top" with a, b and c below it, for this test only.</summary>
+    private async Task WithBranchAsync(Func<HttpClient, Dictionary<string, int>, Task> test)
+    {
+        var ids = await shop.QueryAsync(async db =>
+        {
+            var top = new ShopCategory { Title = "top", Order = 1000 };
+            ShopCategory[] all = [top, .. new[] { "a", "b", "c" }.Select((title, i) => new ShopCategory { Title = title, Order = i, Parent = top })];
+            db.AddRange(all);
+            await db.SaveChangesAsync();
+            return all.ToDictionary(c => c.Title, c => c.Id);
+        });
+        try
+        {
+            await test(await shop.SignedInBrowserAsync(ShopFixture.Owner), ids);
+        }
+        finally
+        {
+            await shop.QueryAsync(async db =>
+            {
+                await db.ShopCategories.Where(c => ids.Values.Contains(c.Id)).ExecuteUpdateAsync(s => s.SetProperty(c => c.ParentId, (int?)null));
+                return await db.ShopCategories.Where(c => ids.Values.Contains(c.Id)).ExecuteDeleteAsync();
+            });
         }
     }
 
