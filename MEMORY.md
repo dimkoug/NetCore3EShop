@@ -1,0 +1,34 @@
+# Memory
+
+Decisions and lessons that the code does not show. Newest first. Add an entry when a choice would surprise the next
+reader, or when something took long to find out. Say what was decided and why, in a few lines. No passwords, no names
+of customers, nothing that `git log` or `architecture.md` already tells.
+
+## Decisions
+
+- **2026-12-22, React for everything.** Customers and owners get one React app with the management area at `/manage`.
+  One way to build pages is easier to keep than two. The management area is loaded only for owners, but the protection
+  is the role check in the API.
+- **2026-12-22, Tailwind CSS only**, with a new design and components of our own. No Bootstrap, no component library.
+- **2026-12-22, a password for every step of two-step sign-in.** A stolen token must not be enough to read the key, or
+  to turn two-step sign-in on or off.
+- **2026-12-22, products only in the lowest categories, and no circles.** The database refuses both, because imports and
+  simultaneous changes get past checks in the code.
+- **2026-12-22, a closure table for categories.** Menu, breadcrumbs and search in a whole branch need one query each.
+  Triggers fill it, so no code can forget it.
+- **2026-12-22, tests and builds only in containers.** Everyone gets the same versions, and nothing has to be installed.
+
+## Lessons
+
+- **Counting wrong passwords:** reading, adding one and saving loses counts when guesses arrive together. An attempt is
+  taken with one atomic update before the password is checked. No transaction stays open while a password is hashed,
+  because waiting requests would use up the database connections.
+- **Identity saves every column of a user.** A value that changed in the database meanwhile is overwritten, unless it is
+  left out of the update.
+- **A token in an address ends up in logs.** WebSockets need it there, so that address must not be logged.
+- **Uploaded pictures can be anything.** Check the first bytes, not only the name, and take no SVG: it can hold scripts.
+- **.NET 11.0.1 crashed (exit code 139)** in the thread of tiered compilation. It is turned off in `docker-compose.yml`;
+  whether that cures it is still open, see `TODO.md`.
+- **A test that never failed proves little.** Several tests passed without the code they were written for. Take the fix
+  out for a moment and see the test fail.
+- **PgBouncer hides sessions.** `LISTEN` and session locks need the direct connection to PostgreSQL.

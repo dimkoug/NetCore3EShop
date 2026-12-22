@@ -147,8 +147,10 @@ The repository tells the agent what it needs in small pieces, each loaded only w
 | File | Purpose |
 |---|---|
 | `CLAUDE.md` | Rules, commands and where to look; always loaded |
+| `CONTEXT.md` | What the shop is, who uses it, what its words mean, what is going on now |
+| `MEMORY.md` | Decisions and lessons that the code does not show |
 | `backend/`, `backend/tests/`, `frontend/CLAUDE.md` | What to know there; loaded when it works there |
-| `.claude/skills/` | Steps for migrations and browser checks |
+| `.claude/skills/` | Steps for any change, for migrations and for browser checks |
 | `.claude/hooks/containers-only.sh` | Refuses a local `dotnet` or `node`; tested by `scripts/test-hooks.sh` |
 | `scripts/` | The same checks for people and agents, with short output |
 

@@ -144,7 +144,7 @@ On Task 2: password with the strength meter, email with confirmation page `/conf
 
 ### Task 10: Remove the MVC project
 
-**Files:** Delete `backend/ShopProject.MVC`, `backend/tests/frontend`; modify `ShopProject.slnx`, `docker-compose.yml` (service `web` goes; volume `uploads` stays at `api`), `.env.example`, `backend/Dockerfile`, `backend/tests/*`, `scripts/*`, `README.md`, `architecture.md`, `TODO.md`, all `CLAUDE.md` files and skills.
+**Files:** Delete `backend/ShopProject.MVC`, `backend/tests/frontend`; modify `ShopProject.slnx`, `docker-compose.yml` (service `web` goes; volume `uploads` stays at `api`), `.env.example`, `backend/Dockerfile`, `backend/tests/*`, `scripts/*`, `README.md`, `architecture.md`, `TODO.md`, `CONTEXT.md`, `MEMORY.md`, all `CLAUDE.md` files and skills.
 
 - [ ] Go through every MVC test (`StorefrontTests AdministrationTests AccountSecurityTests RegistrationTests CartMergeTests RestartTests ErrorPageTests FrontendTests ContentPolicyTests QueryCountTests CategoryClosureTests OfferTests EmailTests RequestLimitTests`): keep each rule by testing it through the API or React first; delete a test only if its subject is gone. List every deleted test with the reason in the report.
 - [ ] Move what React and the API still need, delete the project and all unused scripts, `grep -ri "mvc\|5080"` finds only history. The React shop keeps port 5082.

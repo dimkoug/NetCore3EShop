@@ -1,7 +1,8 @@
 # .NET E-Shop
 
 A shop with two front ends on one database: an MVC shop with the owner's management area, and a REST API with a React
-shop. .NET 11, PostgreSQL 19 behind PgBouncer.
+shop. .NET 11, PostgreSQL 19 behind PgBouncer. Both front ends are being replaced by one React app: see "What is going
+on now" in `CONTEXT.md`.
 
 ## Rules
 
@@ -9,6 +10,8 @@ shop. .NET 11, PostgreSQL 19 behind PgBouncer.
 - **Containers only.** Never use a local `dotnet`, `node`, `npm` or browser; a hook refuses them.
 - The user's running shop is the Compose project `netcore-eshop`. Do not write to its database for a check; use
   `scripts/preview.sh`.
+- Never read `.env` and never print the configuration of containers: both contain passwords.
+- Commit, push and rebuild the user's shop only when asked.
 - Texts for users and comments are plain, short English. Comments say why, not what.
 
 ## Commands
@@ -26,6 +29,9 @@ Read only what the task needs.
 
 | Task | Read |
 |---|---|
+| Adding or changing anything | The skill `change-the-shop`: the steps from the test to the commit |
+| What the shop does, what a word means | `CONTEXT.md` |
+| Earlier decisions and lessons | `MEMORY.md`; add to it when you learn something that the code does not show |
 | Anything in `backend/`, `backend/tests/` or `frontend/` | The `CLAUDE.md` there; it loads by itself |
 | Why something is built the way it is | The matching section of `architecture.md` (`grep '^#' architecture.md`) |
 | Settings, API, running it | `README.md` |
