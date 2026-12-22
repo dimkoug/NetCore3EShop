@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using ShopProject.Application.Abstractions;
 using ShopProject.Application.Common;
 using ShopProject.Application.Customers;
+using ShopProject.Infrastructure;
 using ShopProject.Infrastructure.Email;
 
 namespace ShopProject.Api.Controllers;
@@ -49,12 +50,15 @@ public class AuthController(
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request)
     {
+        var visitor = HttpContext.Connection.RemoteIpAddress;
+        limits.CheckSignIn(visitor);
         signInManager.AuthenticationScheme = IdentityConstants.BearerScheme;
         var result = await signInManager.PasswordSignInAsync(
             request.Email, request.Password, isPersistent: false, lockoutOnFailure: true);
 
-        // On success the bearer handler has already written the token to the response.
-        return result.Succeeded ? new EmptyResult() : Unauthorized();
+        if (!result.Succeeded) return Unauthorized();
+        limits.SignedIn(visitor);
+        return new EmptyResult(); // the bearer handler has already written the token to the response
     }
 
     /// <summary>Exchanges the refresh token of a sign-in for new tokens, unless the password has changed since.</summary>
@@ -96,7 +100,7 @@ public class AuthController(
 
     private ActionResult Refused(IdentityResult result)
     {
-        foreach (var error in result.Errors) ModelState.AddModelError("", error.Description);
+        foreach (var error in result.DistinctErrors()) ModelState.AddModelError("", error.Description);
         return ValidationProblem(ModelState);
     }
 }

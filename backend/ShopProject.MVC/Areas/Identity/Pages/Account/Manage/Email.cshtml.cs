@@ -53,6 +53,10 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account.Manage
             [EmailAddress]
             [Display(Name = "New email")]
             public string NewEmail { get; set; }
+
+            [DataType(DataType.Password)]
+            [Display(Name = "Current password")]
+            public string Password { get; set; }
         }
 
         private async Task LoadAsync(IdentityUser user)
@@ -97,6 +101,15 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account.Manage
             var email = await _userManager.GetEmailAsync(user);
             if (Input.NewEmail != email)
             {
+                // With the address goes the account, so a browser that was left signed in must not be enough.
+                if (await _userManager.HasPasswordAsync(user)
+                    && !(await _signInManager.CheckPasswordSignInAsync(user, Input.Password ?? "", lockoutOnFailure: true)).Succeeded)
+                {
+                    ModelState.AddModelError(string.Empty, "Incorrect password.");
+                    await LoadAsync(user);
+                    return Page();
+                }
+
                 if (!_limits.AllowAccountEmail(Input.NewEmail, HttpContext.Connection.RemoteIpAddress))
                 {
                     StatusMessage = "Error: too many emails were sent to this address. Try again in an hour.";

@@ -38,6 +38,25 @@ public sealed class RequestLimits(ShopSettings settings, TimeProvider clock)
             throw new TooManyRequestsException("There were too many new accounts from your connection. Try again in an hour.");
     }
 
+    /// <summary>
+    /// To be called before a password is checked, with <see cref="SignedIn"/> after it was right, so that only failures count.
+    /// One account is protected by its lockout; this is against trying one password with many accounts.
+    /// </summary>
+    /// <exception cref="TooManyRequestsException"/>
+    public void CheckSignIn(IPAddress? visitor)
+    {
+        if (!Take("sign-in", visitor))
+            throw new TooManyRequestsException("There were too many failed sign-ins from your connection. Try again in an hour.");
+    }
+
+    public void SignedIn(IPAddress? visitor)
+    {
+        if (NetworkOf(visitor) is not { } network) return;
+        var key = $"sign-in:{network}";
+        lock (_counts)
+            if (_counts.TryGetValue(key, out var entry) && entry.Count > 0) _counts[key] = (entry.Start, entry.Count - 1);
+    }
+
     private bool Take(string kind, IPAddress? visitor) =>
         NetworkOf(visitor) is not { } network || Take(kind, network, settings.RequestsPerVisitorPerHour);
 

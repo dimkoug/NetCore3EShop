@@ -254,9 +254,15 @@ stops at the wrong moment, but is not lost.
 - **Forms** carry an antiforgery token. Known exception: adding to and removing from the cart are plain links.
 - **Notifications** name customers, so only owners can connect to the hub.
 - **Carts in the API** are protected by their random id alone; whoever has it can see and change that cart.
+  A saved cart always gets a new id, never that of the visitor's cart, which somebody else could know.
+- **Cookies** are only sent over HTTPS once the shop is opened over HTTPS. A proxy that handles HTTPS has to send
+  `X-Forwarded-Proto` and `X-Forwarded-For`.
 - **React shop:** the tokens are kept for one browser tab. The access token expires after an hour and is renewed with the
   refresh token; a new password ends that. nginx sends a content security
   policy that only allows scripts from the site itself.
+- **Passwords:** five wrong ones lock the account for five minutes in both apps. `RequestLimits` also stops a connection
+  that fails too often, whichever accounts it tries. Changing the email address needs the current password.
+- **One account per email address** (`IdentityRules`), because a password reset has to find exactly one.
 - **Limits:** `RequestLimits` allows only so many password resets, guest orders and new accounts per hour, by email address
   and by internet connection. Where anyone can enter an address, the page does not say that nothing was sent. Requests from
   internal addresses are only limited by email address, because a proxy may hide who is behind them.

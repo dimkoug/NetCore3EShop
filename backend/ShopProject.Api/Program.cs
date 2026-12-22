@@ -30,7 +30,7 @@ public class Program
         }).AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
         // Same accounts as the shop, but signed in with a bearer token instead of a cookie.
-        services.AddIdentityCore<IdentityUser>()
+        services.AddIdentityCore<IdentityUser>(IdentityRules.Apply)
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddSignInManager()
@@ -38,11 +38,11 @@ public class Program
         services.AddAuthentication(IdentityConstants.BearerScheme).AddBearerToken(IdentityConstants.BearerScheme);
         services.AddAuthorization();
 
-        // The visitor's own address, for RequestLimits. Every proxy adds the address it sees at the end. Only internal proxies
+        // The visitor's own address, for RequestLimits, and whether they use HTTPS, for the cookies. Every proxy adds the address it sees at the end. Only internal proxies
         // are believed, so what a visitor sends along is never used.
         services.Configure<ForwardedHeadersOptions>(options =>
         {
-            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
             options.ForwardLimit = null;
             foreach (var network in new[] { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7" })
                 options.KnownIPNetworks.Add(IPNetwork.Parse(network));

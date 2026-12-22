@@ -105,7 +105,7 @@ public class RequestLimitTests(ShopFixture shop)
         });
     }
 
-    private sealed class BehindProxy : IStartupFilter
+    internal sealed class BehindProxy : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {

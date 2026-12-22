@@ -16,6 +16,7 @@ using Microsoft.Extensions.Logging;
 using ShopProject.Application.Common;
 using ShopProject.Application.Customers;
 using ShopProject.Domain.Common;
+using ShopProject.Infrastructure;
 using ShopProject.MVC.Services;
 
 namespace ShopProject.MVC.Areas.Identity.Pages.Account
@@ -127,7 +128,7 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
                         return LocalRedirect(returnUrl);
                     }
                 }
-                foreach (var error in result.Errors)
+                foreach (var error in result.DistinctErrors())
                 {
                     ModelState.AddModelError(string.Empty, error.Description);
                 }

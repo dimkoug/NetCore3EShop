@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Logging;
+using ShopProject.Application.Common;
 
 namespace ShopProject.MVC.Areas.Identity.Pages.Account
 {
@@ -20,14 +21,17 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
         private readonly UserManager<IdentityUser> _userManager;
         private readonly SignInManager<IdentityUser> _signInManager;
         private readonly ILogger<LoginModel> _logger;
+        private readonly RequestLimits _limits;
 
         public LoginModel(SignInManager<IdentityUser> signInManager, 
             ILogger<LoginModel> logger,
-            UserManager<IdentityUser> userManager)
+            UserManager<IdentityUser> userManager,
+            RequestLimits limits)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _logger = logger;
+            _limits = limits;
         }
 
         [BindProperty]
@@ -79,9 +83,20 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
         
             if (ModelState.IsValid)
             {
-                // This doesn't count login failures towards account lockout
-                // To enable password failures to trigger account lockout, set lockoutOnFailure: true
-                var result = await _signInManager.PasswordSignInAsync(Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: false);
+                var visitor = HttpContext.Connection.RemoteIpAddress;
+                try
+                {
+                    _limits.CheckSignIn(visitor);
+                }
+                catch (TooManyRequestsException e)
+                {
+                    ModelState.AddModelError(string.Empty, e.Message);
+                    return Page();
+                }
+
+                // Repeated failures lock the account for a while.
+                var result = await _signInManager.PasswordSignInAsync(Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: true);
+                if (result.Succeeded || result.RequiresTwoFactor) _limits.SignedIn(visitor);
                 if (result.Succeeded)
                 {
                     _logger.LogInformation("User logged in.");

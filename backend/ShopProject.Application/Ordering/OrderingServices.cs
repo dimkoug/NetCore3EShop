@@ -128,11 +128,13 @@ public sealed class ShoppingCartService(
         var saved = await carts.FindByUserAsync(userId, ct);
         if (saved is null)
         {
-            saved = visitor ?? new ShoppingCart(Guid.NewGuid().ToString());
+            // Never the visitor's own cart: whoever planted or remembers its id could open the customer's cart from then on.
+            saved = new ShoppingCart(Guid.NewGuid().ToString());
             saved.SaveFor(userId);
-            if (visitor is null) carts.Add(saved);
+            carts.Add(saved);
         }
-        else if (visitor is not null)
+
+        if (visitor is not null)
         {
             saved.Merge(visitor, clock.GetUtcNow().UtcDateTime);
             carts.Remove(visitor);

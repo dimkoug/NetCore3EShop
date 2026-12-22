@@ -15,6 +15,14 @@
 - [ ] API for blog, events and the other content
 - [ ] Delete carts of visitors who never came back
 
+## Security
+
+- [ ] Email customers when their password or email address was changed, so that they notice if it was not them
+- [ ] End the sign-in on the server when a React customer signs out; until then a stolen refresh token keeps working until
+      the password changes
+- [ ] Longer passwords (now 6 characters), and two-step sign-in for owners
+- [ ] A content security policy for the MVC shop, like the React shop has
+
 ## Operations
 
 - [ ] Find out why the .NET apps sometimes crash without a message: `web` once with exit code 139 after an owner signed
