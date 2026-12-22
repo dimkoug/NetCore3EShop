@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using ShopProject.Application;
@@ -7,6 +9,7 @@ using ShopProject.Infrastructure.Email;
 using ShopProject.Infrastructure.Persistence;
 using ShopProject.MVC.Notifications;
 using ShopProject.MVC.Services;
+using IPNetwork = System.Net.IPNetwork;
 
 namespace ShopProject.MVC;
 
@@ -40,11 +43,30 @@ public class Program
             options.LoginPath = "/Identity/Account/Login";
             options.LogoutPath = "/Identity/Account/Logout";
             options.AccessDeniedPath = "/Identity/Account/AccessDenied";
+            // However a customer signs in: with a password, by registering or through another site.
+            options.Events.OnSignedIn = context => context.HttpContext.RequestServices.GetRequiredService<CartSession>()
+                .SignInAsync(context.Principal!.FindFirstValue(ClaimTypes.NameIdentifier));
+            options.Events.OnSigningOut = context =>
+            {
+                context.HttpContext.RequestServices.GetRequiredService<CartSession>().SignOut();
+                context.HttpContext.RequestServices.GetRequiredService<CheckoutAddress>().Forget();
+                return Task.CompletedTask;
+            };
         });
 
-        services.AddSession();
+        // The visitor's own address, for RequestLimits. Every proxy adds the address it sees at the end. Only internal proxies
+        // are believed, so what a visitor sends along is never used.
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+            options.ForwardLimit = null;
+            foreach (var network in new[] { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7" })
+                options.KnownIPNetworks.Add(IPNetwork.Parse(network));
+        });
+
         services.AddHttpContextAccessor();
         services.AddScoped<CartSession>();
+        services.AddScoped<CheckoutAddress>();
         services.AddScoped<IEmailSender, OutboxEmailSender>();
 
         services.AddSignalR();
@@ -52,6 +74,7 @@ public class Program
         services.AddHostedService<EmailWorker>();
 
         var app = builder.Build();
+        app.UseForwardedHeaders();
 
         if (!app.Environment.IsDevelopment())
         {
@@ -71,7 +94,6 @@ public class Program
 
         app.UseStaticFiles();
         app.UseRouting();
-        app.UseSession();
         app.UseAuthentication();
         app.UseAuthorization();
 

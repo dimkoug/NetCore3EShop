@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
+using ShopProject.Application.Common;
 using ShopProject.Application.Customers;
 using ShopProject.MVC.Services;
 
@@ -24,18 +25,21 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
         private readonly SignInManager<IdentityUser> _signInManager;
         private readonly UserManager<IdentityUser> _userManager;
         private readonly IEmailSender _emailSender;
+        private readonly RequestLimits _limits;
         private readonly ILogger<ExternalLoginModel> _logger;
 
         public ExternalLoginModel(
             SignInManager<IdentityUser> signInManager,
             UserManager<IdentityUser> userManager,
             ILogger<ExternalLoginModel> logger,
-            IEmailSender emailSender)
+            IEmailSender emailSender,
+            RequestLimits limits)
         {
             _signInManager = signInManager;
             _userManager = userManager;
             _logger = logger;
             _emailSender = emailSender;
+            _limits = limits;
         }
 
         [BindProperty]
@@ -123,6 +127,18 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
 
             if (ModelState.IsValid)
             {
+                try
+                {
+                    _limits.CheckRegistration(HttpContext.Connection.RemoteIpAddress);
+                }
+                catch (TooManyRequestsException e)
+                {
+                    ModelState.AddModelError(string.Empty, e.Message);
+                    ProviderDisplayName = info.ProviderDisplayName;
+                    ReturnUrl = returnUrl;
+                    return Page();
+                }
+
                 var user = new IdentityUser { UserName = Input.Email, Email = Input.Email };
 
                 var result = await _userManager.CreateAsync(user);

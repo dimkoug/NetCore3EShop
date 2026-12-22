@@ -34,6 +34,13 @@ internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException
         {
+            SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_ShoppingCarts_UserId"
+        })
+        {
+            throw new DomainException("You signed in twice at the same moment. Try again.", e);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException
+        {
             SqlState: PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.RestrictViolation
         })
         {

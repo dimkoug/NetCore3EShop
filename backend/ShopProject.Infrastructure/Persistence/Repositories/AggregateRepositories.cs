@@ -113,6 +113,9 @@ internal sealed class ShoppingCartRepository(ApplicationDbContext context)
 
     public Task<ShoppingCart?> FindBySessionAsync(string sessionId, CancellationToken ct = default) =>
         Aggregate.FirstOrDefaultAsync(c => c.SessionId == sessionId, ct);
+
+    public Task<ShoppingCart?> FindByUserAsync(string userId, CancellationToken ct = default) =>
+        Aggregate.FirstOrDefaultAsync(c => c.UserId == userId, ct);
 }
 
 internal sealed class OrderRepository(ApplicationDbContext context) : Repository<Order>(context), ITextSearch<Order>

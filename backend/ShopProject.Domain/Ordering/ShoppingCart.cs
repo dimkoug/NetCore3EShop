@@ -8,14 +8,18 @@ namespace ShopProject.Domain.Ordering;
 /// </summary>
 public class ShoppingCart : Entity
 {
+    private const int MaxCodes = 10;
     private readonly List<CartItem> _items = [];
 
     private ShoppingCart() { }
 
     public ShoppingCart(string sessionId) => SessionId = Guard.Required(sessionId, "Session");
 
-    /// <summary>Identifies the browser session the cart belongs to; visitors need no account to fill a cart.</summary>
+    /// <summary>The random id by which a browser finds its cart; visitors need no account to fill one.</summary>
     public string SessionId { get; private set; } = "";
+
+    /// <summary>The account whose saved cart this is. Null for a visitor's cart.</summary>
+    public string? UserId { get; private set; }
     public IReadOnlyCollection<CartItem> Items => _items;
     public bool IsEmpty => _items.Count == 0;
 
@@ -56,6 +60,29 @@ public class ShoppingCart : Entity
         if (IsEmpty) ForgetPause();
     }
 
+    /// <summary>Makes this the saved cart of an account.</summary>
+    public void SaveFor(string userId) => UserId = Guard.Required(userId, "User");
+
+    /// <summary>Adds what is in another cart, which was filled more recently: its choices win.</summary>
+    public void Merge(ShoppingCart newer, DateTime now)
+    {
+        if (newer.IsEmpty) return;
+        foreach (var added in newer._items)
+        {
+            var item = _items.Find(i => i.ProductId == added.ProductId);
+            if (item is null) _items.Add(item = new CartItem(added.ProductId));
+            else item.Increase();
+            item.Increase(added.Quantity - 1);
+        }
+
+        Codes = [.. newer.Codes.Union(Codes).Take(MaxCodes)];
+        RedeemedOfferIds = [.. RedeemedOfferIds.Union(newer.RedeemedOfferIds)];
+        (Delivery, Payment, UseCredit) = (newer.Delivery, newer.Payment, UseCredit || newer.UseCredit);
+        var pause = newer.PauseUntil(now);
+        Touch(now);
+        if (pause > LongestPause) LongestPause = pause;
+    }
+
     public void Choose(DeliveryMethod delivery, PaymentMethod payment, bool useCredit)
     {
         if (!Enum.IsDefined(delivery) || !Enum.IsDefined(payment)) throw new DomainException("Choose how to receive and pay the order.");
@@ -66,7 +93,7 @@ public class ShoppingCart : Entity
     {
         code = Offer.NormalizeCode(Guard.Required(code, "Code"));
         if (Codes.Contains(code)) return;
-        if (Codes.Count == 10) throw new DomainException("A cart can hold 10 codes. Remove one first.");
+        if (Codes.Count >= MaxCodes) throw new DomainException($"A cart can hold {MaxCodes} codes. Remove one first.");
         Codes = [.. Codes, code];
     }
 
@@ -120,6 +147,6 @@ public class CartItem : Entity
     public int ProductId { get; private set; }
     public int Quantity { get; private set; }
 
-    internal void Increase() => Quantity++;
+    internal void Increase(int by = 1) => Quantity += by;
     internal void Decrease() => Quantity--;
 }

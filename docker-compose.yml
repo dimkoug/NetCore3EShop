@@ -8,6 +8,9 @@ x-app-connection: &app-connection
   Shop__ExpressDelivery: ${SHOP_EXPRESS_DELIVERY:-9.90}
   # Offers start and end in this time zone.
   Shop__TimeZone: ${SHOP_TIME_ZONE:-Europe/Athens}
+  Shop__AccountEmailsPerHour: ${SHOP_ACCOUNT_EMAILS_PER_HOUR:-3}
+  Shop__GuestOrdersPerHour: ${SHOP_GUEST_ORDERS_PER_HOUR:-10}
+  Shop__RequestsPerVisitorPerHour: ${SHOP_REQUESTS_PER_VISITOR_PER_HOUR:-60}
 
 x-email: &email
   # Messages are written by "web" and "api" and sent by "web". Without a mail server of your own they go to "mailpit".

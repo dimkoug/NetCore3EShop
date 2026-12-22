@@ -11,6 +11,15 @@ public sealed record ShopSettings
     /// <summary>In which the start and end of offers are meant.</summary>
     public string TimeZone { get; init; } = "Europe/Athens";
 
+    /// <summary>Password resets and address confirmations for one email address.</summary>
+    public int AccountEmailsPerHour { get; init; } = 3;
+
+    /// <summary>Orders without an account for one email address.</summary>
+    public int GuestOrdersPerHour { get; init; } = 10;
+
+    /// <summary>Of each kind of request that is limited, for one internet connection, which many people may share.</summary>
+    public int RequestsPerVisitorPerHour { get; init; } = 60;
+
     public decimal DeliveryCost(DeliveryMethod method) =>
         method == DeliveryMethod.Express ? ExpressDelivery : StandardDelivery;
 

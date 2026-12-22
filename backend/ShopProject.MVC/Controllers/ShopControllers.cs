@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ShopProject.Application.Abstractions;
@@ -116,13 +115,11 @@ public class ShoppingCartController(IShoppingCartService cart, CartSession sessi
 
 /// <summary>
 /// The checkout, one page per step: account or guest, address, delivery and payment, review. The address waits in the
-/// session until the order is placed; delivery and payment belong to the cart.
+/// browser until the order is placed; delivery and payment belong to the cart.
 /// </summary>
-public class CheckoutController(ICheckoutService checkout, IShoppingCartService cart, CartSession session) : Controller
+public class CheckoutController(
+    ICheckoutService checkout, IShoppingCartService cart, CartSession session, CheckoutAddress saved, RequestLimits limits) : Controller
 {
-    /// <summary>One address per account, so that signing out or in never shows that of somebody else.</summary>
-    private string AddressKey => $"CheckoutAddress:{session.UserId}";
-
     /// <summary>The page after the order.</summary>
     public IActionResult Index() => View();
 
@@ -136,19 +133,23 @@ public class CheckoutController(ICheckoutService checkout, IShoppingCartService 
 
     [HttpGet]
     public Task<IActionResult> Address() =>
-        StepAsync(nameof(Address), SavedAddress() ?? new OrderModel { Email = User.Identity!.Name ?? "" });
+        StepAsync(nameof(Address), saved.Find() ?? new OrderModel { Email = User.Identity!.Name ?? "" });
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Address(OrderModel address)
     {
         if (!ModelState.IsValid) return await StepAsync(nameof(Address), address);
-        HttpContext.Session.SetString(AddressKey, JsonSerializer.Serialize(address));
+        if (!saved.TrySave(address))
+        {
+            ModelState.AddModelError("", "This address is too long. Please shorten it.");
+            return await StepAsync(nameof(Address), address);
+        }
         return RedirectToAction(nameof(Delivery));
     }
 
     [HttpGet]
     public async Task<IActionResult> Delivery() =>
-        SavedAddress() is { } address ? await StepAsync(nameof(Delivery), address) : RedirectToAction(nameof(Address));
+        saved.Find() is { } address ? await StepAsync(nameof(Delivery), address) : RedirectToAction(nameof(Address));
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Delivery(DeliveryMethod delivery, PaymentMethod payment, bool useCredit)
@@ -167,18 +168,19 @@ public class CheckoutController(ICheckoutService checkout, IShoppingCartService 
 
     [HttpGet]
     public async Task<IActionResult> Review() =>
-        SavedAddress() is { } address ? await StepAsync(nameof(Review), address) : RedirectToAction(nameof(Address));
+        saved.Find() is { } address ? await StepAsync(nameof(Review), address) : RedirectToAction(nameof(Address));
 
     /// <param name="expectedTotal">The total the customer saw. An order at any other price is refused.</param>
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Review(decimal expectedTotal)
     {
-        if (SavedAddress() is not { } order) return RedirectToAction(nameof(Address));
+        if (saved.Find() is not { } order) return RedirectToAction(nameof(Address));
         try
         {
+            if (session.UserId is null) limits.CheckGuestOrder(order.Email, HttpContext.Connection.RemoteIpAddress);
             order.ExpectedTotal = expectedTotal;
             var id = await checkout.PlaceOrderAsync(session.Id, order, session.UserId);
-            HttpContext.Session.Remove(AddressKey);
+            saved.Forget();
             TempData.Alert("success", $"Thank you! Your order number is {id}.");
             return RedirectToAction(nameof(Index));
         }
@@ -188,9 +190,6 @@ public class CheckoutController(ICheckoutService checkout, IShoppingCartService 
             return await StepAsync(nameof(Review), order);
         }
     }
-
-    private OrderModel SavedAddress() =>
-        HttpContext.Session.GetString(AddressKey) is { } json ? JsonSerializer.Deserialize<OrderModel>(json) : null;
 
     /// <summary>Shows a step, or the cart if there is nothing to order.</summary>
     private async Task<IActionResult> StepAsync(string step, OrderModel address)

@@ -116,6 +116,7 @@ Browsing, carts, registering and ordering are open to everyone; changing tags ne
 | `POST /api/carts/{id}/items` `{"productId": 1}`, `DELETE /api/carts/{id}/items/{productId}` | One more, one less |
 | `PUT /api/carts/{id}/choices` `{"delivery": "Express", "payment": "BankTransfer", "useCredit": false}` | Delivery (`Standard`, `Express`) and payment (`BankTransfer`, `CashOnDelivery`) |
 | `POST /api/carts/{id}/codes` `{"code": "WELCOME10"}`, `DELETE /api/carts/{id}/codes/{code}` | Coupon code or voucher |
+| `POST /api/carts/mine` `{"cartId": "..."}` | After signing in: add this cart to the one saved with the account and answer with that. Use its id from then on |
 | `PUT` or `DELETE /api/carts/{id}/points/{offerId}` | Pay for an offer with points, or not |
 | `GET /api/account`, `PUT /api/account/birthday` | Points, credit, referral code; enter the birthday once |
 | `POST /api/auth/register`, `POST /api/auth/login` `{"email": "...", "password": "..."}` | Account; access token for an hour and refresh token |

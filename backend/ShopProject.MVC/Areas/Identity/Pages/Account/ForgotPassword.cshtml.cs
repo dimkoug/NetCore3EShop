@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
+using ShopProject.Application.Common;
 using ShopProject.Application.Customers;
 using ShopProject.MVC.Services;
 
@@ -20,11 +21,13 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
     {
         private readonly UserManager<IdentityUser> _userManager;
         private readonly IEmailSender _emailSender;
+        private readonly RequestLimits _limits;
 
-        public ForgotPasswordModel(UserManager<IdentityUser> userManager, IEmailSender emailSender)
+        public ForgotPasswordModel(UserManager<IdentityUser> userManager, IEmailSender emailSender, RequestLimits limits)
         {
             _userManager = userManager;
             _emailSender = emailSender;
+            _limits = limits;
         }
 
         [BindProperty]
@@ -42,9 +45,9 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
             if (ModelState.IsValid)
             {
                 var user = await _userManager.FindByEmailAsync(Input.Email);
-                if (user == null)
+                if (user == null || !_limits.AllowAccountEmail(Input.Email, HttpContext.Connection.RemoteIpAddress))
                 {
-                    // Don't reveal that the user does not exist
+                    // Don't reveal that the user does not exist, or was sent enough emails
                     return RedirectToPage("./ForgotPasswordConfirmation");
                 }
 

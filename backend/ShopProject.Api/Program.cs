@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Formatters;
 using ShopProject.Application;
@@ -6,6 +7,7 @@ using ShopProject.Application.Common;
 using ShopProject.Infrastructure;
 using ShopProject.Infrastructure.Email;
 using ShopProject.Infrastructure.Persistence;
+using IPNetwork = System.Net.IPNetwork;
 
 namespace ShopProject.Api;
 
@@ -36,10 +38,21 @@ public class Program
         services.AddAuthentication(IdentityConstants.BearerScheme).AddBearerToken(IdentityConstants.BearerScheme);
         services.AddAuthorization();
 
+        // The visitor's own address, for RequestLimits. Every proxy adds the address it sees at the end. Only internal proxies
+        // are believed, so what a visitor sends along is never used.
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+            options.ForwardLimit = null;
+            foreach (var network in new[] { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7" })
+                options.KnownIPNetworks.Add(IPNetwork.Parse(network));
+        });
+
         services.AddProblemDetails();
         services.AddExceptionHandler<DomainExceptionHandler>();
 
         var app = builder.Build();
+        app.UseForwardedHeaders();
         app.UseExceptionHandler();
         app.UseHttpsRedirection();
         app.UseAuthentication();

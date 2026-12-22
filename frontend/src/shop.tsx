@@ -17,19 +17,15 @@ function useShopState() {
     // Sent with every request about the cart, because some offers are for certain customers.
     const token = useMemo(() => session ? tokenOf(session) : undefined, [session]);
 
-    // The id is kept as a promise: two quick clicks must not create two carts.
-    const cartId = useRef<Promise<string> | null>(null);
+    // Kept as a promise: two quick clicks must not create two carts.
+    const newCart = useRef<Promise<string> | null>(null);
 
-    const getCartId = useCallback(() => cartId.current ??= (async () => {
-        const known = localStorage.getItem(cartKey);
-        if (known) return known;
+    // Read anew every time, because signing in replaces the cart, perhaps in another tab.
+    const getCartId = useCallback(async () => localStorage.getItem(cartKey) ?? await (newCart.current ??= (async () => {
         const { id } = await request<Cart>("/carts", { method: "POST" });
         localStorage.setItem(cartKey, id);
         return id;
-    })().catch(error => {
-        cartId.current = null;
-        throw error;
-    }), []);
+    })().finally(() => newCart.current = null)), []);
 
     const reloadCart = useCallback(async () => {
         const id = localStorage.getItem(cartKey);
@@ -74,20 +70,33 @@ function useShopState() {
 
     const signIn = useCallback(async (email: string, password: string) => {
         const next = sessionWith(email, await request<Tokens>("/auth/login", { method: "POST", body: { email, password } }));
+        // Adds what the visitor collected to the cart saved with the account. If that fails, signing in can be tried again.
+        await newCart.current?.catch(() => {});
+        const { id } = await request<Cart>("/carts/mine", {
+            method: "POST", token: async () => next.accessToken, body: { cartId: localStorage.getItem(cartKey) },
+        });
+        localStorage.setItem(cartKey, id);
         store(next);
         setSession(next);
     }, []);
 
-    const signOut = useCallback(() => {
+    /** After a sign-in that is no longer accepted. The cart stays, as the same customer is about to sign in again. */
+    const expire = useCallback(() => {
         sessionStorage.removeItem(sessionKey);
         setSession(null);
     }, []);
 
+    /** The cart stays with the account; the next visitor of this browser starts with a new one. */
+    const signOut = useCallback(() => {
+        localStorage.removeItem(cartKey);
+        expire();
+    }, [expire]);
+
     return useMemo(
         () => ({
-            cart, session, token, notice, setNotice, addToCart, removeOne, choose, enterCode, removeCode, redeem, reloadCart, signIn, signOut,
+            cart, session, token, notice, setNotice, addToCart, removeOne, choose, enterCode, removeCode, redeem, reloadCart, signIn, expire, signOut,
         }),
-        [cart, session, token, notice, addToCart, removeOne, choose, enterCode, removeCode, redeem, reloadCart, signIn, signOut]);
+        [cart, session, token, notice, addToCart, removeOne, choose, enterCode, removeCode, redeem, reloadCart, signIn, expire, signOut]);
 }
 
 const sessionWith = (email: string, { accessToken, refreshToken, expiresIn }: Tokens): Session =>

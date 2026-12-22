@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
+using ShopProject.Application.Common;
 using ShopProject.Application.Customers;
 using ShopProject.MVC.Services;
 
@@ -20,15 +21,18 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account.Manage
         private readonly UserManager<IdentityUser> _userManager;
         private readonly SignInManager<IdentityUser> _signInManager;
         private readonly IEmailSender _emailSender;
+        private readonly RequestLimits _limits;
 
         public EmailModel(
             UserManager<IdentityUser> userManager,
             SignInManager<IdentityUser> signInManager,
-            IEmailSender emailSender)
+            IEmailSender emailSender,
+            RequestLimits limits)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _emailSender = emailSender;
+            _limits = limits;
         }
 
         public string Username { get; set; }
@@ -93,6 +97,12 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account.Manage
             var email = await _userManager.GetEmailAsync(user);
             if (Input.NewEmail != email)
             {
+                if (!_limits.AllowAccountEmail(Input.NewEmail, HttpContext.Connection.RemoteIpAddress))
+                {
+                    StatusMessage = "Error: too many emails were sent to this address. Try again in an hour.";
+                    return RedirectToPage();
+                }
+
                 var userId = await _userManager.GetUserIdAsync(user);
                 var code = await _userManager.GenerateChangeEmailTokenAsync(user, Input.NewEmail);
                 code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
@@ -123,6 +133,12 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account.Manage
 
             var userId = await _userManager.GetUserIdAsync(user);
             var email = await _userManager.GetEmailAsync(user);
+            if (!_limits.AllowAccountEmail(email, HttpContext.Connection.RemoteIpAddress))
+            {
+                StatusMessage = "Error: too many emails were sent to this address. Try again in an hour.";
+                return RedirectToPage();
+            }
+
             var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
             code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
             var callbackUrl = this.EmailLink("/Account/ConfirmEmail", new { area = "Identity", userId = userId, code = code });

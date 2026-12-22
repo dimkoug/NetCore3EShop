@@ -77,6 +77,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         builder.Entity<ShoppingCart>(cart =>
         {
             cart.HasIndex(c => c.SessionId).IsUnique();
+            cart.HasIndex(c => c.UserId).IsUnique();
+            cart.HasOne<IdentityUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
             cart.HasMany(c => c.Items).WithOne().HasForeignKey("ShoppingCartId").IsRequired();
         });
         builder.Entity<CartItem>(item =>

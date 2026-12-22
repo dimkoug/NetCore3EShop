@@ -396,6 +396,7 @@ describe("account and checkout", () => {
         await placeOrder(user);
 
         expect(await screen.findByText("Please sign in again to continue.")).toBeVisible();
+        expect(screen.getByRole("link", { name: "Cart, 1 item" })).toBeVisible();
     });
 
     describe("after more than an hour", () => {
@@ -498,6 +499,70 @@ describe("account and checkout", () => {
 
         await user.click(await screen.findByRole("button", { name: "Sign out" }));
         expect(await screen.findByRole("link", { name: "Sign in" })).toBeVisible();
+    });
+
+    test("signing in adds the visitor's cart to the saved one", async () => {
+        const api = fakeApi({}, [1, 11]);
+        const user = open("/");
+        await user.click(await screen.findByRole("button", addTee));
+        await user.click(await screen.findByRole("link", { name: "Sign in" }));
+        await signIn(user);
+
+        expect(await screen.findByRole("link", { name: "Cart, 3 items" })).toBeVisible();
+        const merge = api.requests.find(r => r.call === "POST /api/carts/mine")!;
+        expect(merge).toMatchObject({ body: { cartId: "cart-1" }, token: "Bearer token-1" });
+        await user.click(await screen.findByRole("button", addTee));
+        await waitFor(() => expect(api.calls()).toContain("POST /api/carts/saved-1/items"));
+    });
+
+    test("registering keeps the visitor's cart", async () => {
+        const api = fakeApi();
+        const user = open("/");
+        await user.click(await screen.findByRole("button", addTee));
+        cleanup();
+        open("/register");
+        await user.type(await screen.findByLabelText("Email"), "ada@example.com");
+        await user.type(screen.getByLabelText("Password"), "Passw0rd!");
+        await user.click(screen.getByRole("button", { name: "Create account" }));
+
+        await screen.findByRole("button", { name: "Sign out" });
+        expect(screen.getByRole("link", { name: "Cart, 1 item" })).toBeVisible();
+        expect(api.requests.find(r => r.call === "POST /api/carts/mine")!.body).toEqual({ cartId: "cart-1" });
+    });
+
+    test("without a cart of its own the browser gets the saved one", async () => {
+        const api = fakeApi({}, [1]);
+        const user = open("/sign-in");
+        await signIn(user);
+
+        expect(await screen.findByRole("link", { name: "Cart, 1 item" })).toBeVisible();
+        expect(api.requests.find(r => r.call === "POST /api/carts/mine")!.body).toEqual({ cartId: null });
+    });
+
+    test("signing out leaves the cart with the account", async () => {
+        fakeApi({}, [1]);
+        const user = open("/sign-in");
+        await signIn(user);
+        await screen.findByRole("link", { name: "Cart, 1 item" });
+
+        await user.click(screen.getByRole("button", { name: "Sign out" }));
+
+        expect(await screen.findByRole("link", { name: "Cart, 0 items" })).toBeVisible();
+        expect(localStorage.getItem("cart")).toBeNull();
+    });
+
+    test("when the carts cannot be merged, signing in can be tried again", async () => {
+        let failures = 1;
+        const answers = { "POST /carts/mine": () => [500] as [number] };
+        fakeApi(new Proxy(answers, { get: (all, key: string) => key in all && failures-- <= 0 ? undefined : all[key as keyof typeof all] }));
+        const user = open("/sign-in");
+        await signIn(user);
+        expect(await screen.findByRole("alert")).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+
+        await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+        expect(await screen.findByRole("button", { name: "Sign out" })).toBeVisible();
     });
 
     test("registering explains what the server does not accept", async () => {

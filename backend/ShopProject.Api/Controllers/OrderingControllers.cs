@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ShopProject.Application.Common;
 using ShopProject.Application.Models;
 using ShopProject.Application.Ordering;
 using ShopProject.Domain.Ordering;
@@ -14,6 +16,9 @@ public sealed record CartResponse : CartModel
 
     public Guid Id { get; }
 }
+
+/// <param name="CartId">What the visitor collected before signing in, if anything.</param>
+public sealed record SavedCartRequest(Guid? CartId);
 
 public sealed record AddToCartRequest(int ProductId);
 
@@ -34,6 +39,17 @@ public class CartsController(IShoppingCartService carts) : ControllerBase
     {
         var id = Guid.NewGuid();
         return CreatedAtAction(nameof(Get), new { id }, new CartResponse(id, new CartModel([])));
+    }
+
+    /// <summary>
+    /// To be called after signing in. Adds the visitor's cart to the one saved with the account and answers with that; its
+    /// id replaces the visitor's.
+    /// </summary>
+    [HttpPost("mine"), Authorize]
+    public async Task<CartResponse> SignIn(SavedCartRequest request)
+    {
+        var id = await carts.SignInAsync(request.CartId?.ToString(), User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        return await Get(Guid.Parse(id));
     }
 
     [HttpGet("{id:guid}")]
@@ -112,7 +128,7 @@ public sealed record PlaceOrderRequest(
 public sealed record OrderConfirmation(int Id);
 
 [ApiController, Route("api/orders")]
-public class OrdersController(ICheckoutService checkout) : ControllerBase
+public class OrdersController(ICheckoutService checkout, RequestLimits limits) : ControllerBase
 {
     /// <summary>
     /// Orders what is in the cart, at the current prices, and empties it. Without a token it is a guest's order.
@@ -122,6 +138,7 @@ public class OrdersController(ICheckoutService checkout) : ControllerBase
     {
         // A customer whose token has expired must not lose the points by ordering as a guest.
         if (Request.Headers.Authorization.Count > 0 && User.Identity is not { IsAuthenticated: true }) return Unauthorized();
+        if (User.Identity is not { IsAuthenticated: true }) limits.CheckGuestOrder(r.Email, HttpContext.Connection.RemoteIpAddress);
 
         var id = await checkout.PlaceOrderAsync(r.CartId.ToString(), new OrderModel
         {

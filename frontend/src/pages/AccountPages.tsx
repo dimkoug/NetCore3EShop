@@ -139,14 +139,14 @@ export function AccountPage() {
 }
 
 function Benefits({ token }: { token: Token }) {
-    const { signOut } = useShop();
+    const { expire } = useShop();
     const { data, error, retry } = useApi<Account>("/account", token);
     const [changed, setChanged] = useState<Account>();
     const [message, setMessage] = useState("");
     const expired = error?.status === 401;
     useEffect(() => {
-        if (expired) signOut();
-    }, [expired, signOut]);
+        if (expired) expire();
+    }, [expired, expire]);
 
     if (error) return expired ? null : <LoadError retry={retry} />;
     const account = changed ?? data;
@@ -158,7 +158,7 @@ function Benefits({ token }: { token: Token }) {
         try {
             setChanged(await request<Account>("/account/birthday", { method: "PUT", token, body: { birthday } }));
         } catch (e) {
-            if (e instanceof ApiError && e.status === 401) signOut();
+            if (e instanceof ApiError && e.status === 401) expire();
             else setMessage(messageOf(e));
         }
     }

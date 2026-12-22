@@ -170,11 +170,21 @@ sequenceDiagram
 ```
 
 Before that, both shops lead through the same steps: guest or account (skipped when signed in), address, delivery and
-payment, review. The MVC shop keeps the address in the session, the React shop in the open page. A guest's order has no
+payment, review. The MVC shop keeps the address in an encrypted cookie, the React shop in the open page. A guest's order has no
 `CustomerId` and earns nothing.
 
-The React shop takes the same path through `POST /api/orders`, with the cart's id instead of a session. A request with an
+The React shop takes the same path through `POST /api/orders`, with the cart's id in the address. A request with an
 expired token is refused instead of becoming a guest's order.
+
+### Carts and accounts
+
+A browser finds its cart by a random id: a cookie in the MVC shop, `localStorage` in the React shop. Every account has one
+saved cart (`ShoppingCart.UserId`). `ShoppingCartService.SignInAsync` runs after every sign-in, also the one after
+registering: it adds the visitor's cart to the saved one, deletes it and gives the browser the id of the saved cart. So a
+signed-in customer has the same cart in both shops and on every device. Quantities add up, and delivery and payment are
+those of the visitor's cart. Signing out takes the id away from the browser; the cart stays with the account.
+
+The MVC shop calls it from the cookie events in `Program.cs`, the React shop through `POST /api/carts/mine`.
 
 ### Telling owners about a new order
 
@@ -247,6 +257,9 @@ stops at the wrong moment, but is not lost.
 - **React shop:** the tokens are kept for one browser tab. The access token expires after an hour and is renewed with the
   refresh token; a new password ends that. nginx sends a content security
   policy that only allows scripts from the site itself.
+- **Limits:** `RequestLimits` allows only so many password resets, guest orders and new accounts per hour, by email address
+  and by internet connection. Where anyone can enter an address, the page does not say that nothing was sent. Requests from
+  internal addresses are only limited by email address, because a proxy may hide who is behind them.
 - **Links in emails** use the address from the settings, never that of the request, which can be forged.
 - **Crash dumps** can contain personal details. They stay in a Docker volume that is not published.
 - **Secrets** are only in `.env`, which is not in the repository. All ports are bound to `127.0.0.1`.
@@ -311,8 +324,7 @@ already show the message.
 - Email addresses are not confirmed, so referral rewards could be earned with made-up accounts.
 - An abandoned cart gets its offer when the visitor returns; no email invites them back.
 - The public pages for blog, events, press releases and offers are empty, and the React shop has none.
-- The two shops have separate carts: a cart filled in one does not show in the other.
+- Without signing in, the two shops have separate carts.
+- Carts of visitors who never come back are not deleted.
 - Customers who register in the React shop get no email to confirm their address.
-- Nothing limits how often someone can ask for a new password or place guest orders, and so cause emails.
-- Sessions, which hold the cart's id, are kept in the memory of `web`. Restarting it empties visitors' carts, and
-  running several copies would need a shared session store.
+- `RequestLimits` counts in memory: `web` and `api` each count for themselves and start again after a restart.

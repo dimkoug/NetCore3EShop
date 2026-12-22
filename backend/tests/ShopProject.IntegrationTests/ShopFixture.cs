@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ShopProject.Infrastructure;
 using ShopProject.Infrastructure.Persistence;
@@ -79,11 +80,13 @@ public sealed class ShopFixture : IAsyncLifetime
             .UseSetting("Email:From", "shop@example.com")
             .UseSetting("Email:SiteAddress", "https://shop.example")
             .UseSetting("Email:Interval", "00:00:00.2")
+            .UseSetting("Shop:GuestOrdersPerHour", "1000")
             .ConfigureTestServices(services => services.AddLocalFileStorage(UploadPath)));
         Api = new WebApplicationFactory<Api.Program>().WithWebHostBuilder(web => web
             .UseSetting("ConnectionStrings:DefaultContext", pooled)
             .UseSetting("Email:Host", "sent-by-the-mvc-shop")
-            .UseSetting("Email:SiteAddress", "https://react.example"));
+            .UseSetting("Email:SiteAddress", "https://react.example")
+            .UseSetting("Shop:GuestOrdersPerHour", "1000"));
     }
 
     /// <summary>What ShopProject.DbMigrator does, over a direct connection like in production.</summary>
@@ -133,6 +136,9 @@ public sealed class ShopFixture : IAsyncLifetime
 
     public async Task<HttpClient> SignedInBrowserAsync(string email)
     {
+        // The account's saved cart would bring along what other tests left in it.
+        await QueryAsync(db => db.ShoppingCarts
+            .Where(c => db.Users.Any(u => u.Id == c.UserId && u.Email == email)).ExecuteDeleteAsync());
         var browser = Browser();
         var response = await browser.SubmitAsync("/Identity/Account/Login", new()
         {

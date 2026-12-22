@@ -44,6 +44,9 @@ internal sealed class InMemoryCarts : InMemoryRepository<ShoppingCart>, IShoppin
 {
     public Task<ShoppingCart?> FindBySessionAsync(string sessionId, CancellationToken ct = default) =>
         Task.FromResult(Items.Find(c => c.SessionId == sessionId));
+
+    public Task<ShoppingCart?> FindByUserAsync(string userId, CancellationToken ct = default) =>
+        Task.FromResult(Items.Find(c => c.UserId == userId));
 }
 
 internal sealed class InMemorySearch(InMemoryRepository<Product> products) : IProductSearch

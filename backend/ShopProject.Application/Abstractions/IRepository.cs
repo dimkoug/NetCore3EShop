@@ -23,10 +23,13 @@ public interface IRepository<T> where T : Entity
     void Remove(T entity);
 }
 
-/// <summary>Carts are found by browser session rather than by id.</summary>
+/// <summary>Carts are found by the browser's cart id or by account.</summary>
 public interface IShoppingCartRepository : IRepository<ShoppingCart>
 {
     Task<ShoppingCart?> FindBySessionAsync(string sessionId, CancellationToken ct = default);
+
+    /// <summary>The saved cart of an account.</summary>
+    Task<ShoppingCart?> FindByUserAsync(string userId, CancellationToken ct = default);
 }
 
 /// <summary>Writes all changes of one request together: either everything is saved or nothing.</summary>

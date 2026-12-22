@@ -7,10 +7,14 @@ const products = [
 
 type Reply = [status: number, body?: unknown];
 
-/** Behaves like ShopProject.Api as far as the front end can tell. `overrides` replaces single answers. */
-export function fakeApi(overrides: Record<string, () => Reply> = {}) {
+/**
+ * Behaves like ShopProject.Api as far as the front end can tell. `overrides` replaces single answers, `saved` are the ids
+ * of products that are already in the customer's saved cart.
+ */
+export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: number[] = []) {
     const requests: { call: string; body: any; token: string | null }[] = [];
     const quantities = new Map<number, number>();
+    let cartId = "cart-1";
     let codes: string[] = [];
     let redeemed = false;
     let choices = { delivery: "Standard", payment: "BankTransfer", useCredit: false };
@@ -29,7 +33,7 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}) {
         const total = subtotal + delivery - offers.reduce((sum, o) => sum + o.amount, 0);
         const creditUsed = choices.useCredit && token ? Math.min(8, total) : 0;
         return {
-            id: "cart-1", lines, subtotal, offers, delivery, total, creditUsed, amountDue: total - creditUsed,
+            id: cartId, lines, subtotal, offers, delivery, total, creditUsed, amountDue: total - creditUsed,
             gifts: quantities.has(1) ? [{ productId: 11, title: "Pelagos Logo Tee" }] : [],
             codes: codes.map(code => ({ code, applied: code === "SAVE10" })), cashback: 0,
             deliveryMethod: choices.delivery, payment: choices.payment, useCredit: choices.useCredit,
@@ -42,9 +46,11 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}) {
     const account = () => ({ points: 120, credit: 8, referralCode: "FRIEND22", birthday, groups: ["Gold"] });
 
     function answer(method: string, url: URL, body: any, token: string | null): Reply {
-        const path = url.pathname.replace("/api", "");
-        const override = overrides[`${method} ${path}`];
+        const asked = url.pathname.replace("/api", "");
+        const override = overrides[`${method} ${asked}`];
         if (override) return override();
+        if (cartId !== "cart-1" && asked.startsWith("/carts/cart-1")) return [200, { ...cart(token), id: "cart-1", lines: [] }];
+        const path = asked.replace(`/carts/${cartId}`, "/carts/cart-1");
 
         if (path === "/products") {
             const q = url.searchParams.get("q")?.toLowerCase() ?? "";
@@ -61,6 +67,12 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}) {
         if (path === "/filters") return [200, [{ title: "Colour", values: ["Black", "Red"] }]];
 
         if (method === "POST" && path === "/carts") return [201, cart(token)];
+        if (method === "POST" && path === "/carts/mine") {
+            if (!token) return [401];
+            if (saved.length > 0) cartId = "saved-1";
+            for (const id of saved.splice(0)) quantities.set(id, (quantities.get(id) ?? 0) + 1);
+            return [200, cart(token)];
+        }
         if (method === "GET" && path === "/carts/cart-1") return [200, cart(token)];
         if (method === "PUT" && path === "/carts/cart-1/choices") {
             choices = body;

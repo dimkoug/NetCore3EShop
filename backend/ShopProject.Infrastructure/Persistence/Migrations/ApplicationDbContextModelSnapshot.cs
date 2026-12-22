@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222175415_OutgoingEmails";
+    public override string LastMigrationId => "20261222180602_SavedCarts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1278,9 +1278,15 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("UseCredit")
                     .HasColumnType("boolean");
 
+                b.Property<string>("UserId")
+                    .HasColumnType("text");
+
                 b.HasKey("Id");
 
                 b.HasIndex("SessionId")
+                    .IsUnique();
+
+                b.HasIndex("UserId")
                     .IsUnique();
 
                 b.ToTable("ShoppingCarts");
@@ -1755,6 +1761,14 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("OrderId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("ShopProject.Domain.Ordering.ShoppingCart", b =>
+            {
+                b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
         modelBuilder.Entity("ShopProject.Domain.Promotions.OfferLine", b =>

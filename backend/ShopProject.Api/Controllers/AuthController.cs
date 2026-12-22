@@ -26,13 +26,15 @@ public sealed record ResetPasswordRequest(
 [ApiController, Route("api/auth")]
 public class AuthController(
     SignInManager<IdentityUser> signInManager, UserManager<IdentityUser> userManager, IAccountService accounts,
-    IEmailOutbox outbox, IUnitOfWork unitOfWork, EmailSettings email, IOptionsMonitor<BearerTokenOptions> tokens, TimeProvider clock)
+    IEmailOutbox outbox, IUnitOfWork unitOfWork, EmailSettings email, IOptionsMonitor<BearerTokenOptions> tokens, TimeProvider clock,
+    RequestLimits limits)
     : ControllerBase
 {
     /// <summary>Creates a customer account. Owner accounts are only created by the migrator.</summary>
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
+        limits.CheckRegistration(HttpContext.Connection.RemoteIpAddress);
         await accounts.ValidateAsync(request.Birthday, request.ReferralCode);
         var user = new IdentityUser { UserName = request.Email, Email = request.Email };
         var result = await userManager.CreateAsync(user, request.Password);
@@ -70,7 +72,8 @@ public class AuthController(
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request)
     {
-        if (await userManager.FindByEmailAsync(request.Email) is { } user)
+        if (await userManager.FindByEmailAsync(request.Email) is { } user
+            && limits.AllowAccountEmail(request.Email, HttpContext.Connection.RemoteIpAddress))
         {
             // After the #, so that the code does not end up in the logs of a web server.
             var code = await userManager.GeneratePasswordResetTokenAsync(user);

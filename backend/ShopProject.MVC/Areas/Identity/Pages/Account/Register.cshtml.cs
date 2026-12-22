@@ -28,19 +28,22 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
         private readonly ILogger<RegisterModel> _logger;
         private readonly IEmailSender _emailSender;
         private readonly IAccountService _accounts;
+        private readonly RequestLimits _limits;
 
         public RegisterModel(
             UserManager<IdentityUser> userManager,
             SignInManager<IdentityUser> signInManager,
             ILogger<RegisterModel> logger,
             IEmailSender emailSender,
-            IAccountService accounts)
+            IAccountService accounts,
+            RequestLimits limits)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _logger = logger;
             _emailSender = emailSender;
             _accounts = accounts;
+            _limits = limits;
         }
 
         [BindProperty]
@@ -90,6 +93,7 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
             {
                 try
                 {
+                    _limits.CheckRegistration(HttpContext.Connection.RemoteIpAddress);
                     await _accounts.ValidateAsync(Input.Birthday, Input.ReferralCode);
                 }
                 catch (DomainException e)

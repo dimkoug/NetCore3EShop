@@ -33,6 +33,14 @@ public interface IShoppingCartService
 
     /// <summary>Chooses, or no longer chooses, an offer that costs points. They are taken when the order is placed.</summary>
     Task RedeemAsync(string sessionId, int offerId, bool redeem, CancellationToken ct = default);
+
+    /// <summary>
+    /// To be called when a customer signs in. Moves what the visitor collected to the account's saved cart.
+    /// </summary>
+    /// <param name="sessionId">The visitor's cart, if any. The saved cart of another account is left alone.</param>
+    /// <returns>The session id of the saved cart, for the browser to use from now on.</returns>
+    /// <exception cref="DomainException">The cart was changed at the same moment.</exception>
+    Task<string> SignInAsync(string? sessionId, string userId, CancellationToken ct = default);
 }
 
 public sealed class ShoppingCartService(
@@ -110,6 +118,29 @@ public sealed class ShoppingCartService(
 
     public Task RedeemAsync(string sessionId, int offerId, bool redeem, CancellationToken ct = default) =>
         ChangeAsync(sessionId, cart => cart.Redeem(offerId, redeem), ct);
+
+    public async Task<string> SignInAsync(string? sessionId, string userId, CancellationToken ct = default)
+    {
+        var visitor = sessionId is null ? null : await carts.FindBySessionAsync(sessionId, ct);
+        if (visitor?.UserId == userId) return visitor.SessionId;
+        if (visitor?.UserId is not null) visitor = null;
+
+        var saved = await carts.FindByUserAsync(userId, ct);
+        if (saved is null)
+        {
+            saved = visitor ?? new ShoppingCart(Guid.NewGuid().ToString());
+            saved.SaveFor(userId);
+            if (visitor is null) carts.Add(saved);
+        }
+        else if (visitor is not null)
+        {
+            saved.Merge(visitor, clock.GetUtcNow().UtcDateTime);
+            carts.Remove(visitor);
+        }
+
+        await unitOfWork.SaveChangesAsync(ct);
+        return saved.SessionId;
+    }
 
     private async Task ChangeAsync(string sessionId, Action<ShoppingCart> change, CancellationToken ct)
     {

@@ -23,6 +23,7 @@ public static class DependencyInjection
     {
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(settings ?? new ShopSettings());
+        services.AddSingleton<RequestLimits>();
 
         services.AddCrud<Product, ProductModel, ProductMapper>();
         services.AddCrud<Brand, BrandModel, BrandMapper>();

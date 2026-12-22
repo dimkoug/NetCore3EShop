@@ -15,7 +15,7 @@ type Details = Record<string, string>;
  * kept while the page is open.
  */
 export function CheckoutPage() {
-    const { cart, session, signOut, reloadCart, token } = useShop();
+    const { cart, session, expire, reloadCart, token } = useShop();
     const navigate = useNavigate();
     const wanted = useSearchParams()[0].get("step");
     const [guest, setGuest] = useState(false);
@@ -45,7 +45,7 @@ export function CheckoutPage() {
             setBusy(false);
             if (e instanceof ApiError && e.status === 401) {
                 setExpired(true);
-                signOut();
+                expire();
             } else {
                 setError(messageOf(e));
                 // An offer may have ended: show the price as it is now.
