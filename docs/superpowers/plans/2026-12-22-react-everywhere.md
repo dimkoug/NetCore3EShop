@@ -8,7 +8,7 @@
 
 **Tech Stack:** .NET 11 Web API, SignalR, PostgreSQL 19; React 19, React Router 8, TypeScript, Tailwind 4, Vitest; nginx.
 
-**Spec:** this file; the user's decision was "for both public pages and cms pages use react with nginx and .net core rest".
+**Spec:** this file; the user's decisions were "for both public pages and cms pages use react with nginx and .net core rest" and "for css use tailwind css and redesign".
 
 ## Global Constraints
 
@@ -18,17 +18,18 @@
 - A broken rule answers 400 problem details with the text of the `DomainException` in `detail`; validation errors are in `errors`. Forms show both.
 - Controllers contain no business rules and no database queries. Lists are paged on the server.
 - nginx sends `default-src 'self'`: no inline scripts or styles, nothing from other sites.
+- Styles are Tailwind CSS only: utilities and the tokens and components of Task 4. No Bootstrap, no other CSS framework, no component library.
 - Texts and comments are short, plain English; comments say why. Follow the style of the neighbouring files.
 - New npm packages only where the task names them; pin through `package-lock.json`, created inside a container.
 - Do not push. Commit on branch `react-cms`; messages end with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
-- MVC pages and their tests keep working until Task 9.
+- MVC pages and their tests keep working until Task 10.
 
 ## Review Focus
 
-- An owner's session ends while a form is open: the form keeps what was typed and says to sign in again (Task 4).
-- A server refuses a save: the text appears at the form, nothing is lost, a second click cannot save twice (Task 4).
-- An edit form is saved without choosing new pictures: the existing ones stay (Tasks 1 and 5).
-- Text from content or customers contains HTML: it is shown as text (Tasks 6 and 7).
+- An owner's session ends while a form is open: the form keeps what was typed and says to sign in again (Task 5).
+- A server refuses a save: the text appears at the form, nothing is lost, a second click cannot save twice (Task 5).
+- An edit form is saved without choosing new pictures: the existing ones stay (Tasks 1 and 6).
+- Text from content or customers contains HTML: it is shown as text (Tasks 6 and 8).
 - An uploaded file is not a picture, is too large, or has a name with a path: refused with a clear text (Task 1).
 
 ---
@@ -64,14 +65,30 @@
 
 ### Task 3: Live orders, emails and pictures from the API
 
-**Files:** Move `OrderBroadcaster`, `OrdersHub`, `EmailWorker` from `ShopProject.MVC/Notifications` to `ShopProject.Api/Notifications`; move `wwwroot/images` to `ShopProject.Api/wwwroot/images`; modify both `Program.cs`, `docker-compose.yml`, `frontend/nginx.conf`. Test: `OrderNotificationTests.cs`, `EmailTests.cs`, `ApiAndSeedTests.cs`.
+**Files:** Copy `OrderBroadcaster` and `OrdersHub` from `ShopProject.MVC/Notifications` to `ShopProject.Api/Notifications` and `wwwroot/images` to `ShopProject.Api/wwwroot/images` (MVC keeps its own until Task 10 deletes them); move `EmailWorker` to the API; modify both `Program.cs`, `docker-compose.yml`, `frontend/nginx.conf`. Test: `OrderNotificationTests.cs`, `EmailTests.cs`, `ApiAndSeedTests.cs`.
 
 **Interfaces (Produces):** hub `/api/hubs/orders`, owners only; accepts the bearer token as `access_token` in the query for this path only. nginx forwards it with WebSocket upgrade and takes `/images/` and `/uploaded_files/` from `api`. MVC pages still show pictures and live messages during the transition: `web` runs its own broadcaster, but only `api` sends emails.
 
 - [ ] Failing tests: an owner connected to the API hub hears of an order placed in either shop, also after the database connection broke (as the existing tests do); a client and an ended session cannot connect; emails are sent by the API exactly once with both apps running; `/images/placeholder.svg` and an uploaded file come from the API with `nosniff`.
 - [ ] Implement, `scripts/check.sh`, `docker compose config -q`, commit.
 
-### Task 4: Management area in React with generic sections
+### Task 4: Redesign with Tailwind CSS
+
+**Files:** Modify `frontend/src/styles.css`, all of `frontend/src/components` and `frontend/src/pages`, `index.html`; create `frontend/src/ui/` (`Button.tsx`, `Field.tsx`, `Dialog.tsx`, `Badge.tsx`, `Table.tsx`, `Pager.tsx`, `EmptyState.tsx`, `PageHeader.tsx`) and `frontend/DESIGN.md`. Test: `frontend/tests/ui.test.tsx`; `shop.test.tsx` keeps passing.
+
+A new look for the customer shop that the management area can share, visibly different from the dark green header, yellow price labels and shelves of today. Use the skill `frontend-design:frontend-design` for the direction and avoid the usual template look.
+
+- Tokens (colours, type scale, spacing, radius, shadow) once in `@theme` of `styles.css`; light and dark follow `prefers-color-scheme`. Fonts are served by the shop itself and have Greek letters.
+- Shop: header with search, category menu that works for one to four levels and links every lowest category, product cards, product page, cart, the checkout steps, account pages. Management variant: denser, side menu, tables that become cards at 390 px.
+- `DESIGN.md`, at most one page: the idea in two sentences, the tokens, when to use which component, what to avoid.
+
+**Interfaces (Produces):** `Button` (`variant: "primary" | "secondary" | "quiet" | "danger"`, `busy?: boolean`), `Field` (`label`, `help?`, `error?`, connects them with the input), `Dialog` (native `<dialog>`, `title`, `onClose`), `Badge` (`tone: "neutral" | "good" | "warning" | "bad"`), `Table`, `Pager` (keeps the other values of the address), `EmptyState`, `PageHeader` (`title`, `actions?`).
+
+- [ ] Failing tests for behaviour: `Field` connects label, help and error; `Dialog` closes with Escape and gives the focus back; `busy` blocks a second click; `Pager` keeps the search; the menu links lowest categories on every level.
+- [ ] Implement. Contrast at least 4.5:1 for text in light and dark, visible focus, respects `prefers-reduced-motion`, no sideways scrolling at 390 px.
+- [ ] Look at every page in a real browser (skill `check-in-browser`) at 390 and 1280 px, light and dark; save the screenshots outside the repository, name the folder in the report. `scripts/check.sh`, commit.
+
+### Task 5: Management area in React with generic sections
 
 **Files:** Create `frontend/src/manage/ManageApp.tsx` (layout, menu, routes), `sections.ts` (descriptions), `ListPage.tsx`, `FormPage.tsx`, `fields.tsx`, `manageApi.ts`; modify `App.tsx`, `shop.tsx`, `components/Header.tsx`, `pages/AccountPages.tsx`, `nginx.conf` only if needed. Test: `frontend/tests/manage.test.tsx`, `frontend/tests/fakeManageApi.ts`.
 
@@ -89,9 +106,9 @@ interface Section { path: string; title: string; singular: string; group: "Sales
 Addresses: `/manage`, `/manage/{path}?page=&q=`, `/manage/{path}/new?field=value`, `/manage/{path}/{id}`. The shop's session gains `roles`; the header shows "Manage shop" to owners. Sign-in asks for the code when `reason` is `code-required`, with a way to use a recovery code. `/manage` is a separate chunk (`React.lazy`). All of `fields.tsx` works here, `picker` and `picture` included.
 
 - [ ] Failing tests: a customer and a visitor do not get the area; an owner with two-step signs in; list with pages and search in the address; add, change and delete with confirmation in the page (no `window.confirm`); refused save keeps what was typed and shows the text; expired session on save keeps what was typed; double click saves once; leaving a changed form asks first; sections `brands tags event-locations appointments media banners press-releases blog-categories blog-posts events` each open list and form.
-- [ ] Implement in the look of the shop (`styles.css`); usable by keyboard and at 390 px. `scripts/check.sh frontend`, commit.
+- [ ] Implement with the components of Task 4; usable by keyboard and at 390 px. `scripts/check.sh frontend`, commit.
 
-### Task 5: Catalogue in React
+### Task 6: Catalogue in React
 
 **Files:** Create `frontend/src/manage/CategoryTree.tsx`, `ProductAttributes.tsx`; modify `sections.ts`, `package.json` (add `sortablejs` 1.15.7 and `@types/sortablejs`). Test: `frontend/tests/catalogue.test.tsx`.
 
@@ -100,7 +117,7 @@ Same behaviour as the MVC page (`Views/ShopCategories/Manage.cshtml`, `wwwroot/j
 - [ ] Failing tests for tree, buttons, refusal, stale page, signed out; product form offers only `lowest` categories, keeps pictures, adds and removes attributes through feature → value selects; features and feature values.
 - [ ] Implement, then check dragging in a real browser as in `.claude/skills/check-in-browser/SKILL.md`. `scripts/check.sh`, commit.
 
-### Task 6: Sales in React
+### Task 7: Sales in React
 
 **Files:** Create `frontend/src/manage/OrderContent.tsx`, `LiveOrders.tsx`, `OfferTemplates.tsx`, `Vouchers.tsx`; modify `sections.ts`, `package.json` (add `@microsoft/signalr`). Test: `frontend/tests/sales.test.tsx`.
 
@@ -108,7 +125,7 @@ Orders (search, contents read-only as in `Views/Orders/ManageDetail.cshtml`), cu
 
 - [ ] Failing tests for each, including that a customer name with HTML is shown as text, and that hidden conditions of an offer are not sent. Implement, `scripts/check.sh`, commit.
 
-### Task 7: Public content pages
+### Task 8: Public content pages
 
 **Files:** Create `backend/ShopProject.Api/Controllers/ContentController.cs`, `frontend/src/pages/ContentPages.tsx`, `PrivacyPage.tsx`; modify `App.tsx`, `Header.tsx`. Test: `backend/tests/ShopProject.IntegrationTests/ContentApiTests.cs`, `frontend/tests/content.test.tsx`.
 
@@ -117,7 +134,7 @@ Orders (search, contents read-only as in `Views/Orders/ManageDetail.cshtml`), cu
 - [ ] Failing tests: hidden and deleted content is absent from lists and 404 by id; `/api/offers` does not contain a coupon code or an offer for a group; query count does not grow with the number of posts; descriptions with HTML are shown as text; pages, empty lists, unknown ids.
 - [ ] Implement, `scripts/check.sh`, commit.
 
-### Task 8: Account pages in React
+### Task 9: Account pages in React
 
 **Files:** Create `frontend/src/pages/SecurityPages.tsx`; modify `AccountPages.tsx`, `App.tsx`. Test: `frontend/tests/security.test.tsx`.
 
@@ -125,7 +142,7 @@ On Task 2: password with the strength meter, email with confirmation page `/conf
 
 - [ ] Failing tests for each flow and its refusals. Implement, `scripts/check.sh frontend`, commit.
 
-### Task 9: Remove the MVC project
+### Task 10: Remove the MVC project
 
 **Files:** Delete `backend/ShopProject.MVC`, `backend/tests/frontend`; modify `ShopProject.slnx`, `docker-compose.yml` (service `web` goes; volume `uploads` stays at `api`), `.env.example`, `backend/Dockerfile`, `backend/tests/*`, `scripts/*`, `README.md`, `architecture.md`, `TODO.md`, all `CLAUDE.md` files and skills.
 
