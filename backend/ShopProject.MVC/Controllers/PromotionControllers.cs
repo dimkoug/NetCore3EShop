@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using ShopProject.Application.Catalog;
 using ShopProject.Application.Common;
 using ShopProject.Application.Customers;
 using ShopProject.Application.Models;
@@ -13,7 +14,7 @@ namespace ShopProject.MVC.Controllers;
 public class OffersController(
     ICrudService<OfferModel> service,
     IVoucherService vouchers,
-    ICrudService<ProductModel> products,
+    IProductCatalog catalog,
     ICrudService<ShopCategoryModel> categories,
     ICrudService<BrandModel> brands,
     ICrudService<TagModel> tags,
@@ -50,7 +51,7 @@ public class OffersController(
     {
         // Special prices per product have no form, so they cannot be chosen for a new offer.
         ViewBag.Types = Options(OfferText.Types.Where(t => t.Key != OfferType.SpecialPrices || model.Type == t.Key));
-        ViewBag.Products = await OptionsAsync(products);
+        ViewBag.ProductTitles = await catalog.GetTitlesAsync(model.RequiredProducts.Concat(model.RewardedProducts));
         ViewBag.Categories = await OptionsAsync(categories);
         ViewBag.Brands = await OptionsAsync(brands);
         ViewBag.Tags = await OptionsAsync(tags);

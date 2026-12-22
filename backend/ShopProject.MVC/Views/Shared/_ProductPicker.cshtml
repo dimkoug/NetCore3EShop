@@ -1,0 +1,17 @@
+@model ProductPicker
+
+<div data-product-picker="@Model.Name" data-multiple="@(Model.Multiple ? "true" : "false")" data-url="@Url.Action("Options", "Products")">
+    <ul class="list-unstyled mb-2">
+        @foreach (var id in Model.Chosen.Where(Model.Titles.ContainsKey))
+        {
+            <li class="d-flex align-items-center gap-2 mb-1">
+                <input type="hidden" name="@Model.Name" value="@id" />
+                <span>@Model.Titles[id]</span>
+                <button type="button" class="btn btn-sm btn-link">Remove</button>
+            </li>
+        }
+    </ul>
+    <input type="search" id="@Model.Name" class="form-control" placeholder="Search by title" autocomplete="off" />
+    <p role="status" class="form-text mb-1"></p>
+    <div class="list-group"></div>
+</div>

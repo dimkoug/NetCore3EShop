@@ -206,6 +206,10 @@ what a product list shows, so lists do not pay for the related data that an edit
 Every product list has pages. An index on the order of the lists, limited to visible products, keeps the first pages fast
 with a million products. Pages far into a list, and the number of matches, still take time that grows with the list.
 
+Text search uses trigram indexes (`pg_trgm`) on title and description. Brands and categories that match are looked up
+first, because the indexes cannot help a condition that spans several tables. Texts of one or two letters are too short
+for the indexes and read all products. The management forms look products up by title with the same indexes.
+
 ## Data
 
 - **Transactions:** repositories only collect changes. `IUnitOfWork.SaveChangesAsync` writes them all or none.

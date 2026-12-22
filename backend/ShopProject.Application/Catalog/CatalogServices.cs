@@ -20,6 +20,9 @@ public interface IProductCatalog
     /// <param name="title">A part of the title, or null for every product.</param>
     Task<PagedResult<ProductModel>> ListAllAsync(string? title, int page, int pageSize, CancellationToken ct = default);
 
+    /// <summary>The titles of these products, hidden ones too. Unknown ids are left out.</summary>
+    Task<IReadOnlyDictionary<int, string>> GetTitlesAsync(IEnumerable<int> ids, CancellationToken ct = default);
+
     /// <returns>The product with its related products, or null if the public may not see it.</returns>
     Task<ProductModel?> FindVisibleAsync(int id, CancellationToken ct = default);
 }
@@ -45,6 +48,9 @@ public sealed class ProductCatalog(
         await pricing.AddOfferPricesAsync(models, ct);
         return new PagedResult<ProductModel>(models, total, page, pageSize);
     }
+
+    public async Task<IReadOnlyDictionary<int, string>> GetTitlesAsync(IEnumerable<int> ids, CancellationToken ct = default) =>
+        (await search.ListScopesAsync([.. ids.Distinct()], ct)).ToDictionary(p => p.Id, p => p.Title);
 
     public async Task<ProductModel?> FindVisibleAsync(int id, CancellationToken ct = default)
     {

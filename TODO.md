@@ -15,8 +15,7 @@
 - [ ] API for blog, events and the other content
 - [ ] One cart for both shops
 - [ ] Renew the access token in the React shop (customers sign in again after an hour)
-- [ ] Product and offer forms load every product into a select box; use a search instead before there are many thousands
-- [ ] Faster text search for very large catalogues (counting the matches in a million products takes over a second)
+- [ ] The offer form still loads every customer into a select box, and the customer and order lists have no pages
 
 ## Operations
 

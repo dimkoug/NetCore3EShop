@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +46,40 @@ public class AdministrationTests(ShopFixture shop)
         Assert.DoesNotContain("Pagetest 51", first);
         Assert.Contains("href=\"/Products?q=pageTEST&amp;pageNumber=2\"", first);
         Assert.Contains("Pagetest 51", await browser.GetStringAsync("/Products?q=pageTEST&pageNumber=2"));
+    }
+
+    [Fact]
+    public async Task Forms_contain_only_the_chosen_products()
+    {
+        var browser = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+
+        foreach (var url in new[] { "/Products/Create?ParentId=1", "/Offers/Create?RequiredProducts=1" })
+        {
+            var html = await browser.GetStringAsync(url);
+            Assert.Matches("type=\"hidden\" name=\"(ParentId|RequiredProducts)\" value=\"1\"", html);
+            Assert.Contains("Aurora One", html);
+            Assert.DoesNotContain("Helios Lite", html);
+        }
+    }
+
+    [Fact]
+    public async Task Owners_can_look_up_products_for_a_form_by_title()
+    {
+        await shop.QueryAsync(async db =>
+        {
+            for (var i = 1; i <= 25; i++) db.Add(new Product(new ProductDetails($"Lookup {i:00}", null, 1, 1, null, 0, false, false, false)));
+            return await db.SaveChangesAsync();
+        });
+        var owner = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+
+        var one = await owner.GetFromJsonAsync<JsonElement>("/Products/Options?q=lookUP+07");
+        Assert.Equal("Lookup 07", Assert.Single(one.EnumerateArray()).GetProperty("title").GetString());
+        Assert.True(one[0].GetProperty("id").GetInt32() > 0);
+        Assert.Equal(20, (await owner.GetFromJsonAsync<JsonElement>("/Products/Options?q=lookup")).GetArrayLength());
+
+        // Hidden products are nobody else's business.
+        var client = await shop.SignedInBrowserAsync(ShopFixture.Client);
+        Assert.DoesNotContain("Lookup", await client.GetStringAsync("/Products/Options?q=lookup"));
     }
 
     [Theory, MemberData(nameof(Sections))]

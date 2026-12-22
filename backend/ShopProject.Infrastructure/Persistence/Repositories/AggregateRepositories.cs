@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using ShopProject.Application.Abstractions;
 using ShopProject.Domain.Catalog;
@@ -11,6 +12,9 @@ namespace ShopProject.Infrastructure.Persistence.Repositories;
 /// </summary>
 internal sealed class ProductRepository(ApplicationDbContext context) : Repository<Product>(context), IProductSearch
 {
+    /// <summary>Up to this many matches, sorting them is quicker than walking through the sorted list to find them.</summary>
+    private const int FewMatches = 1000;
+
     protected override IQueryable<Product> Aggregate => Context.Products
         .Include(p => p.Brand)
         .Include(p => p.Parent)
@@ -25,17 +29,6 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
         ProductFilter filter, int page, int pageSize, CancellationToken ct = default)
     {
         var query = Context.Products.AsNoTracking().Where(p => p.Published && !p.Deleted);
-
-        if (!string.IsNullOrWhiteSpace(filter.Text))
-        {
-            var pattern = $"%{EscapeLike(filter.Text.Trim())}%";
-            query = query.Where(p =>
-                EF.Functions.ILike(p.Title, pattern, "\\") ||
-                (p.Description != null && EF.Functions.ILike(p.Description, pattern, "\\")) ||
-                EF.Functions.ILike(p.Brand!.Title, pattern, "\\") ||
-                p.Categories.Any(c => EF.Functions.ILike(c.Title, pattern, "\\")));
-        }
-
         if (filter.AttributeTitles.Count > 0)
             query = query.Where(p => p.Attributes.Any(a => filter.AttributeTitles.Contains(a.Title)));
         if (filter.CategoryId is { } categoryId)
@@ -43,8 +36,30 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
         if (filter.BrandId is { } brandId)
             query = query.Where(p => p.BrandId == brandId);
 
-        return await PageAsync(query, query.Include(p => p.Brand).OrderBy(p => p.Order).ThenBy(p => p.Id), page, pageSize, ct);
+        if (string.IsNullOrWhiteSpace(filter.Text)) return await PageAsync(query, Sorted(query), page, pageSize, ct);
+
+        // Brands and categories are few. Looking them up first leaves conditions that the indexes can answer; one query
+        // for everything would read all products.
+        var pattern = $"%{EscapeLike(filter.Text.Trim())}%";
+        var brands = await Context.Brands.Where(b => EF.Functions.ILike(b.Title, pattern, "\\")).Select(b => b.Id).ToListAsync(ct);
+        var categories = await Context.ShopCategories.Where(c => EF.Functions.ILike(c.Title, pattern, "\\")).Select(c => c.Id).ToListAsync(ct);
+
+        Expression<Func<Product, bool>> byText = p =>
+            EF.Functions.ILike(p.Title, pattern, "\\") || EF.Functions.ILike(p.Description!, pattern, "\\") || brands.Contains(p.BrandId);
+        if (categories.Count == 0) return await PageAsync(query.Where(byText), Sorted(query.Where(byText)), page, pageSize, ct);
+
+        var ids = Context.Products.Where(byText).Select(p => p.Id)
+            .Union(Context.Products.Where(p => p.Categories.Any(c => categories.Contains(c.Id))).Select(p => p.Id));
+        var found = query.Where(p => ids.Contains(p.Id));
+        var total = await found.CountAsync(ct);
+        var sorted = Sorted(total <= FewMatches ? found : query.Where(p =>
+            EF.Functions.ILike(p.Title, pattern, "\\") || EF.Functions.ILike(p.Description!, pattern, "\\") || brands.Contains(p.BrandId)
+            || p.Categories.Any(c => categories.Contains(c.Id))));
+        return (await TakePageAsync(sorted, page, pageSize, ct), total);
     }
+
+    private static IQueryable<Product> Sorted(IQueryable<Product> query) =>
+        query.Include(p => p.Brand).OrderBy(p => p.Order).ThenBy(p => p.Id);
 
     public Task<(List<Product> Items, int TotalCount)> ListAllAsync(
         string? title, int page, int pageSize, CancellationToken ct = default)
@@ -63,9 +78,14 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
         IQueryable<Product> matches, IQueryable<Product> sorted, int page, int pageSize, CancellationToken ct)
     {
         var total = await matches.CountAsync(ct);
+        return (await TakePageAsync(sorted, page, pageSize, ct), total);
+    }
+
+    private static Task<List<Product>> TakePageAsync(IQueryable<Product> sorted, int page, int pageSize, CancellationToken ct)
+    {
         // long arithmetic: a far-out page number must give an empty page, not overflow
         var skip = (int)Math.Min((long)(page - 1) * pageSize, int.MaxValue);
-        return (await sorted.Skip(skip).Take(pageSize).ToListAsync(ct), total);
+        return sorted.Skip(skip).Take(pageSize).ToListAsync(ct);
     }
 
     public Task<List<ProductScope>> ListScopesAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default) =>

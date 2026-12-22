@@ -47,6 +47,36 @@ public class StorefrontTests(ShopFixture shop)
         Assert.DoesNotContain($">{unexpected}</a>", html);
     }
 
+    /// <summary>Few and many matches are looked up in different ways, which must not differ in what they find.</summary>
+    [Theory]
+    [InlineData("Smallgroup", 5)]
+    [InlineData("Largegroup", 1100)]
+    public async Task Search_finds_every_match_once_in_title_description_and_category(string word, int inCategory)
+    {
+        await shop.QueryAsync(async db =>
+        {
+            var category = new ShopCategory { Title = $"{word} category" };
+            for (var i = 0; i < inCategory; i++) Add($"Article {i}", null, 500, category);
+            Add($"{word} in title and category", null, 400, category);
+            Add($"{word} in title", null, 300);
+            Add("Only described", $"Made for {word.ToUpperInvariant()}", 200);
+            return await db.SaveChangesAsync();
+
+            void Add(string title, string? description, int order, params ShopCategory[] categories)
+            {
+                var product = new Product(new ProductDetails(title, description, 1, 1, null, order, true, false, false));
+                if (categories.Length > 0) product.ReplaceCategories(categories);
+                db.Add(product);
+            }
+        });
+
+        var html = await shop.Browser().GetStringAsync($"/?q={word}");
+
+        Assert.Contains($"{inCategory + 3} products", html);
+        Assert.Equal(["Only described", $"{word} in title", $"{word} in title and category", "Article 0", "Article 1", "Article 2"],
+            Regex.Matches(html, "class=\"shelf-title\"[^>]*>([^<]+)</a>").Select(m => m.Groups[1].Value));
+    }
+
     [Theory]
     [InlineData("%")]
     [InlineData("_")]

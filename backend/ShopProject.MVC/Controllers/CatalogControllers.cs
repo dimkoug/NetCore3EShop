@@ -89,9 +89,14 @@ public class ProductsController(
         return await catalog.FindVisibleAsync(id) is { } product ? View("Detail", product) : NotFound();
     }
 
+    /// <summary>The products that a form offers while the owner types a title (product-picker.js).</summary>
+    [HttpGet, Authorize(Roles = Roles.Owner)]
+    public async Task<IActionResult> Options(string q) =>
+        Json((await catalog.ListAllAsync(q, 1, 20)).Items.Select(p => new { p.Id, p.Title }));
+
     protected override async Task PrepareFormAsync(ProductModel model)
     {
-        ViewBag.Products = await OptionsAsync(Service);
+        ViewBag.ProductTitles = await catalog.GetTitlesAsync(model.ParentId is { } parentId ? [parentId] : []);
         ViewBag.Brands = await OptionsAsync(brands);
         ViewBag.SelectedCategories = await OptionsAsync(categories);
         ViewBag.SelectedTags = await OptionsAsync(tags);

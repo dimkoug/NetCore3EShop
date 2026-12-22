@@ -98,11 +98,11 @@
 </div>
 <fieldset data-when="Type=Bundle CrossSell Gift">
     <legend class="h3">What has to be bought</legend>
-    <p class="text-body-secondary">For a bundle, one product of every entry is needed. Otherwise any one of them is enough. Hold Ctrl to choose more.</p>
+    <p class="text-body-secondary">For a bundle, one product of every entry is needed. Otherwise any one of them is enough. Hold Ctrl to choose more than one category, brand or tag.</p>
 <div class="row mb-3">
     <div class="col">
         <label asp-for="RequiredProducts" class="form-label"></label>
-        <select asp-for="RequiredProducts" asp-items="@ViewBag.Products" class="form-select"></select>
+        <partial name="_ProductPicker" model='new ProductPicker("RequiredProducts", Model.RequiredProducts, (IReadOnlyDictionary<int, string>)ViewBag.ProductTitles, Multiple: true)' />
         <span asp-validation-for="RequiredProducts" class="text-danger"></span>
     </div>
 </div>
@@ -130,11 +130,11 @@
 </fieldset>
 <fieldset data-when="Type=ItemDiscount BuyXGetY CrossSell Gift MixAndMatch">
     <legend class="h3">What gets the discount, or the gift</legend>
-    <p class="text-body-secondary">Leave everything open for all products. A gift has to be a product. Hold Ctrl to choose more.</p>
+    <p class="text-body-secondary">Leave everything open for all products. A gift has to be a product. Hold Ctrl to choose more than one category, brand or tag.</p>
 <div class="row mb-3">
     <div class="col">
         <label asp-for="RewardedProducts" class="form-label"></label>
-        <select asp-for="RewardedProducts" asp-items="@ViewBag.Products" class="form-select"></select>
+        <partial name="_ProductPicker" model='new ProductPicker("RewardedProducts", Model.RewardedProducts, (IReadOnlyDictionary<int, string>)ViewBag.ProductTitles, Multiple: true)' />
         <span asp-validation-for="RewardedProducts" class="text-danger"></span>
     </div>
 </div>
