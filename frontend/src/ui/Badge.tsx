@@ -6,5 +6,5 @@ const tones = {
 
 /** A state in a word or two. The text has to say it all, because not everyone sees the colour. */
 export function Badge({ tone = "neutral", children }: { tone?: keyof typeof tones; children: ReactNode }) {
-    return <span className={`inline-block rounded-xs px-2 py-0.5 text-[0.9em] leading-snug font-semibold ${tones[tone]}`}>{children}</span>;
+    return <span className={`inline-block rounded-xs wrap-normal px-2 py-0.5 text-[0.9em] leading-snug font-semibold ${tones[tone]}`}>{children}</span>;
 }

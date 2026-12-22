@@ -13,7 +13,7 @@ Goods lie on sheets of paper with a large price on them, as at the counter of a 
 | `sheet`, `offer`, `paper-ink` | Paper under a product; pink paper; text on both, dark in light and dark |
 | `good`, `warning`, `bad`, `bad-ink` | States and errors; text on `bad` |
 | `font-display` with `text-title`, `-heading`, `-price`, `-price-large` | Sofia Sans Extra Condensed: titles and prices. Narrow, so long Greek words fit a phone |
-| `font-sans` | Sofia Sans: everything else |
+| `font-sans` | Sofia Sans: everything else, at the 16 px of the browser |
 | `spacing-control` | Height of buttons and inputs: `min-h-control` |
 
 - Every colour has a light and a dark value side by side. Paper stays paper in the dark, only dimmer, because product
@@ -28,9 +28,9 @@ Goods lie on sheets of paper with a large price on them, as at the counter of a 
 |---|---|
 | `Button`, `ButtonLink` | `primary` once per view; `secondary` for the rest; `quiet` in rows and beside others; `danger` only for the step that deletes. `busy` while sending, never `disabled` |
 | `TextLink` | Inside text and in table cells |
-| `Field`, `Choice`, `FormError` | Every input; `as="select"` or `"textarea"`. An error of one field goes to its `error`, a refused form to `FormError` above it |
-| `Dialog` | One short question or a small form. Render it to open it; `onClose` stops rendering it |
-| `Table` | Lists of data. The first column names the row; becomes cards where it has less than 42rem |
+| `Field`, `Choice`, `FormError` | Every input; `as="select"` or `"textarea"`. Both can have `help` and `error`. An error of one field goes there, a refused form to `FormError` above it |
+| `Dialog` | One short question or a small form. Render it to open it; `onClose` stops rendering it. `busy` while its action runs: it then stays open, and an error can appear in it. `data-autofocus` marks what gets the first focus |
+| `Table` | Lists of data. The first column names the row; becomes cards where it has less than 42rem. `numeric` for numbers and prices, `nowrap` for dates, states and buttons |
 | `Badge` | A state in one or two words |
 | `Pager`, `EmptyState`, `PageHeader` | Below a list; instead of one; at the top of every page |
 

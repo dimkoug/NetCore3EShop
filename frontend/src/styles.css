@@ -5,7 +5,6 @@
     --font-sans: "Sofia Sans Variable", system-ui, sans-serif;
     --font-display: "Sofia Sans Extra Condensed Variable", "Arial Narrow", system-ui, sans-serif;
 
-    --text-base: 1.0625rem;
     --text-title: clamp(2.75rem, 2rem + 3vw, 4.25rem);
     --text-title--line-height: 0.95;
     --text-heading: 1.875rem;
@@ -41,7 +40,7 @@
 }
 
 @layer base {
-    :root { @apply scroll-pb-16; color-scheme: light dark; }
+    :root { color-scheme: light dark; }
     body { @apply bg-page text-ink; }
     #root { @apply flex min-h-dvh flex-col; }
     h1 { @apply font-display text-title font-extrabold text-balance wrap-anywhere; }

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MemoryRouter, useLocation } from "react-router";
@@ -6,7 +6,7 @@ import { describe, expect, test, vi } from "vitest";
 import { App } from "../src/App";
 import { Button } from "../src/ui/Button";
 import { Dialog } from "../src/ui/Dialog";
-import { Field } from "../src/ui/Field";
+import { Choice, Field } from "../src/ui/Field";
 import { Pager } from "../src/ui/Pager";
 import { Table } from "../src/ui/Table";
 import { fakeApi } from "./fakeApi";
@@ -44,6 +44,23 @@ describe("Field", () => {
 
         expect(screen.getByRole("combobox", { name: "Brand" })).toHaveAccessibleDescription("Who makes it");
         expect(screen.getByRole("textbox", { name: "Description" })).toHaveAccessibleDescription("Too long");
+    });
+
+    test("keeps a description that comes from outside", () => {
+        render(<><p id="hint">In euros</p><Field label="Price" name="price" aria-describedby="hint" help="Including VAT" /></>);
+
+        expect(screen.getByLabelText("Price")).toHaveAccessibleDescription("In euros Including VAT");
+    });
+});
+
+describe("Choice", () => {
+    test("connects help and error, and passes on its place in the form", () => {
+        render(<Choice type="checkbox" className="sm:col-span-2" help="Customers see it" error="Choose a category first">Published</Choice>);
+
+        const box = screen.getByRole("checkbox", { name: "Published" });
+        expect(box).toHaveAccessibleDescription("Customers see it Choose a category first");
+        expect(box).toBeInvalid();
+        expect(box.closest(".sm\\:col-span-2")).not.toBeNull();
     });
 });
 
@@ -101,6 +118,96 @@ describe("Dialog", () => {
     });
 });
 
+describe("Dialog while its action runs", () => {
+    /** Asks, sends, and shows the refusal inside. */
+    function Question() {
+        const [open, setOpen] = useState(false);
+        const [busy, setBusy] = useState(false);
+        return <>
+            <Button onClick={() => setOpen(true)}>Delete</Button>
+            {open && (
+                <Dialog title="Delete this product?" busy={busy} onClose={() => setOpen(false)}>
+                    <Button busy={busy} onClick={() => setBusy(true)}>Yes</Button>
+                    <Button onClick={() => setBusy(false)}>Fail</Button>
+                    {!busy && <p>Not deleted yet</p>}
+                </Dialog>
+            )}
+        </>;
+    }
+    async function openBusy() {
+        const user = userEvent.setup();
+        render(<Question />);
+        await user.click(screen.getByRole("button", { name: "Delete" }));
+        await user.click(screen.getByRole("button", { name: "Yes" }));
+        return user;
+    }
+    // The "close" event of a dialog arrives late.
+    const settled = () => act(() => new Promise(resolve => setTimeout(resolve, 20)));
+
+    test.each([
+        ["Escape", ["{Escape}"]],
+        ["Escape twice, which browsers let through", ["{Escape}", "{Escape}"]],
+    ])("it stays open with %s, and closes afterwards", async (_, keys) => {
+        const user = await openBusy();
+
+        for (const key of keys) await user.keyboard(key);
+        await settled();
+        expect(screen.getByRole("dialog")).toHaveAttribute("open");
+
+        await user.click(screen.getByRole("button", { name: "Fail" }));
+        expect(within(screen.getByRole("dialog")).getByText("Not deleted yet")).toBeVisible();
+        await user.keyboard("{Escape}");
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(screen.getByRole("button", { name: "Delete" })).toHaveFocus();
+    });
+
+    test("it stays open with its Close button", async () => {
+        const user = await openBusy();
+
+        await user.click(screen.getByRole("button", { name: "Close" }));
+        await settled();
+
+        expect(screen.getByRole("dialog")).toHaveAttribute("open");
+    });
+});
+
+test("a dialog puts the focus on the marked field", () => {
+    render(<Dialog title="New brand" onClose={() => {}}><Field label="Title" name="title" data-autofocus /></Dialog>);
+
+    expect(screen.getByLabelText("Title")).toHaveFocus();
+});
+
+test("Escape closes only the dialog on top", async () => {
+    const outer = vi.fn(), inner = vi.fn();
+    function Editor() {
+        const [asking, setAsking] = useState(false);
+        return (
+            <Dialog title="Edit" onClose={outer}>
+                <Button onClick={() => setAsking(true)}>Delete</Button>
+                {asking && <Dialog title="Delete?" onClose={inner}>Sure?</Dialog>}
+            </Dialog>
+        );
+    }
+    render(<Editor />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(inner).toHaveBeenCalledTimes(1));
+    expect(outer).not.toHaveBeenCalled();
+});
+
+test("closing the window for choosing a file does not close the dialog around it", () => {
+    const closed = vi.fn();
+    render(<Dialog title="New picture" onClose={closed}><Field label="Picture" name="picture" type="file" /></Dialog>);
+
+    // Browsers send this one from the input, and it bubbles.
+    fireEvent(screen.getByLabelText("Picture"), new Event("cancel", { bubbles: true }));
+
+    expect(closed).not.toHaveBeenCalled();
+});
+
 describe("Pager", () => {
     function Address() {
         return <output>{useLocation().search}</output>;
@@ -126,6 +233,22 @@ describe("Pager", () => {
         rerender(pager(1, 1));
         expect(screen.queryByRole("navigation")).toBeNull();
     });
+});
+
+test.each([[2, 1, 1], [5, 3, 3], [2, 0, 1]])("page %i of %i leads back to page %i", (page, totalPages, last) => {
+    render(<MemoryRouter initialEntries={[`/?q=tee&page=${page}`]}><Pager page={page} totalPages={totalPages} /></MemoryRouter>);
+
+    expect(screen.getAllByRole("link").map(link => link.getAttribute("href"))).toEqual([`/?q=tee&page=${last}`]);
+});
+
+test("two columns may have the same title", () => {
+    const complaints = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<Table caption="Brands" rows={[{ id: 1 }]} rowKey={row => row.id} columns={[
+        { title: "Title", cell: () => "Aurora" }, { title: "", cell: () => "Edit" }, { title: "", cell: () => "Delete" },
+    ]} />);
+
+    expect(complaints).not.toHaveBeenCalled();
+    complaints.mockRestore();
 });
 
 test("a table names its columns and rows", () => {
@@ -197,6 +320,8 @@ test("a message does not cover the button that caused it", async () => {
     const scrolled = vi.fn();
     // jsdom has no layout and so no such method.
     Element.prototype.scrollIntoView = function (options) { scrolled(this, options); };
+    // Two lines of text on a phone.
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(96);
     fakeApi();
     render(<MemoryRouter><App /></MemoryRouter>);
     const user = userEvent.setup();
@@ -206,5 +331,7 @@ test("a message does not cover the button that caused it", async () => {
     await screen.findByText(/is in your cart/);
 
     expect(scrolled).toHaveBeenLastCalledWith(add, { block: "nearest" });
+    expect(document.documentElement.style.scrollPaddingBottom).toBe("112px");
+    height.mockRestore();
     Reflect.deleteProperty(Element.prototype, "scrollIntoView");
 });

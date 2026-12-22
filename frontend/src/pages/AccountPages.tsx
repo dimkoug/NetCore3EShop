@@ -136,7 +136,11 @@ export function ResetPasswordPage() {
     });
 
     if (!email || !code) return (
-        <p className="text-lg">This link is not complete. <TextLink to="/forgot-password">Ask for a new one</TextLink></p>
+        <>
+            <title>Choose a new password - Asp Core E-shop</title>
+            <PageHeader title="Choose a new password" />
+            <p className="text-lg">This link is not complete. <TextLink to="/forgot-password">Ask for a new one</TextLink></p>
+        </>
     );
     return (
         <form onSubmit={form.onSubmit} className="max-w-md space-y-5">

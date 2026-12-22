@@ -42,7 +42,7 @@ export function CatalogPage({ categoryId }: { categoryId?: number }) {
             <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[12rem_1fr]">
                 <Filters filters={filters.data} chosen={chosen} toggle={toggle} />
                 <section aria-label="Products" aria-busy={products.loading} className={`min-w-0 ${products.loading && data ? "opacity-60" : ""}`}>
-                    {data?.items.length === 0 && <EmptyState title="No products found">Try another word or fewer filters.</EmptyState>}
+                    {data?.totalCount === 0 && <EmptyState title="No products found">Try another word or fewer filters.</EmptyState>}
                     {data && <ProductGrid products={data.items} />}
                     {data && <Pager page={data.page} totalPages={data.totalPages} />}
                 </section>

@@ -58,6 +58,14 @@ describe("browsing", () => {
         expect(screen.getByRole("checkbox", { name: "Black" })).toBeChecked();
     });
 
+    test("a page past the end leads back and does not claim that nothing was found", async () => {
+        fakeApi({ "GET /products": () => [200, { items: [], totalCount: 30, page: 5, totalPages: 3 }] });
+        open("/?page=5");
+
+        expect(await screen.findByRole("link", { name: "Last page" })).toHaveAttribute("href", "/?page=3");
+        expect(screen.queryByText(/No products found/)).toBeNull();
+    });
+
     test("the next page is one click away", async () => {
         const api = fakeApi();
         const user = open("/");
@@ -478,6 +486,8 @@ describe("account and checkout", () => {
         open("/reset-password");
 
         expect(await screen.findByText(/This link is not complete/)).toBeVisible();
+        expect(screen.getByRole("heading", { level: 1, name: "Choose a new password" })).toBeVisible();
+        expect(document.title).toBe("Choose a new password - Asp Core E-shop");
     });
 
     test("a wrong password is refused", async () => {

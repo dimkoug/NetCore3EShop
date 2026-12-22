@@ -1,24 +1,49 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode, type SyntheticEvent } from "react";
 import { Button } from "./Button";
 
-/** Is open as long as it is on the page. The browser keeps the focus inside and gives it back afterwards. */
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function show(dialog: HTMLDialogElement) {
+    dialog.showModal();
+    // React's autoFocus does not work here: it runs while the dialog is still invisible.
+    dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+}
+
+interface DialogProps { title: string; onClose: () => void; busy?: boolean; children: ReactNode }
+
+/**
+ * Is open as long as it is on the page; `onClose` asks to take it away. While `busy` it does not ask. The browser keeps the
+ * focus inside and gives it back afterwards. The first focus goes to what is marked with `data-autofocus`, or to "Close".
+ */
+export function Dialog({ title, onClose, busy = false, children }: DialogProps) {
     const ref = useRef<HTMLDialogElement>(null);
     const heading = useId();
     useLayoutEffect(() => {
         const dialog = ref.current!;
-        dialog.showModal();
+        show(dialog);
         // Only close() gives the focus back; removing the element does not.
         return () => dialog.close();
     }, []);
 
-    return (
+    function onCancel(event: SyntheticEvent<HTMLDialogElement>) {
+        // The window for choosing a file sends the same event from inside.
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        if (!busy) onClose();
+    }
+
+    // Reached when the browser closed it without asking: Chromium does for a second Escape, where it does not know `closedby`.
+    function onClosed(event: SyntheticEvent<HTMLDialogElement>) {
         // The event comes late. If the dialog is open again by then, as in React's strict mode, it is about an earlier time.
-        <dialog ref={ref} aria-labelledby={heading} onClose={() => !ref.current?.open && onClose()}
+        if (event.target !== event.currentTarget || event.currentTarget.open) return;
+        if (busy) show(event.currentTarget);
+        else onClose();
+    }
+
+    return (
+        <dialog ref={ref} aria-labelledby={heading} closedby={busy ? "none" : "closerequest"} onCancel={onCancel} onClose={onClosed}
             className="m-auto w-[min(36rem,100vw-2rem)] rounded-md border border-control bg-page p-6 text-ink shadow-over backdrop:bg-[rgb(5_8_20/0.6)]">
             <div className="mb-4 flex items-start justify-between gap-4">
                 <h2 id={heading}>{title}</h2>
-                <Button type="button" variant="quiet" className="-my-1.5 -mr-2" onClick={() => ref.current!.close()}>Close</Button>
+                <Button type="button" variant="quiet" className="-my-1.5 -mr-2" busy={busy} onClick={onClose}>Close</Button>
             </div>
             {children}
         </dialog>
