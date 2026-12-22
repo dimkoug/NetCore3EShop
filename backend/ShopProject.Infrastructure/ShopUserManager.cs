@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ShopProject.Application.Abstractions;
 using ShopProject.Application.Customers;
+using ShopProject.Domain.Common;
 
 namespace ShopProject.Infrastructure;
 
@@ -31,6 +32,19 @@ public sealed class ShopUserManager(
     {
         var old = user.Email;
         return await NotifyAsync(await base.ChangeEmailAsync(user, newEmail, token), old, AccountEmails.EmailChanged);
+    }
+
+    /// <summary>
+    /// The key for an authenticator app, a new one if there is none. Unlike <c>ResetAuthenticatorKeyAsync</c> this ends no
+    /// sign-in: until two-step sign-in is on, the key changes nothing about the way in.
+    /// </summary>
+    public async Task<string> PrepareAuthenticatorKeyAsync(IdentityUser user)
+    {
+        if (await GetAuthenticatorKeyAsync(user) is { Length: > 0 } known) return known;
+        var key = GenerateNewAuthenticatorKey();
+        await ((IUserAuthenticatorKeyStore<IdentityUser>)Store).SetAuthenticatorKeyAsync(user, key, CancellationToken);
+        var result = await UpdateAsync(user);
+        return result.Succeeded ? key : throw new DomainException("Your account was changed at the same moment. Try again.");
     }
 
     private async Task<IdentityResult> NotifyAsync(IdentityResult result, string? to, Func<string, EmailMessage> message)

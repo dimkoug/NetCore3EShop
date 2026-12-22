@@ -14,7 +14,10 @@ using ShopProject.Infrastructure.Sessions;
 
 namespace ShopProject.Api.Controllers;
 
-public sealed record LoginRequest([Required] string Email, [Required] string Password);
+/// <param name="Code">From the authenticator app, if two-step sign-in is on.</param>
+/// <param name="RecoveryCode">Instead of <paramref name="Code"/>, for example after losing the phone. Works once.</param>
+public sealed record LoginRequest(
+    [Required] string Email, [Required] string Password, string? Code = null, string? RecoveryCode = null);
 
 public sealed record RegisterRequest(
     [Required, EmailAddress, StringLength(256)] string Email, [Required, StringLength(100)] string Password,
@@ -29,7 +32,7 @@ public sealed record ResetPasswordRequest(
 
 [ApiController, Route("api/auth")]
 public class AuthController(
-    SignInManager<IdentityUser> signInManager, UserManager<IdentityUser> userManager, IAccountService accounts,
+    ApiSignInManager signInManager, UserManager<IdentityUser> userManager, IAccountService accounts,
     IEmailOutbox outbox, IUnitOfWork unitOfWork, EmailSettings email, IOptionsMonitor<BearerTokenOptions> tokens, TimeProvider clock,
     RequestLimits limits, EndedSessions endedSessions)
     : ControllerBase
@@ -59,6 +62,22 @@ public class AuthController(
         var result = await signInManager.PasswordSignInAsync(
             request.Email, request.Password, isPersistent: false, lockoutOnFailure: true);
 
+        if (result.RequiresTwoFactor)
+        {
+            if (!string.IsNullOrWhiteSpace(request.Code))
+                result = await signInManager.TwoFactorAuthenticatorSignInAsync(
+                    ApiSignInManager.PlainCode(request.Code), isPersistent: false, rememberClient: false);
+            else if (!string.IsNullOrWhiteSpace(request.RecoveryCode))
+                result = await signInManager.TwoFactorRecoveryCodeSignInAsync(request.RecoveryCode.Replace(" ", ""));
+            else
+            {
+                // No failure, but not a sign-in either: earlier wrong codes still count towards the lockout.
+                limits.SignedIn(visitor);
+                return CodeProblem("code-required", "Enter the code from your authenticator app.");
+            }
+            if (!result.Succeeded) return CodeProblem("code-wrong", "This code is not right.");
+        }
+
         if (!result.Succeeded) return Unauthorized();
         limits.SignedIn(visitor);
         return new EmptyResult(); // the bearer handler has already written the token to the response
@@ -73,12 +92,9 @@ public class AuthController(
             || await signInManager.ValidateSecurityStampAsync(ticket.Principal) is not { } user)
             return Unauthorized();
 
-        // Tokens from before sign-ins had an id get one now.
-        var session = ticket.Principal.FindFirstValue(EndedSessions.Claim) ?? Guid.NewGuid().ToString();
-        if (await endedSessions.ContainsAsync(session)) return Unauthorized();
-        var principal = await signInManager.CreateUserPrincipalAsync(user);
-        principal.Identities.First().AddClaim(new Claim(EndedSessions.Claim, session));
-        return SignIn(principal, IdentityConstants.BearerScheme);
+        var session = ticket.Principal.FindFirstValue(EndedSessions.Claim);
+        if (session is not null && await endedSessions.ContainsAsync(session)) return Unauthorized();
+        return Ok(await signInManager.CreateTokensAsync(user, session));
     }
 
     /// <summary>Ends this sign-in: none of its tokens work any more. Other devices stay signed in.</summary>
@@ -115,6 +131,10 @@ public class AuthController(
             : IdentityResult.Failed(userManager.ErrorDescriber.InvalidToken());
         return result.Succeeded ? NoContent() : Refused(result);
     }
+
+    /// <summary>Only for those who know the password. The reason tells the shop what to ask for.</summary>
+    private ObjectResult CodeProblem(string reason, string text) => Problem(
+        text, statusCode: StatusCodes.Status401Unauthorized, extensions: new Dictionary<string, object?> { ["reason"] = reason });
 
     private ActionResult Refused(IdentityResult result)
     {

@@ -68,8 +68,8 @@ public class Program
         app.Use(async (context, next) =>
         {
             // Treated like no token at all. Only requests that carry a token cause this query.
-            if (context.User.FindFirstValue(EndedSessions.Claim) is { } session
-                && await context.RequestServices.GetRequiredService<EndedSessions>().ContainsAsync(session))
+            if (context.User.Identity is { IsAuthenticated: true }
+                && !await context.RequestServices.GetRequiredService<ApiSignInManager>().IsCurrentAsync(context.User))
                 context.User = new ClaimsPrincipal(new ClaimsIdentity());
             await next(context);
         });

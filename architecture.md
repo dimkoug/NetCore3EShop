@@ -270,11 +270,18 @@ stops at the wrong moment, but is not lost.
 - **Cookies** are only sent over HTTPS once the shop is opened over HTTPS. A proxy that handles HTTPS has to send
   `X-Forwarded-Proto` and `X-Forwarded-For`.
 - **React shop:** the tokens are kept for one browser tab. The access token expires after an hour and is renewed with the
-  refresh token; a new password ends that. nginx sends a content security
-  policy that only allows scripts from the site itself.
+  refresh token. nginx sends a content security policy that only allows scripts from the site itself.
 - **Changes to the way in:** `ShopUserManager` emails the customer after a new password, and the old address after a new one.
 - **Signing out of the API** (`POST /api/auth/logout`) ends that sign-in: all its tokens carry one id, and `EndedSessions`
-  keeps the ids of ended ones until their tokens have expired. Every request with a token looks there.
+  keeps the ids of ended ones until their tokens have expired.
+- **Other sign-ins to the API** end at once after a new password or email address, after two-step sign-in was turned on or
+  off, and with the account. These change its security stamp, and tokens with an older stamp no longer count. The device
+  that made the change gets new tokens in the answer. One query per request with a token checks the stamp and
+  `EndedSessions` together.
+- **A stolen token** is not enough to take an account over: `AccountSecurityController` asks for the password for
+  everything that changes the way in, and never shows the key of the authenticator app while two-step sign-in is on.
+- **Two-step sign-in:** wrong codes count towards the same lockout as wrong passwords. The right password alone does not
+  reset that count, or whoever knows it could go on guessing codes.
 - **Scripts in the MVC shop** only run from its own files (`ContentPolicy`), so views must not contain any.
 - **Passwords:** new ones need 10 characters. Five wrong ones lock the account for five minutes in both apps. `RequestLimits` also stops a connection
   that fails too often, whichever accounts it tries. Changing the email address needs the current password.

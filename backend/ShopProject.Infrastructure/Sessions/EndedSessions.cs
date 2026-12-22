@@ -14,6 +14,13 @@ public sealed class EndedSessions(ApplicationDbContext context, TimeProvider clo
 
     public Task<bool> ContainsAsync(string id) => context.EndedSessions.AnyAsync(s => s.Id == id);
 
+    /// <summary>
+    /// Whether the account exists, its security stamp is still that of the token, and the sign-in was not ended. One query,
+    /// because every request with a token asks.
+    /// </summary>
+    public Task<bool> IsCurrentAsync(string? userId, string? stamp, string? session) => context.Users.AnyAsync(u =>
+        u.Id == userId && u.SecurityStamp == stamp && !context.EndedSessions.Any(s => s.Id == session));
+
     /// <param name="lifetime">How long tokens of this sign-in can still be valid.</param>
     public async Task AddAsync(string id, TimeSpan lifetime)
     {

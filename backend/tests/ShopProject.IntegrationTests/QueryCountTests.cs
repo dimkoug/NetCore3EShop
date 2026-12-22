@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -101,6 +103,29 @@ public class QueryCountTests(ShopFixture shop, ITestOutputHelper output)
         (await mvc.CreateClient().GetAsync("/Products")).EnsureSuccessStatusCode();
 
         Assert.DoesNotContain(counter.Commands, sql => sql.Contains("FROM \"Products\""));
+    }
+
+    /// <summary>Whether the token still counts is looked up for every request, so it may not cost more.</summary>
+    [Fact]
+    public async Task A_token_costs_the_api_one_query_and_no_token_none()
+    {
+        var counter = new QueryCounter();
+        await using var api = shop.Api.WithWebHostBuilder(web =>
+            web.ConfigureTestServices(services => services.AddSingleton<IInterceptor>(counter)));
+        var client = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var login = await client.PostAsJsonAsync("/api/auth/login", new { email = ShopFixture.Client, password = ShopFixture.Password });
+        var token = (await login.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString();
+
+        Assert.Equal(0, await CountAsync()); // handing out an id needs no database
+        client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        Assert.Equal(1, await CountAsync());
+
+        async Task<int> CountAsync()
+        {
+            counter.Count = 0;
+            (await client.PostAsync("/api/carts", null)).EnsureSuccessStatusCode();
+            return counter.Count;
+        }
     }
 
     private sealed class QueryCounter : DbCommandInterceptor
