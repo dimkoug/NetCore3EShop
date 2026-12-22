@@ -1,0 +1,143 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using ShopProject.Application.Abstractions;
+using ShopProject.Application.Catalog;
+using ShopProject.Application.Common;
+using ShopProject.Application.Models;
+using ShopProject.Domain.Common;
+
+namespace ShopProject.MVC.Controllers;
+
+/// <summary>Visitors see the products of a brand, owners the management page.</summary>
+public class BrandsController(ICrudService<BrandModel> service, IProductCatalog catalog)
+    : CrudController<BrandModel>(service)
+{
+    public override async Task<IActionResult> Details(int id)
+    {
+        if (IsOwner) return await base.Details(id);
+        if (await Service.GetAsync(id) is not { } brand) return NotFound();
+        brand.Products = [.. (await catalog.SearchAsync(new ProductFilter { BrandId = id })).Items];
+        return View("Detail", brand);
+    }
+}
+
+/// <summary>Visitors see the products of a category with its filters, owners the management page.</summary>
+public class ShopCategoriesController(
+    ICrudService<ShopCategoryModel> service, IProductCatalog catalog, IFileStorage storage)
+    : CrudController<ShopCategoryModel>(service)
+{
+    public override async Task<IActionResult> Details(int id)
+    {
+        if (IsOwner) return await base.Details(id);
+        if (await Service.GetAsync(id) is not { } category) return NotFound();
+
+        List<string> selected = [.. Request.Query["SelectedItems"]];
+        var filter = new ProductFilter { CategoryId = id, AttributeTitles = selected };
+        category.Products = [.. (await catalog.SearchAsync(filter)).Items];
+        ViewBag.SelectedItems = selected;
+        return View("Detail", category);
+    }
+
+    protected override async Task PrepareFormAsync(ShopCategoryModel model) =>
+        ViewBag.Categories = await OptionsAsync(Service);
+
+    protected override async Task SaveFilesAsync(ShopCategoryModel model, IFormFileCollection files) =>
+        model.Hero = await SaveFileAsync(storage, files["file"]);
+}
+
+public class FeaturesController(ICrudService<FeatureModel> service, ICrudService<ShopCategoryModel> categories)
+    : CrudController<FeatureModel>(service)
+{
+    protected override async Task PrepareFormAsync(FeatureModel model) =>
+        ViewBag.SelectedCategories = await OptionsAsync(categories);
+}
+
+public class FeatureAttributesController(
+    ICrudService<FeatureAttributeModel> service, ICrudService<FeatureModel> features)
+    : CrudController<FeatureAttributeModel>(service)
+{
+    protected override async Task PrepareFormAsync(FeatureAttributeModel model) =>
+        ViewBag.Features = await OptionsAsync(features);
+}
+
+/// <summary>Products, and the feature values attached to them.</summary>
+public class ProductsController(
+    ICrudService<ProductModel> service,
+    IProductAttributeService productAttributes,
+    ICrudService<BrandModel> brands,
+    ICrudService<ShopCategoryModel> categories,
+    ICrudService<TagModel> tags,
+    ICrudService<FeatureModel> features,
+    ICrudService<FeatureAttributeModel> attributes,
+    IFileStorage storage) : CrudController<ProductModel>(service)
+{
+    protected override async Task PrepareFormAsync(ProductModel model)
+    {
+        ViewBag.Products = await OptionsAsync(Service);
+        ViewBag.Brands = await OptionsAsync(brands);
+        ViewBag.SelectedCategories = await OptionsAsync(categories);
+        ViewBag.SelectedTags = await OptionsAsync(tags);
+    }
+
+    protected override async Task SaveFilesAsync(ProductModel model, IFormFileCollection files)
+    {
+        model.Hero = await SaveFileAsync(storage, files["file"]);
+        model.NewMedia = await SaveFilesAsync(storage, files.GetFiles("files"));
+    }
+
+    [HttpGet, Authorize(Roles = Roles.Owner)]
+    public async Task<IActionResult> AddProductAttribute(int productId)
+    {
+        if (await Service.GetAsync(productId) is null) return NotFound();
+        return await AttributeFormAsync(new ProductAttributeModel { ProductId = productId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = Roles.Owner)]
+    public async Task<IActionResult> AddProductAttribute(ProductAttributeModel model)
+    {
+        if (ModelState.IsValid)
+        {
+            try
+            {
+                await productAttributes.AddAsync(model.ProductId, model.FeatureAttributeId);
+                return RedirectToAction(nameof(Edit), new { id = model.ProductId });
+            }
+            catch (DomainException e)
+            {
+                ModelState.AddModelError("", e.Message);
+            }
+        }
+
+        return await AttributeFormAsync(model);
+    }
+
+    [HttpGet, Authorize(Roles = Roles.Owner)]
+    public async Task<IActionResult> DeleteAttribute(int productId, int featureAttributeId)
+    {
+        var product = await Service.GetAsync(productId);
+        var attribute = product?.Attributes.Find(a => a.FeatureAttributeId == featureAttributeId);
+        return attribute is null ? NotFound() : View(attribute);
+    }
+
+    [HttpPost, ActionName(nameof(DeleteAttribute)), ValidateAntiForgeryToken, Authorize(Roles = Roles.Owner)]
+    public async Task<IActionResult> DeleteAttributeConfirmed(int productId, int featureAttributeId)
+    {
+        await productAttributes.RemoveAsync(productId, featureAttributeId);
+        return RedirectToAction(nameof(Edit), new { id = productId });
+    }
+
+    /// <summary>Features of a shop category, for the dependent select boxes of the attribute form.</summary>
+    public async Task<IActionResult> GetFeature(int id) =>
+        Json((await features.GetAllAsync()).Where(f => f.SelectedCategories.Contains(id)).Select(f => new { f.Id, f.Title }));
+
+    public async Task<IActionResult> GetFeatureAttribute(int id) =>
+        Json((await attributes.GetAllPlainAsync()).Where(a => a.FeatureId == id).Select(a => new { a.Id, a.Title }));
+
+    private async Task<IActionResult> AttributeFormAsync(ProductAttributeModel model)
+    {
+        ViewBag.Categories = await OptionsAsync(categories);
+        ViewBag.Features = await OptionsAsync(features);
+        ViewBag.Attributes = await OptionsAsync(attributes);
+        return View(nameof(AddProductAttribute), model);
+    }
+}

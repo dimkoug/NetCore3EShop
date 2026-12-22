@@ -30,41 +30,34 @@ appointments and banners; separate views for owners and visitors; a REST API for
 
 ## Structure
 
-| Project | Responsibility |
-|---|---|
-| `ShopProject.Domain` | Business rules, no dependencies. `Product`, `ShoppingCart`, `Order` and `Offer` protect their own rules; blog, events and similar are plain data. |
-| `ShopProject.Application` | Use cases, models, and the interfaces they need (repositories, file storage). |
-| `ShopProject.Infrastructure` | EF Core with PostgreSQL, uploads, demo data. |
-| `ShopProject.DbMigrator` | Applies migrations, seeds, exits. |
-| `ShopProject.MVC`, `ShopProject.Api` | The web front ends. |
+The .NET solution, its tests and the Dockerfile are in `backend/`. `docker-compose.yml` and `.env` are in the root.
 
-The apps connect through PgBouncer in transaction mode, so their connection string needs `No Reset On Close=true`, and
-code must not rely on session state such as advisory locks or `LISTEN`. The migrator connects straight to PostgreSQL.
+[architecture.md](architecture.md) explains the projects, how they depend on each other, and why.
 
 A new simple kind of content needs an entity, a model, a mapper, one `AddCrud` line in
 `ShopProject.Application/DependencyInjection.cs`, a one-line controller and its views.
 
 ## Develop
 
-Install the .NET 11 SDK and stop the containerised shop with `docker compose stop web`. Then, in PowerShell:
+Everything runs in containers; you need Docker and an editor, no .NET SDK or Node.
+
+Rebuild and restart the shop after every change you save:
 
 ```
-$env:ConnectionStrings__DefaultContext = "Host=localhost;Port=6432;Database=eshop;Username=eshop;Password=<from .env>;No Reset On Close=true"
-dotnet run --project ShopProject.MVC
+docker compose watch web
 ```
 
-Tests (the integration tests start their own PostgreSQL and PgBouncer, so Docker must be running):
+Run all tests (domain, application, integration and front end). The integration tests start their own PostgreSQL and
+PgBouncer, for which the test container gets access to Docker:
 
 ```
-dotnet test --solution ShopProject.slnx
-node --test tests/frontend/password-strength.test.mjs
+docker compose run --rm --build tests
 ```
 
-New migration:
+Add a migration after changing the entities. It is applied the next time the shop starts:
 
 ```
-dotnet tool restore
-dotnet ef migrations add <Name> -p ShopProject.Infrastructure -s ShopProject.DbMigrator -o Persistence/Migrations
+docker compose run --rm --build tests dotnet ef migrations add <Name> -p ShopProject.Infrastructure -s ShopProject.DbMigrator -o Persistence/Migrations
 docker compose up -d --build
 ```
 
@@ -79,7 +72,7 @@ POST /api/tags         Authorization: Bearer <accessToken>
 
 ## Front end
 
-Bootstrap 5.3, Bootstrap Icons and the Commissioner typeface are served from `ShopProject.MVC/wwwroot/lib`; there is no
+Bootstrap 5.3, Bootstrap Icons and the Commissioner typeface are served from `backend/ShopProject.MVC/wwwroot/lib`; there is no
 build step. The theme is `wwwroot/css/site.css`. jQuery is only loaded on pages that validate forms, and stays on 3.7
 because `jquery-validation-unobtrusive` does not work with jQuery 4 yet. Admin sections are listed in
 `Utilities/CmsMenu.cs`.
@@ -91,7 +84,7 @@ because `jquery-validation-unobtrusive` does not work with jQuery 4 yet. Admin s
 - The database is now PostgreSQL with a new schema. Data from the old SQL Server database is not carried over.
 - Set `SEED_OWNER_EMAIL` and `SEED_OWNER_PASSWORD`: visitors can no longer register as an owner.
 - API clients must sign in as an owner to change tags.
-- Open `ShopProject.slnx`; it replaces `ShopProject.sln`.
+- Open `backend/ShopProject.slnx`; it replaces `ShopProject.sln`.
 
 ## Todo
 

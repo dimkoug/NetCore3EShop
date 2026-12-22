@@ -44,7 +44,7 @@ services:
 
   migrator:
     build:
-      context: .
+      context: ./backend
       args: { PROJECT: ShopProject.DbMigrator }
     environment:
       # Straight to PostgreSQL: migrations need session-level locks.
@@ -60,9 +60,15 @@ services:
 
   web:
     build:
-      context: .
+      context: ./backend
       args: { PROJECT: ShopProject.MVC }
     environment: *app-connection
+    # "docker compose watch web" rebuilds and restarts the shop after every change.
+    develop:
+      watch:
+        - action: rebuild
+          path: ./backend
+          ignore: [tests/, "**/bin/", "**/obj/"]
     ports:
       - "127.0.0.1:${WEB_PORT:-5080}:8080"
     volumes:
@@ -77,7 +83,7 @@ services:
 
   api:
     build:
-      context: .
+      context: ./backend
       args: { PROJECT: ShopProject.Api }
     environment: *app-connection
     ports:
@@ -90,6 +96,22 @@ services:
       pgbouncer:
         condition: service_started
     restart: unless-stopped
+
+  # Not part of the shop: docker compose run --rm --build tests
+  tests:
+    profiles: [tests]
+    build:
+      context: ./backend
+      dockerfile: tests/Dockerfile
+    environment:
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # The integration tests start throwaway databases next to this container.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # So that new migrations end up in the repository.
+      - ./backend/ShopProject.Infrastructure/Persistence/Migrations:/src/ShopProject.Infrastructure/Persistence/Migrations
 
 volumes:
   db-data:
