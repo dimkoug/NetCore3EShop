@@ -135,3 +135,9 @@ h3, .h3, h4, .h4 { font-size: 1.1rem; font-weight: 650; }
     .specs, .details { grid-template-columns: 1fr; gap: .1rem; }
     .specs dd, .details .display-field { margin-bottom: .6rem; }
 }
+
+/* Steps of the checkout */
+.checkout-steps { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: 0 0 2rem; padding: 0; list-style: none; counter-reset: step; color: var(--bs-secondary-color); }
+.checkout-steps li { counter-increment: step; }
+.checkout-steps li::before { content: counter(step) ". "; }
+.checkout-steps [aria-current] { color: var(--ink); font-weight: 700; border-bottom: 3px solid var(--spruce); }

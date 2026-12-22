@@ -87,7 +87,7 @@ docker compose up -d --build
 
 ## API
 
-Browsing, carts and registering are open; orders need a signed-in customer, changing tags an owner.
+Browsing, carts, registering and ordering are open to everyone; changing tags needs an owner.
 
 | Request | Purpose |
 |---|---|
@@ -101,7 +101,7 @@ Browsing, carts and registering are open; orders need a signed-in customer, chan
 | `PUT` or `DELETE /api/carts/{id}/points/{offerId}` | Pay for an offer with points, or not |
 | `GET /api/account`, `PUT /api/account/birthday` | Points, credit, referral code; enter the birthday once |
 | `POST /api/auth/register`, `POST /api/auth/login` `{"email": "...", "password": "..."}` | Account, access token |
-| `POST /api/orders` | Order a cart. With `expectedTotal`, only at that price. |
+| `POST /api/orders` | Order a cart, as a guest or with a token. With `expectedTotal`, only at that price. |
 | `/api/tags` | Read, and for owners create, change and delete |
 
 Cart requests need no token, but with one they include the offers for that customer. Send the token as `Authorization: Bearer <accessToken>`. Refused requests answer with "problem details"; the text in

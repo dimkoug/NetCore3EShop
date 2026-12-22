@@ -141,6 +141,24 @@ internal static partial class BrowserExtensions
         return await browser.PostAsync(url, new FormUrlEncodedContent(fields));
     }
 
+    /// <summary>Goes through the steps of the MVC checkout. Answers with the page after "Place order".</summary>
+    public static async Task<string> CheckOutAsync(this HttpClient browser, Dictionary<string, string> address)
+    {
+        await browser.SubmitAsync("/Checkout/Address", address);
+        await browser.SubmitAsync("/Checkout/Delivery", new() { ["Delivery"] = "Standard", ["Payment"] = "BankTransfer" });
+        return await browser.PlaceOrderAsync();
+    }
+
+    /// <summary>The last step, with the total that the page shows.</summary>
+    public static async Task<string> PlaceOrderAsync(this HttpClient browser)
+    {
+        var html = await browser.GetStringAsync("/Checkout/Review");
+        var total = Regex.Match(html, "name=\"ExpectedTotal\" value=\"([^\"]+)\"");
+        Assert.True(total.Success, "The checkout did not reach its last step");
+        var response = await browser.SubmitAsync("/Checkout/Review", new() { ["ExpectedTotal"] = total.Groups[1].Value });
+        return await response.Content.ReadAsStringAsync();
+    }
+
     public static async Task<string> TokenAsync(this HttpClient browser, string page)
     {
         var html = await browser.GetStringAsync(page);

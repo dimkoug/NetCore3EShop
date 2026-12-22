@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ShopProject.Application.Models;
 using ShopProject.Application.Ordering;
@@ -112,13 +111,18 @@ public sealed record PlaceOrderRequest(
 
 public sealed record OrderConfirmation(int Id);
 
-[ApiController, Route("api/orders"), Authorize]
+[ApiController, Route("api/orders")]
 public class OrdersController(ICheckoutService checkout) : ControllerBase
 {
-    /// <summary>Orders what is in the cart, at the current prices, and empties it.</summary>
+    /// <summary>
+    /// Orders what is in the cart, at the current prices, and empties it. Without a token it is a guest's order.
+    /// </summary>
     [HttpPost]
     public async Task<ActionResult<OrderConfirmation>> Place(PlaceOrderRequest r)
     {
+        // A customer whose token has expired must not lose the points by ordering as a guest.
+        if (Request.Headers.Authorization.Count > 0 && User.Identity is not { IsAuthenticated: true }) return Unauthorized();
+
         var id = await checkout.PlaceOrderAsync(r.CartId.ToString(), new OrderModel
         {
             FirstName = r.FirstName, LastName = r.LastName, Email = r.Email, AddressLine1 = r.AddressLine1,

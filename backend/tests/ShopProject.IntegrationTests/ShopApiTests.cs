@@ -123,9 +123,28 @@ public class ShopApiTests(ShopFixture shop)
     }
 
     [Fact]
-    public async Task Ordering_needs_an_account()
+    public async Task Visitors_can_order_without_an_account()
     {
-        var response = await shop.ApiClient().PostAsJsonAsync("/api/orders", Order(Guid.NewGuid()));
+        var visitor = shop.ApiClient();
+        var cart = await NewCartAsync(visitor);
+        await visitor.PostAsJsonAsync($"{cart}/items", new { productId = 1 });
+
+        var ordered = await visitor.PostAsJsonAsync("/api/orders", Order(Guid.Parse(cart.Split('/')[^1])));
+
+        Assert.Equal(HttpStatusCode.Created, ordered.StatusCode);
+        var id = (await ReadAsync(ordered)).GetProperty("id").GetInt32();
+        Assert.Null(await shop.QueryAsync(db => db.Orders.Where(o => o.Id == id).Select(o => o.CustomerId).SingleAsync()));
+    }
+
+    [Fact]
+    public async Task An_expired_sign_in_does_not_turn_into_a_guest_order()
+    {
+        var customer = shop.ApiClient();
+        var cart = await NewCartAsync(customer);
+        await customer.PostAsJsonAsync($"{cart}/items", new { productId = 1 });
+        customer.DefaultRequestHeaders.Authorization = new("Bearer", "expired");
+
+        var response = await customer.PostAsJsonAsync("/api/orders", Order(Guid.Parse(cart.Split('/')[^1])));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }

@@ -88,9 +88,9 @@ public class StorefrontTests(ShopFixture shop)
 
         var fields = Customer();
         fields["OrderTotal"] = "1"; // must not be trusted
-        var done = await browser.SubmitAsync("/Checkout/Create", fields);
+        var done = await browser.CheckOutAsync(fields);
 
-        Assert.Contains("Your order number is", await done.Content.ReadAsStringAsync());
+        Assert.Contains("Your order number is", done);
         var order = await shop.QueryAsync(db => db.Orders.Include(o => o.Lines).OrderBy(o => o.Id).LastAsync());
         Assert.Equal(738.98m, order.Total);
         Assert.Equal([19.99m, 699m], order.Lines.Select(l => l.Price).Order());
@@ -107,22 +107,89 @@ public class StorefrontTests(ShopFixture shop)
         await shop.QueryAsync(db => db.Products.Where(p => p.Id == product.Id)
             .ExecuteUpdateAsync(set => set.SetProperty(p => p.Published, false)));
 
-        var refused = await (await browser.SubmitAsync("/Checkout/Create", Customer())).Content.ReadAsStringAsync();
+        var refused = await browser.CheckOutAsync(Customer());
         Assert.Contains($"{product.Title}&quot; is no longer available.", refused);
 
         await browser.GetAsync($"/ShoppingCart/RemoveFromShoppingCart?productId={product.Id}");
-        var done = await browser.SubmitAsync("/Checkout/Create", Customer());
-        Assert.Contains("Your order number is", await done.Content.ReadAsStringAsync());
+        Assert.Contains("Your order number is", await browser.PlaceOrderAsync());
     }
 
     [Fact]
     public async Task Checkout_with_an_empty_cart_explains_the_problem()
     {
+        var browser = shop.Browser();
+
+        foreach (var step in new[] { "Create", "Address", "Delivery", "Review" })
+            Assert.Contains("Your cart is empty.", await browser.GetStringAsync($"/Checkout/{step}"));
+    }
+
+    [Fact]
+    public async Task Visitors_can_order_as_a_guest()
+    {
+        var browser = await BrowserWithCaseAsync();
+
+        var start = await browser.GetStringAsync("/Checkout/Create");
+        Assert.Contains("Continue as guest", start);
+        Assert.Contains("/Identity/Account/Login?returnUrl=%2FCheckout%2FAddress", start);
+        Assert.Contains("/Identity/Account/Register?returnUrl=%2FCheckout%2FAddress", start);
+        var fields = Customer();
+        fields["Email"] = $"{Guid.NewGuid():N}@example.com";
+        Assert.Contains("Your order number is", await browser.CheckOutAsync(fields));
+
+        var order = await shop.QueryAsync(db => db.Orders.SingleAsync(o => o.Customer.Email == fields["Email"]));
+        Assert.Null(order.CustomerId);
+        // The next visitor of this browser must not see the address.
+        await browser.GetAsync($"/ShoppingCart/AddToShoppingCart?productId={await ProductId("Aurora One Case")}");
+        Assert.DoesNotContain("1 Main St", await browser.GetStringAsync("/Checkout/Address"));
+    }
+
+    [Fact]
+    public async Task Signed_in_customers_start_with_the_address()
+    {
         var browser = await shop.SignedInBrowserAsync(ShopFixture.Client);
+        await browser.GetAsync($"/ShoppingCart/AddToShoppingCart?productId={await ProductId("Aurora One Case")}");
 
-        var response = await browser.SubmitAsync("/Checkout/Create", Customer());
+        var html = await browser.GetStringAsync("/Checkout/Create");
 
-        Assert.Contains("Your cart is empty.", await response.Content.ReadAsStringAsync());
+        Assert.DoesNotContain("Continue as guest", html);
+        Assert.Contains($"value=\"{ShopFixture.Client}\"", html);
+    }
+
+    [Fact]
+    public async Task The_checkout_needs_an_address_before_the_later_steps()
+    {
+        var browser = await BrowserWithCaseAsync();
+        foreach (var step in new[] { "Delivery", "Review" })
+            Assert.Contains("name=\"AddressLine1\"", await browser.GetStringAsync($"/Checkout/{step}"));
+
+        var fields = Customer();
+        fields["City"] = "";
+        var refused = await (await browser.SubmitAsync("/Checkout/Address", fields)).Content.ReadAsStringAsync();
+
+        Assert.Contains("The City field is required.", refused);
+        Assert.Contains("value=\"Lovelace\"", refused);
+    }
+
+    [Fact]
+    public async Task The_last_step_shows_the_choices_and_going_back_keeps_them()
+    {
+        var browser = await BrowserWithCaseAsync();
+        await browser.SubmitAsync("/Checkout/Address", Customer());
+        await browser.SubmitAsync("/Checkout/Delivery", new() { ["Delivery"] = "Express", ["Payment"] = "CashOnDelivery" });
+
+        var review = await browser.GetStringAsync("/Checkout/Review");
+
+        Assert.Contains("1 Main St", review);
+        Assert.Contains("Delivery, next day", review);
+        Assert.Contains("Cash on delivery", review);
+        Assert.Contains("value=\"1 Main St\"", await browser.GetStringAsync("/Checkout/Address"));
+    }
+
+    private async Task<HttpClient> BrowserWithCaseAsync()
+    {
+        var browser = shop.Browser();
+        await browser.GetAsync($"/ShoppingCart/AddToShoppingCart?productId={await ProductId("Aurora One Case")}");
+        return browser;
     }
 
     [Fact]

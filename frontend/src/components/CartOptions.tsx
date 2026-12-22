@@ -2,17 +2,16 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { money, type Cart, type Choices, type Delivery, type Payment } from "../api";
 import { useShop } from "../shop";
 
-const deliveries: Record<Delivery, string> = { Standard: "Standard", Express: "Next day" };
-const payments: Record<Payment, string> = { BankTransfer: "Bank transfer", CashOnDelivery: "Cash on delivery" };
+export const deliveries: Record<Delivery, string> = { Standard: "Standard", Express: "Next day" };
+export const payments: Record<Payment, string> = { BankTransfer: "Bank transfer", CashOnDelivery: "Cash on delivery" };
 
-/** Everything besides the products that decides the price: delivery, payment, credit, codes and points. */
-export function CartOptions({ cart }: { cart: Cart }) {
-    const { choose, redeem } = useShop();
+export function DeliveryAndPayment({ cart }: { cart: Cart }) {
+    const { choose } = useShop();
     const { deliveryMethod: delivery, payment, useCredit } = cart;
     const change = (choice: Partial<Choices>) => choose({ delivery, payment, useCredit, ...choice });
 
     return (
-        <div className="max-w-md flex-1 space-y-6">
+        <>
             <fieldset>
                 <legend className="mb-1 font-semibold">Delivery</legend>
                 {cart.deliveryOptions.map(({ method, cost }) => (
@@ -34,6 +33,16 @@ export function CartOptions({ cart }: { cart: Cart }) {
                     </Option>
                 )}
             </fieldset>
+        </>
+    );
+}
+
+/** Everything besides the products that decides the price: delivery, payment, credit, codes and points. */
+export function CartOptions({ cart }: { cart: Cart }) {
+    const { redeem } = useShop();
+    return (
+        <div className="max-w-md flex-1 space-y-6">
+            <DeliveryAndPayment cart={cart} />
             <Codes codes={cart.codes} />
             {cart.pointsOffers.length > 0 && (
                 <section>

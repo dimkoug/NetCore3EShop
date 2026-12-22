@@ -100,7 +100,7 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}) {
             return body.password === "Passw0rd!" ? [200, { accessToken: "token-1", expiresIn: 3600 }] : [401];
         if (path === "/auth/register") return [204];
         if (path === "/orders") {
-            if (token !== "Bearer token-1") return [401];
+            if (token && token !== "Bearer token-1") return [401];
             quantities.clear();
             return [201, { id: 42 }];
         }

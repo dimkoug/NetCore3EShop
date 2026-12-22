@@ -169,7 +169,12 @@ sequenceDiagram
     C-->>Customer: confirmation
 ```
 
-The React shop takes the same path through `POST /api/orders`, with the cart's id instead of a session.
+Before that, both shops lead through the same steps: guest or account (skipped when signed in), address, delivery and
+payment, review. The MVC shop keeps the address in the session, the React shop in the open page. A guest's order has no
+`CustomerId` and earns nothing.
+
+The React shop takes the same path through `POST /api/orders`, with the cart's id instead of a session. A request with an
+expired token is refused instead of becoming a guest's order.
 
 ### Telling owners about a new order
 

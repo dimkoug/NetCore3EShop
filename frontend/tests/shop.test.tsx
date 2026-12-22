@@ -290,17 +290,76 @@ describe("account and checkout", () => {
         for (const [label, value] of Object.entries({
             "First name": "Ada", "Last name": "Lovelace", Address: "1 Main St", "Zip code": "12345", City: "Athens", Country: "Greece",
         })) await user.type(await screen.findByLabelText(label), value);
-        await user.click(screen.getByRole("button", { name: "Place order" }));
+        await user.click(screen.getByRole("button", { name: "Continue" }));
     }
+
+    async function placeOrder(user: ReturnType<typeof userEvent.setup>) {
+        await screen.findByRole("heading", { name: "Delivery and payment" });
+        await user.click(screen.getByRole("button", { name: "Continue" }));
+        await user.click(await screen.findByRole("button", { name: "Place order" }));
+    }
+
+    test("a guest orders without an account", async () => {
+        const api = fakeApi();
+        const user = open("/");
+
+        await goToCheckout(user);
+        await user.click(await screen.findByRole("button", { name: "Continue as guest" }));
+        await user.type(await screen.findByLabelText("Email"), "guest@example.com");
+        await fillIn(user);
+        await placeOrder(user);
+
+        expect(await screen.findByText(/Your order number is 42/)).toBeVisible();
+        const order = api.requests.find(r => r.call === "POST /api/orders")!;
+        expect(order.token).toBeNull();
+        expect(order.body).toMatchObject({ email: "guest@example.com", city: "Athens", expectedTotal: 19.99 });
+    });
+
+    test("the last step shows the choices, and going back keeps what was typed", async () => {
+        const api = fakeApi();
+        const user = open("/");
+
+        await goToCheckout(user);
+        await user.click(await screen.findByRole("button", { name: "Continue as guest" }));
+        await user.type(await screen.findByLabelText("Email"), "guest@example.com");
+        await fillIn(user);
+        await user.click(await screen.findByLabelText("Next day, €5.00"));
+        await user.click(screen.getByLabelText("Cash on delivery"));
+        await waitFor(() => expect(api.requests.at(-1)?.body).toMatchObject({ delivery: "Express", payment: "CashOnDelivery" }));
+        await user.click(screen.getByRole("button", { name: "Continue" }));
+
+        expect(await screen.findByText(/1 Main St/)).toBeVisible();
+        expect(screen.getByText("Cash on delivery")).toBeVisible();
+        expect(screen.getByText("Total €24.99")).toBeVisible();
+        expect(screen.getByText("Review", { selector: "[aria-current=step]" })).toBeVisible();
+
+        await user.click(screen.getByRole("link", { name: "Change address" }));
+        expect(await screen.findByLabelText("City")).toHaveValue("Athens");
+    });
+
+    test("a signed-in customer starts with the address", async () => {
+        fakeApi();
+        const user = open("/");
+        await goToCheckout(user);
+        await user.click(await screen.findByRole("link", { name: "Sign in to your account" }));
+        await signIn(user);
+
+        expect(await screen.findByText("Address", { selector: "[aria-current=step]" })).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Continue as guest" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Place order" })).toBeNull();
+    });
 
     test("a customer signs in on the way to the checkout and orders", async () => {
         const api = fakeApi();
         const user = open("/");
 
         await goToCheckout(user);
+        await user.click(await screen.findByRole("link", { name: "Sign in to your account" }));
         await signIn(user);
-        expect(await screen.findByLabelText("Email")).toHaveValue("ada@example.com");
+        expect(await screen.findByLabelText("First name")).toBeVisible();
+        expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com");
         await fillIn(user);
+        await placeOrder(user);
 
         expect(await screen.findByText(/Your order number is 42/)).toBeVisible();
         expect(screen.getByRole("link", { name: "Cart, 0 items" })).toBeVisible();
@@ -314,13 +373,16 @@ describe("account and checkout", () => {
         const user = open("/");
 
         await goToCheckout(user);
+        await user.click(await screen.findByRole("link", { name: "Sign in to your account" }));
         await signIn(user);
         await fillIn(user);
+        await placeOrder(user);
 
         expect(await screen.findByRole("alert")).toHaveTextContent("The price of your cart has changed.");
         // Shows the new price.
         await waitFor(() => expect(api.calls().at(-1)).toBe("GET /api/carts/cart-1"));
-        expect(screen.getByLabelText("City")).toHaveValue("Athens");
+        await user.click(screen.getByRole("link", { name: "Change address" }));
+        expect(await screen.findByLabelText("City")).toHaveValue("Athens");
     });
 
     test("an expired sign-in asks to sign in again", async () => {
@@ -328,8 +390,10 @@ describe("account and checkout", () => {
         const user = open("/");
 
         await goToCheckout(user);
+        await user.click(await screen.findByRole("link", { name: "Sign in to your account" }));
         await signIn(user);
         await fillIn(user);
+        await placeOrder(user);
 
         expect(await screen.findByText("Please sign in again to continue.")).toBeVisible();
     });

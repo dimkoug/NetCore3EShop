@@ -1,0 +1,47 @@
+@model OrderModel
+@{
+    var cart = (CartModel)ViewBag.Cart;
+    ViewData["Title"] = "Checkout";
+}
+
+<partial name="_Steps" model='"Delivery"' />
+<div class="row g-4 g-lg-5">
+    <div class="col-lg-7">
+        <form asp-action="Delivery" method="post">
+            <fieldset class="mb-4">
+                <legend class="h2">Delivery</legend>
+                @foreach (var option in cart.DeliveryOptions)
+                {
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="Delivery" id="delivery-@option.Method" value="@option.Method" checked="@(option.Method == cart.DeliveryMethod)">
+                        <label class="form-check-label" for="delivery-@option.Method">@OfferText.Deliveries[option.Method], @option.Cost.ToString("C")</label>
+                    </div>
+                }
+            </fieldset>
+            <fieldset class="mb-4">
+                <legend class="h2">Payment</legend>
+                @foreach (var payment in OfferText.Payments)
+                {
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="Payment" id="payment-@payment.Key" value="@payment.Key" checked="@(payment.Key == cart.Payment)">
+                        <label class="form-check-label" for="payment-@payment.Key">@payment.Value</label>
+                    </div>
+                }
+                @if (cart.Credit > 0)
+                {
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" name="UseCredit" id="use-credit" value="true" checked="@cart.UseCredit">
+                        <label class="form-check-label" for="use-credit">Use my credit of @cart.Credit?.ToString("C")</label>
+                    </div>
+                }
+            </fieldset>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-primary btn-lg">Continue</button>
+                <a class="btn btn-lg btn-outline-secondary" asp-action="Address">Back</a>
+            </div>
+        </form>
+    </div>
+    <div class="col-lg-5">
+        <partial name="_Summary" model="cart" />
+    </div>
+</div>

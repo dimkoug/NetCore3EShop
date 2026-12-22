@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ShopProject.Application.Abstractions;
@@ -104,39 +105,91 @@ public class ShoppingCartController(IShoppingCartService cart, CartSession sessi
     }
 }
 
-/// <summary>Placing an order requires an account.</summary>
-[Authorize]
+/// <summary>
+/// The checkout, one page per step: account or guest, address, delivery and payment, review. The address waits in the
+/// session until the order is placed; delivery and payment belong to the cart.
+/// </summary>
 public class CheckoutController(ICheckoutService checkout, IShoppingCartService cart, CartSession session) : Controller
 {
+    /// <summary>One address per account, so that signing out or in never shows that of somebody else.</summary>
+    private string AddressKey => $"CheckoutAddress:{session.UserId}";
+
+    /// <summary>The page after the order.</summary>
     public IActionResult Index() => View();
 
+    /// <summary>First step: with or without an account.</summary>
     [HttpGet]
-    public Task<IActionResult> Create() => FormAsync(new OrderModel());
-
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(OrderModel model)
+    public async Task<IActionResult> Create()
     {
-        if (ModelState.IsValid)
-        {
-            try
-            {
-                var id = await checkout.PlaceOrderAsync(session.Id, model, session.UserId);
-                TempData.Alert("success", $"Thank you! Your order number is {id}.");
-                return RedirectToAction(nameof(Index));
-            }
-            catch (DomainException e)
-            {
-                ModelState.AddModelError("", e.Message);
-            }
-        }
-
-        return await FormAsync(model);
+        if (User.Identity!.IsAuthenticated) return RedirectToAction(nameof(Address));
+        return await StepAsync(nameof(Create), null);
     }
 
-    private async Task<IActionResult> FormAsync(OrderModel model)
+    [HttpGet]
+    public Task<IActionResult> Address() =>
+        StepAsync(nameof(Address), SavedAddress() ?? new OrderModel { Email = User.Identity!.Name ?? "" });
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Address(OrderModel address)
     {
-        ViewBag.Cart = await cart.GetAsync(session.Id, session.UserId);
-        return View(User.IsInRole(Roles.Owner) ? "ManageCreate" : "Create", model);
+        if (!ModelState.IsValid) return await StepAsync(nameof(Address), address);
+        HttpContext.Session.SetString(AddressKey, JsonSerializer.Serialize(address));
+        return RedirectToAction(nameof(Delivery));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Delivery() =>
+        SavedAddress() is { } address ? await StepAsync(nameof(Delivery), address) : RedirectToAction(nameof(Address));
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delivery(DeliveryMethod delivery, PaymentMethod payment, bool useCredit)
+    {
+        try
+        {
+            await cart.ChooseAsync(session.Id, delivery, payment, useCredit);
+            return RedirectToAction(nameof(Review));
+        }
+        catch (DomainException e)
+        {
+            TempData.Alert("danger", e.Message);
+            return RedirectToAction(nameof(Delivery));
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Review() =>
+        SavedAddress() is { } address ? await StepAsync(nameof(Review), address) : RedirectToAction(nameof(Address));
+
+    /// <param name="expectedTotal">The total the customer saw. An order at any other price is refused.</param>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Review(decimal expectedTotal)
+    {
+        if (SavedAddress() is not { } order) return RedirectToAction(nameof(Address));
+        try
+        {
+            order.ExpectedTotal = expectedTotal;
+            var id = await checkout.PlaceOrderAsync(session.Id, order, session.UserId);
+            HttpContext.Session.Remove(AddressKey);
+            TempData.Alert("success", $"Thank you! Your order number is {id}.");
+            return RedirectToAction(nameof(Index));
+        }
+        catch (DomainException e)
+        {
+            ModelState.AddModelError("", e.Message);
+            return await StepAsync(nameof(Review), order);
+        }
+    }
+
+    private OrderModel SavedAddress() =>
+        HttpContext.Session.GetString(AddressKey) is { } json ? JsonSerializer.Deserialize<OrderModel>(json) : null;
+
+    /// <summary>Shows a step, or the cart if there is nothing to order.</summary>
+    private async Task<IActionResult> StepAsync(string step, OrderModel address)
+    {
+        var current = await cart.GetAsync(session.Id, session.UserId);
+        if (current.Lines.Count == 0) return RedirectToAction("Index", "ShoppingCart");
+        ViewBag.Cart = current;
+        return View(step, address);
     }
 }
 

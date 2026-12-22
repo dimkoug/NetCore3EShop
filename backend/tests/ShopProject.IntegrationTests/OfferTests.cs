@@ -435,16 +435,15 @@ public class OfferTests(ShopFixture shop)
         var cart = await (await browser.SubmitAsync("/ShoppingCart/EnterCode", new() { ["code"] = code }, formPage: "/ShoppingCart")).Content.ReadAsStringAsync();
         Assert.Contains("629.10", cart);
         Assert.Contains($"Offer {code}", cart);
-        await browser.SubmitAsync("/ShoppingCart/Choose", new() { ["Delivery"] = "Express", ["Payment"] = "BankTransfer" }, formPage: "/ShoppingCart");
-
-        var checkout = await browser.GetStringAsync("/Checkout/Create");
-        Assert.Contains("639.00", checkout);
-        var fields = new Dictionary<string, string>
+        await browser.SubmitAsync("/Checkout/Address", new()
         {
             ["FirstName"] = "Ada", ["LastName"] = "Lovelace", ["AddressLine1"] = "1 Main St", ["ZipCode"] = "12345",
-            ["City"] = "Athens", ["Email"] = "ada@example.com", ["Country"] = "Greece", ["ExpectedTotal"] = "639.00"
-        };
-        Assert.Contains("Your order number is", await (await browser.SubmitAsync("/Checkout/Create", fields)).Content.ReadAsStringAsync());
+            ["City"] = "Athens", ["Email"] = "ada@example.com", ["Country"] = "Greece"
+        });
+        await browser.SubmitAsync("/Checkout/Delivery", new() { ["Delivery"] = "Express", ["Payment"] = "BankTransfer" });
+
+        Assert.Contains("639.00", await browser.GetStringAsync("/Checkout/Review"));
+        Assert.Contains("Your order number is", await browser.PlaceOrderAsync());
 
         Assert.Contains("Referral code", await browser.GetStringAsync("/Benefits"));
     }
