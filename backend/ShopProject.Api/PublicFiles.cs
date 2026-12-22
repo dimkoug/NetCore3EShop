@@ -18,6 +18,9 @@ public static class PublicFiles
         [".odt"] = "application/vnd.oasis.opendocument.text", [".ods"] = "application/vnd.oasis.opendocument.spreadsheet"
     };
 
+    /// <summary>What is served from the folder of uploads.</summary>
+    public static IEnumerable<string> Extensions => Uploadable.Keys;
+
     public static void UsePublicFiles(this IApplicationBuilder app)
     {
         // SVG can contain scripts, so only the shop's own pictures may be that.

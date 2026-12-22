@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ShopProject.Application.Models;
 using ShopProject.Infrastructure;
+using ShopProject.Infrastructure.Files;
 
 namespace ShopProject.IntegrationTests;
 
@@ -161,6 +162,29 @@ public class ApiFileTests(ShopFixture shop)
         finally
         {
             File.Delete(Path.Combine(Uploads, name));
+        }
+    }
+
+    /// <summary>The storage and the server each have a list of their own.</summary>
+    [Fact]
+    public async Task Every_type_that_can_be_uploaded_is_served_and_no_other()
+    {
+        Assert.Equal(LocalFileStorage.AllowedExtensions.Order(), Api.PublicFiles.Extensions.Order());
+        var client = shop.ApiClient();
+        Directory.CreateDirectory(Uploads);
+        foreach (var extension in LocalFileStorage.AllowedExtensions)
+        {
+            var name = $"{Guid.NewGuid():N}{extension}";
+            await File.WriteAllTextAsync(Path.Combine(Uploads, name), "x", TestContext.Current.CancellationToken);
+            try
+            {
+                var response = await client.GetAsync($"/uploaded_files/{name}", TestContext.Current.CancellationToken);
+                Assert.True(response.StatusCode == HttpStatusCode.OK, $"{extension} is not served");
+            }
+            finally
+            {
+                File.Delete(Path.Combine(Uploads, name));
+            }
         }
     }
 

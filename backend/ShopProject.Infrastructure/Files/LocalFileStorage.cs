@@ -9,7 +9,8 @@ namespace ShopProject.Infrastructure.Files;
 /// </summary>
 public sealed class LocalFileStorage(string rootPath) : IFileStorage
 {
-    private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>Whoever serves the folder has to know a content type for each of these.</summary>
+    public static IReadOnlySet<string> AllowedExtensions { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         ".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".odt", ".ods"
     };

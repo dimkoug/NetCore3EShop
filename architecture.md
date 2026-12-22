@@ -207,12 +207,14 @@ separate message server is needed. Three consequences:
 - `web` and `api` need a second connection string, `Notifications`, straight to PostgreSQL. Listening holds a connection
   open, which transaction mode does not allow.
 - The order is saved first. If announcing it fails, that is logged and the customer notices nothing.
-- A notification is a convenience, not a record. Orders placed while `web` or an owner is disconnected are not announced
+- A notification is a convenience, not a record. Orders placed while `web`, `api` or an owner is disconnected are not announced
   later; the order list has them all. The connections are restored by themselves within seconds.
 
 The hub of the API sends `OrderPlaced` with `{"orderId", "customerName", "total"}`. A browser cannot send headers with a
 WebSocket, so the hub, and nothing else, also takes the access token from the query (`access_token`). Addresses end up in
-logs: nginx logs nothing for `/api/hubs/`, and the API keeps the request log of ASP.NET at `Warning`. A connection closes
+logs: nginx writes no query string into its access log, whatever the request, and has no error log for `/api/hubs/`;
+the API keeps the request log of ASP.NET at `Warning`. nginx's error log still quotes the whole address of other requests
+that fail, search texts included. A connection closes
 when its access token expires, and the app connects again with a new one. So a sign-in that was ended can still listen
 for up to an hour on a connection that was already open.
 

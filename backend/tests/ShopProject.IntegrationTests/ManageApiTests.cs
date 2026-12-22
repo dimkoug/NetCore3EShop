@@ -513,9 +513,17 @@ public class ManageApiTests(ShopFixture shop)
     });
 
     /// <summary>Everything in the row but the time of the last save.</summary>
-    private Task<string> RowAsync(string section, int id) => shop.QueryAsync(db => db.Database
-        .SqlQueryRaw<string>($$"""SELECT (to_jsonb(t) - 'UpdatedAt')::text AS "Value" FROM "{{Tables[section]}}" t WHERE "Id" = {0}""", id)
-        .SingleAsync());
+    private Task<string> RowAsync(string section, int id) => shop.QueryAsync(async db =>
+    {
+        // A table name cannot be a parameter. It is one of the fixed names above, never a text from outside.
+        await db.Database.OpenConnectionAsync();
+        await using var command = db.Database.GetDbConnection().CreateCommand();
+        command.CommandText = $"""SELECT (to_jsonb(t) - 'UpdatedAt')::text FROM "{Tables[section]}" t WHERE "Id" = @id""";
+        var parameter = command.CreateParameter();
+        (parameter.ParameterName, parameter.Value) = ("id", id);
+        command.Parameters.Add(parameter);
+        return (string)(await command.ExecuteScalarAsync())!;
+    });
 
     private static Task<JsonElement> GetAsync(HttpClient owner, string url) =>
         owner.GetFromJsonAsync<JsonElement>($"/api/manage/{url}");

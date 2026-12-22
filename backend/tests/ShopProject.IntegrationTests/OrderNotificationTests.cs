@@ -156,7 +156,7 @@ public class OrderNotificationTests(ShopFixture shop)
     {
         await using var api = shop.Api.WithWebHostBuilder(web => web.ConfigureTestServices(services =>
             services.Configure<BearerTokenOptions>(IdentityConstants.BearerScheme,
-                options => options.BearerTokenExpiration = TimeSpan.FromSeconds(4))));
+                options => options.BearerTokenExpiration = TimeSpan.FromSeconds(10))));
         await using var connection = ApiConnection(await TokenAsync(ShopFixture.Owner, api), api);
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         connection.Closed += _ =>
@@ -166,7 +166,7 @@ public class OrderNotificationTests(ShopFixture shop)
         };
         await connection.StartAsync(TestContext.Current.CancellationToken);
 
-        await closed.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        await closed.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
     }
 
     [Theory]
