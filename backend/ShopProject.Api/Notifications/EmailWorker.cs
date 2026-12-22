@@ -1,7 +1,7 @@
 using ShopProject.Application.Abstractions;
 using ShopProject.Infrastructure.Email;
 
-namespace ShopProject.MVC.Notifications;
+namespace ShopProject.Api.Notifications;
 
 /// <summary>Sends the emails of both shops in the background.</summary>
 public sealed class EmailWorker(IServiceScopeFactory scopes, EmailSettings settings, ILogger<EmailWorker> logger) : BackgroundService

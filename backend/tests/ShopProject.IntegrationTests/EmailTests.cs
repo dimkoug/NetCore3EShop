@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ShopProject.Application.Abstractions;
 using ShopProject.Domain.Messaging;
 
 namespace ShopProject.IntegrationTests;
@@ -35,6 +36,23 @@ public class EmailTests(ShopFixture shop)
         Assert.Contains("Aurora One", html);
         // Sent emails are not kept: they hold personal details.
         await Eventually(async () => !await shop.QueryAsync(db => db.OutgoingEmails.AnyAsync(e => e.To == email)));
+    }
+
+    [Fact]
+    public async Task The_api_sends_the_emails_of_both_shops_once()
+    {
+        // Only one program may send: the MVC shop just puts its messages in the outbox.
+        await using (var scope = shop.Mvc.Services.CreateAsyncScope())
+            Assert.Null(scope.ServiceProvider.GetService<IEmailDelivery>());
+
+        var email = NewEmail();
+        await shop.Browser().SubmitAsync("/Identity/Account/Register", new()
+        {
+            ["Input.Email"] = email, ["Input.Password"] = ShopFixture.Password, ["Input.ConfirmPassword"] = ShopFixture.Password
+        });
+
+        await Eventually(async () => !await shop.QueryAsync(db => db.OutgoingEmails.AnyAsync(e => e.To == email)));
+        Assert.Single(await shop.EmailsAsync(email));
     }
 
     /// <summary>Accounts from the React shop are not confirmed, and the address in the request can be forged.</summary>
@@ -135,7 +153,7 @@ public class EmailTests(ShopFixture shop)
             db.Add(new OutgoingEmail(email, "Later", "<p>Hi</p>", future.UtcDateTime));
             return await db.SaveChangesAsync();
         });
-        await using var broken = shop.Mvc.WithWebHostBuilder(web => web
+        await using var broken = shop.Api.WithWebHostBuilder(web => web
             .UseSetting("Email:Host", "localhost").UseSetting("Email:Port", "1")
             .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new StoppedClock(future))));
         broken.CreateClient();

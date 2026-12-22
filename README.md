@@ -54,7 +54,8 @@ Delivery prices and the time zone in which offers start and end are in `.env`.
 ## Email
 
 Customers get an email when they order, register in the MVC shop, or forget their password. Until you set a mail server,
-nothing leaves your machine: all messages appear at http://localhost:5083. To send real emails, set `SMTP_HOST` and the
+nothing leaves your machine: all messages appear at http://localhost:5083. The API sends the emails of both shops; while
+it is not running they wait. To send real emails, set `SMTP_HOST` and the
 settings next to it in `.env`; every provider that offers SMTP works. Set `WEB_ADDRESS` and `FRONTEND_ADDRESS` too, or
 the links lead to `localhost`.
 
@@ -132,6 +133,8 @@ an owner.
 | `POST /api/auth/forgot-password` `{"email": "..."}`, `POST /api/auth/reset-password` `{"email", "code", "password"}` | Email a link; set the new password with the code in it |
 | `POST /api/orders` | Order a cart, as a guest or with a token. With `expectedTotal`, only at that price. |
 | `/api/tags` | Read, and for owners create, change and delete |
+| SignalR hub `/api/hubs/orders` | For owners: `OrderPlaced` `{"orderId", "customerName", "total"}` for every new order. A WebSocket takes the token as `?access_token=`; the connection closes when the token expires |
+| `GET /images/...`, `GET /uploaded_files/...` | Pictures and documents, without a token |
 | `GET`, `POST /api/manage/{section}`, `GET`, `PUT`, `DELETE /api/manage/{section}/{id}` | What the management area of the MVC shop edits, 50 per page (`?page=`; `?q=` searches products and orders). Sections such as `products`, `shop-categories` or `blog-posts`; further actions are next to them in `Controllers/Manage`. Customers can only be read and changed. |
 | `POST /api/manage/uploads` (form field `file`) | A picture (JPG, PNG, GIF, WebP, AVIF, at most 10 MB) for those items; answers with its `name` and `url` |
 

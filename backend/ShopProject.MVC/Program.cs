@@ -23,8 +23,8 @@ public class Program
         services.AddApplication(builder.Configuration.GetSection("Shop").Get<ShopSettings>());
         services.AddInfrastructure(builder.Configuration.GetConnectionString("DefaultContext"));
         services.AddOrderFeed(builder.Configuration.GetConnectionString("Notifications"));
-        var email = builder.Configuration.GetSection("Email").Get<EmailSettings>();
-        services.AddEmail(email).AddEmailDelivery(email);
+        // Emails are only written to the outbox here. The API sends them.
+        services.AddEmail(builder.Configuration.GetSection("Email").Get<EmailSettings>());
         services.AddLocalFileStorage(Path.Combine(builder.Environment.WebRootPath, "uploaded_files"));
 
         // Models state what is required with [Required]; a non-nullable string alone must not add to that.
@@ -72,7 +72,6 @@ public class Program
 
         services.AddSignalR();
         services.AddHostedService<OrderBroadcaster>();
-        services.AddHostedService<EmailWorker>();
 
         var app = builder.Build();
         app.UseForwardedHeaders();

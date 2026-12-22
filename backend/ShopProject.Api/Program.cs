@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Formatters;
+using ShopProject.Api.Notifications;
 using ShopProject.Application;
 using ShopProject.Application.Common;
 using ShopProject.Infrastructure;
@@ -15,6 +16,8 @@ namespace ShopProject.Api;
 
 public class Program
 {
+    private const string OrdersHubPath = "/api/hubs/orders";
+
     public static void Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
@@ -23,7 +26,9 @@ public class Program
         services.AddApplication(builder.Configuration.GetSection("Shop").Get<ShopSettings>());
         services.AddInfrastructure(builder.Configuration.GetConnectionString("DefaultContext"));
 
-        services.AddEmail(builder.Configuration.GetSection("Email").Get<EmailSettings>());
+        services.AddOrderFeed(builder.Configuration.GetConnectionString("Notifications"));
+        var email = builder.Configuration.GetSection("Email").Get<EmailSettings>();
+        services.AddEmail(email).AddEmailDelivery(email);
 
         services.AddLocalFileStorage(Path.Combine(builder.Environment.ContentRootPath, "wwwroot", "uploaded_files"));
 
@@ -43,7 +48,14 @@ public class Program
             .AddUserManager<ShopUserManager>()
             .AddSignInManager<ApiSignInManager>()
             .AddDefaultTokenProviders();
-        services.AddAuthentication(IdentityConstants.BearerScheme).AddBearerToken(IdentityConstants.BearerScheme);
+        services.AddAuthentication(IdentityConstants.BearerScheme).AddBearerToken(IdentityConstants.BearerScheme, options =>
+            // A browser cannot send headers with a WebSocket, so there the token is part of the address. Only the hub takes
+            // it from there: addresses end up in logs and histories.
+            options.Events.OnMessageReceived = context =>
+            {
+                if (context.Request.Path.StartsWithSegments(OrdersHubPath)) context.Token = context.Request.Query["access_token"];
+                return Task.CompletedTask;
+            });
         services.AddAuthorization();
         services.AddScoped<EndedSessions>();
 
@@ -57,6 +69,10 @@ public class Program
                 options.KnownIPNetworks.Add(IPNetwork.Parse(network));
         });
 
+        services.AddSignalR();
+        services.AddHostedService<OrderBroadcaster>();
+        services.AddHostedService<EmailWorker>();
+
         services.AddProblemDetails();
         services.AddExceptionHandler<DomainExceptionHandler>();
 
@@ -64,6 +80,7 @@ public class Program
         app.UseForwardedHeaders();
         app.UseExceptionHandler();
         app.UseHttpsRedirection();
+        app.UsePublicFiles();
         app.UseAuthentication();
         app.Use(async (context, next) =>
         {
@@ -75,6 +92,8 @@ public class Program
         });
         app.UseAuthorization();
         app.MapControllers();
+        // Ends with the access token it was opened with, so that an ended sign-in does not listen for ever.
+        app.MapHub<OrdersHub>(OrdersHubPath, options => options.CloseOnAuthenticationExpiration = true);
         app.Run();
     }
 }

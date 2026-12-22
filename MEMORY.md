@@ -25,7 +25,9 @@ of customers, nothing that `git log` or `architecture.md` already tells.
   because waiting requests would use up the database connections.
 - **Identity saves every column of a user.** A value that changed in the database meanwhile is overwritten, unless it is
   left out of the update.
-- **A token in an address ends up in logs.** WebSockets need it there, so that address must not be logged.
+- **A token in an address ends up in logs.** WebSockets need it there, so that address must not be logged. That takes
+  more than `access_log off` in nginx: its error log quotes the address too, and ASP.NET logs it as soon as somebody
+  turns `Microsoft` up to `Information`.
 - **Uploaded pictures can be anything.** Check the first bytes, not only the name, and take no SVG: it can hold scripts.
 - **.NET 11.0.1 crashed (exit code 139)** in the thread of tiered compilation. It is turned off in `docker-compose.yml`;
   whether that cures it is still open, see `TODO.md`.

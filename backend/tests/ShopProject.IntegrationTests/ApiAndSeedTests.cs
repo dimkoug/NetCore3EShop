@@ -1,8 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using ShopProject.Application.Models;
+using ShopProject.Infrastructure;
 
 namespace ShopProject.IntegrationTests;
 
@@ -77,6 +83,100 @@ public class ApiTests(ShopFixture shop)
             """[{"op":"replace","path":"/title","value":""}]""", Encoding.UTF8, "application/json-patch+json");
 
         Assert.Equal(HttpStatusCode.BadRequest, (await owner.PatchAsync("/api/tags/1", patch)).StatusCode);
+    }
+}
+
+/// <summary>The pictures that nginx takes from the API, asked for directly.</summary>
+public class ApiFileTests(ShopFixture shop)
+{
+    private static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];
+
+    /// <summary>Where the running API keeps uploads. The other tests use a temporary folder.</summary>
+    private string Uploads => Path.Combine(
+        shop.Api.Services.GetRequiredService<IHostEnvironment>().ContentRootPath, "wwwroot", "uploaded_files");
+
+    [Theory]
+    [InlineData("/images/placeholder.svg")]
+    [InlineData("/images/demo/aurora-one.svg")]
+    public async Task The_pictures_of_the_shop_come_from_the_api(string address)
+    {
+        var response = await shop.ApiClient().GetAsync(address);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("image/svg+xml", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+    }
+
+    [Fact]
+    public async Task An_uploaded_picture_comes_from_the_api()
+    {
+        var folder = Uploads;
+        await using var api = shop.Api.WithWebHostBuilder(web =>
+            web.ConfigureTestServices(services => services.AddLocalFileStorage(folder)));
+        var owner = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var login = await owner.PostAsJsonAsync("/api/auth/login", new { email = ShopFixture.Owner, password = ShopFixture.Password });
+        owner.DefaultRequestHeaders.Authorization = new("Bearer",
+            (await login.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString());
+
+        var response = await owner.PostAsync("/api/manage/uploads",
+            new MultipartFormDataContent { { new ByteArrayContent(Png), "file", "photo.png" } });
+        response.EnsureSuccessStatusCode();
+        var upload = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        try
+        {
+            var picture = await shop.ApiClient().GetAsync(upload.GetProperty("url").GetString());
+            Assert.Equal(HttpStatusCode.OK, picture.StatusCode);
+            Assert.Equal("image/png", picture.Content.Headers.ContentType!.MediaType);
+            Assert.Equal("nosniff", picture.Headers.GetValues("X-Content-Type-Options").Single());
+            Assert.Equal(Png, await picture.Content.ReadAsByteArrayAsync());
+        }
+        finally
+        {
+            File.Delete(Path.Combine(folder, upload.GetProperty("name").GetString()!));
+        }
+    }
+
+    /// <summary>The MVC shop also takes documents. Nothing may be shown as a page or script of the site.</summary>
+    [Theory]
+    [InlineData(".pdf", "application/pdf")]
+    [InlineData(".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")]
+    [InlineData(".avif", "image/avif")]
+    [InlineData(".html", null)]
+    [InlineData(".js", null)]
+    [InlineData(".svg", null)]
+    public async Task Uploads_are_only_served_as_what_uploads_may_be(string extension, string? type)
+    {
+        var name = $"{Guid.NewGuid():N}{extension}";
+        Directory.CreateDirectory(Uploads);
+        await File.WriteAllTextAsync(Path.Combine(Uploads, name), "<script>alert(1)</script>");
+
+        try
+        {
+            var response = await shop.ApiClient().GetAsync($"/uploaded_files/{name}");
+
+            Assert.Equal(type is null ? HttpStatusCode.NotFound : HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal(type, response.Content.Headers.ContentType?.MediaType);
+        }
+        finally
+        {
+            File.Delete(Path.Combine(Uploads, name));
+        }
+    }
+
+    [Theory]
+    [InlineData("/images/nothing.png")]
+    [InlineData("/images/")]
+    [InlineData("/uploaded_files/")]
+    public async Task A_missing_file_is_not_answered_with_a_page(string address)
+    {
+        var client = shop.ApiClient();
+        client.DefaultRequestHeaders.Accept.ParseAdd("text/html");
+
+        var response = await client.GetAsync(address);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync());
     }
 }
 

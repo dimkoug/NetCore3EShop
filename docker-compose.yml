@@ -13,7 +13,7 @@ x-app-connection: &app-connection
   Shop__RequestsPerVisitorPerHour: ${SHOP_REQUESTS_PER_VISITOR_PER_HOUR:-60}
 
 x-email: &email
-  # Messages are written by "web" and "api" and sent by "web". Without a mail server of your own they go to "mailpit".
+  # Messages are written by "web" and "api" and sent by "api". Without a mail server of your own they go to "mailpit".
   Email__Host: ${SMTP_HOST:-mailpit}
 
 x-runtime: &runtime
@@ -90,11 +90,6 @@ services:
     hostname: web
     environment:
       <<: [*app-connection, *email, *runtime, *crash-dumps]
-      Email__Port: ${SMTP_PORT:-1025}
-      Email__Security: ${SMTP_SECURITY:-None}
-      Email__User: ${SMTP_USER:-}
-      Email__Password: ${SMTP_PASSWORD:-}
-      Email__From: ${EMAIL_FROM:-shop@example.com}
       Email__SiteAddress: ${WEB_ADDRESS:-http://localhost:${WEB_PORT:-5080}}
       # Straight to PostgreSQL: waiting for new orders takes a connection of its own.
       ConnectionStrings__Notifications: Host=db;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Keepalive=30
@@ -124,8 +119,15 @@ services:
     hostname: api
     environment:
       <<: [*app-connection, *email, *runtime, *crash-dumps]
+      Email__Port: ${SMTP_PORT:-1025}
+      Email__Security: ${SMTP_SECURITY:-None}
+      Email__User: ${SMTP_USER:-}
+      Email__Password: ${SMTP_PASSWORD:-}
+      Email__From: ${EMAIL_FROM:-shop@example.com}
       # Links in its emails lead to the React shop.
       Email__SiteAddress: ${FRONTEND_ADDRESS:-http://localhost:${FRONTEND_PORT:-5082}}
+      # Straight to PostgreSQL: waiting for new orders takes a connection of its own.
+      ConnectionStrings__Notifications: Host=db;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Keepalive=30
     ports:
       - "127.0.0.1:${API_PORT:-5081}:8080"
     volumes:
@@ -139,7 +141,7 @@ services:
         condition: service_started
     restart: unless-stopped
 
-  # The React shop for customers: static files on nginx, which forwards /api to "api" and pictures to "web".
+  # The React shop for customers: static files on nginx, which forwards /api and the pictures to "api".
   frontend:
     build: ./frontend
     develop:
@@ -149,7 +151,7 @@ services:
           ignore: [tests/, node_modules/]
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-5082}:8080"
-    depends_on: [api, web]
+    depends_on: [api]
     restart: unless-stopped
 
   # Catches all emails and shows them in the browser, so that nothing reaches real people during development.

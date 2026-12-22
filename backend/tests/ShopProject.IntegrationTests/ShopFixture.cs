@@ -74,20 +74,24 @@ public sealed class ShopFixture : IAsyncLifetime
         Mvc = new WebApplicationFactory<MVC.Program>().WithWebHostBuilder(web => web
             .UseSetting("ConnectionStrings:DefaultContext", pooled)
             .UseSetting("ConnectionStrings:Notifications", _postgres.GetConnectionString())
+            // As in docker-compose.yml: this shop writes emails and has no settings to send them.
             .UseSetting("Email:Host", _mailpit.Hostname)
-            .UseSetting("Email:Port", _mailpit.GetMappedPublicPort(1025).ToString())
-            .UseSetting("Email:Security", "None")
-            .UseSetting("Email:From", "shop@example.com")
             .UseSetting("Email:SiteAddress", "https://shop.example")
-            .UseSetting("Email:Interval", "00:00:00.2")
             .UseSetting("Shop:GuestOrdersPerHour", "1000")
             .ConfigureTestServices(services => services.AddLocalFileStorage(UploadPath)));
         Api = new WebApplicationFactory<Api.Program>().WithWebHostBuilder(web => web
             .UseSetting("ConnectionStrings:DefaultContext", pooled)
-            .UseSetting("Email:Host", "sent-by-the-mvc-shop")
+            .UseSetting("ConnectionStrings:Notifications", _postgres.GetConnectionString())
+            .UseSetting("Email:Host", _mailpit.Hostname)
+            .UseSetting("Email:Port", _mailpit.GetMappedPublicPort(1025).ToString())
+            .UseSetting("Email:Security", "None")
+            .UseSetting("Email:From", "shop@example.com")
             .UseSetting("Email:SiteAddress", "https://react.example")
+            .UseSetting("Email:Interval", "00:00:00.2")
             .UseSetting("Shop:GuestOrdersPerHour", "1000")
             .ConfigureTestServices(services => services.AddLocalFileStorage(UploadPath)));
+        // Both apps run, as in docker-compose.yml, also in tests that only use one of them.
+        _ = Api.Server;
     }
 
     /// <summary>What ShopProject.DbMigrator does, over a direct connection like in production.</summary>

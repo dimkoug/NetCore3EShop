@@ -10,21 +10,22 @@ is divided, how a request travels through it, and why it is built this way. How 
 flowchart LR
     customer([Customer]) --> frontend[frontend<br/>React on nginx]
     owner([Owner or customer]) --> web[web<br/>ShopProject.MVC]
-    frontend -->|/api| api[api<br/>ShopProject.Api]
-    frontend -->|pictures| web
+    frontend -->|/api and pictures| api[api<br/>ShopProject.Api]
     web --> pgbouncer[pgbouncer]
     api --> pgbouncer
     pgbouncer --> db[(db<br/>PostgreSQL 19)]
     db -.->|new orders| web
+    db -.->|new orders| api
     migrator[migrator<br/>ShopProject.DbMigrator] --> db
     web --- uploads[/uploads volume/]
+    api --- uploads
 ```
 
 | Container | Task |
 |---|---|
-| `frontend` | The React shop: static files on nginx, which forwards `/api` to `api` and pictures to `web`. One address for the browser, so no CORS. |
+| `frontend` | The React shop: static files on nginx, which forwards `/api` and the pictures to `api`. One address for the browser, so no CORS. |
 | `web` | The MVC shop and the management area, rendered on the server. Stores uploaded files in a volume. |
-| `api` | REST API: catalogue, carts, accounts, orders and tags. |
+| `api` | REST API for the shop and its management, pictures, live messages about new orders. Sends all emails. |
 | `pgbouncer` | Shares a small number of database connections between all requests. |
 | `db` | PostgreSQL. |
 | `migrator` | Updates the schema, creates roles, the owner account and demo data, then exits. `web` and `api` wait for it. |
@@ -193,21 +194,27 @@ The MVC shop calls it from the cookie events in `Program.cs`, the React shop thr
 sequenceDiagram
     participant S as CheckoutService<br/>(api or web)
     participant D as PostgreSQL
-    participant B as OrderBroadcaster<br/>(web)
+    participant B as OrderBroadcaster<br/>(web and api)
     actor O as Owners in the<br/>management area
     S->>D: NOTIFY order_placed, through PgBouncer
     D-->>B: LISTEN, over a direct connection
-    B-->>O: SignalR, /hubs/orders
+    B-->>O: SignalR, /hubs/orders (web) or /api/hubs/orders (api)
 ```
 
-Orders arrive in two programs, but owners are connected to one of them. PostgreSQL passes the message on, so no separate
-message server is needed. Three consequences:
+Orders arrive in two programs, and owners are connected to either. PostgreSQL passes the message on to both, so no
+separate message server is needed. Three consequences:
 
-- `web` needs a second connection string, `Notifications`, straight to PostgreSQL. Listening holds a connection open,
-  which transaction mode does not allow.
+- `web` and `api` need a second connection string, `Notifications`, straight to PostgreSQL. Listening holds a connection
+  open, which transaction mode does not allow.
 - The order is saved first. If announcing it fails, that is logged and the customer notices nothing.
 - A notification is a convenience, not a record. Orders placed while `web` or an owner is disconnected are not announced
   later; the order list has them all. The connections are restored by themselves within seconds.
+
+The hub of the API sends `OrderPlaced` with `{"orderId", "customerName", "total"}`. A browser cannot send headers with a
+WebSocket, so the hub, and nothing else, also takes the access token from the query (`access_token`). Addresses end up in
+logs: nginx logs nothing for `/api/hubs/`, and the API keeps the request log of ASP.NET at `Warning`. A connection closes
+when its access token expires, and the app connects again with a new one. So a sign-in that was ended can still listen
+for up to an hour on a connection that was already open.
 
 ### Searching products
 
@@ -249,9 +256,9 @@ The owner's lists of orders and customers have pages, newest first, and a search
 ## Emails
 
 `IEmailOutbox` stores an email in the same transaction as the change it belongs to, so there is no order without its
-confirmation and no confirmation without an order. `EmailWorker` in the MVC shop sends the messages of both apps over SMTP
-and deletes them afterwards. When that fails it tries again for more than a day. An email can arrive twice if the shop
-stops at the wrong moment, but is not lost.
+confirmation and no confirmation without an order. `EmailWorker` in the API sends the messages of both apps over SMTP
+and deletes them afterwards; while the API is not running they wait. When sending fails it tries again for more than a
+day. An email can arrive twice if the API stops at the wrong moment, but is not lost.
 
 ## Security
 
@@ -262,7 +269,8 @@ stops at the wrong moment, but is not lost.
   details. This is set once in `CrudController` and once in `ManageController`.
 - **Uploads** get a generated name, and only picture, PDF and office files are accepted, because the web server
   publishes that folder. Through the API only pictures whose content fits their type are accepted, and a picture field
-  only takes the name of a stored file.
+  only takes the name of a stored file. The API serves them without a sign-in (`PublicFiles`), only with the content type
+  of a file that can be uploaded and with `nosniff`; SVG only for the shop's own pictures.
 - **Forms** carry an antiforgery token. Known exception: adding to and removing from the cart are plain links.
 - **Notifications** name customers, so only owners can connect to the hub.
 - **Carts in the API** are protected by their random id alone; whoever has it can see and change that cart.
