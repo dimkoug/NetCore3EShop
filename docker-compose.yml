@@ -16,6 +16,11 @@ x-email: &email
   # Messages are written by "web" and "api" and sent by "web". Without a mail server of your own they go to "mailpit".
   Email__Host: ${SMTP_HOST:-mailpit}
 
+x-runtime: &runtime
+  # .NET 11.0.1 crashed (signal 11) in the thread that optimizes code again while the app runs. Without tiered compilation
+  # there is no such thread; starting takes a little longer. Try without this after an update of .NET.
+  DOTNET_TieredCompilation: 0
+
 x-crash-dumps: &crash-dumps
   # When .NET itself crashes, it leaves a dump and a readable report in the volume "crash-dumps". They can contain
   # personal details and passwords from memory.
@@ -84,7 +89,7 @@ services:
     # Also names its crash dumps.
     hostname: web
     environment:
-      <<: [*app-connection, *email, *crash-dumps]
+      <<: [*app-connection, *email, *runtime, *crash-dumps]
       Email__Port: ${SMTP_PORT:-1025}
       Email__Security: ${SMTP_SECURITY:-None}
       Email__User: ${SMTP_USER:-}
@@ -118,7 +123,7 @@ services:
       args: { PROJECT: ShopProject.Api }
     hostname: api
     environment:
-      <<: [*app-connection, *email, *crash-dumps]
+      <<: [*app-connection, *email, *runtime, *crash-dumps]
       # Links in its emails lead to the React shop.
       Email__SiteAddress: ${FRONTEND_ADDRESS:-http://localhost:${FRONTEND_PORT:-5082}}
     ports:
@@ -167,6 +172,7 @@ services:
       context: ./backend
       dockerfile: tests/Dockerfile
     environment:
+      <<: *runtime
       TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
     extra_hosts:
       - "host.docker.internal:host-gateway"

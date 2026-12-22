@@ -24,6 +24,8 @@
 
 ## Operations
 
-- [ ] Find out why the .NET apps sometimes crash without a message: `web` once with exit code 139 after an owner signed
-      in, `api` once a second after its first requests. Docker restarted both. Not reproduced in about 100 fresh starts.
-      The next crash leaves a dump: see "After a crash" in the README
+- [ ] See whether the .NET apps still crash (exit code 139). The dump of 2026-12-22 shows a fault inside .NET 11.0.1: the
+      background thread of tiered compilation was inlining a method (`CEEInfo::getArgType`,
+      `ClassLoader::LoadTypeDefOrRefThrowing`). `DOTNET_TieredCompilation=0` in `docker-compose.yml` removes that thread,
+      but it is not proven to cure the fault. Report it to dotnet/runtime if it returns, and try without the setting
+      after an update of .NET
