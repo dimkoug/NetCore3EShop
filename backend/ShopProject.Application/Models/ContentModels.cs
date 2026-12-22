@@ -18,6 +18,7 @@ public class AppointmentModel : IModel
 public class BannerModel : IModel
 {
     public int Id { get; set; }
+    [EnumDataType(typeof(LocationType))]
     public LocationType Location { get; set; }
     public string? Url { get; set; }
     public int Order { get; set; }

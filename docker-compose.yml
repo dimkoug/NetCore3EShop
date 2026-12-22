@@ -129,6 +129,7 @@ services:
     ports:
       - "127.0.0.1:${API_PORT:-5081}:8080"
     volumes:
+      - uploads:/app/wwwroot/uploaded_files
       - api-keys:/home/app/.aspnet/DataProtection-Keys
       - crash-dumps:/dumps
     depends_on:

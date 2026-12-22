@@ -25,9 +25,14 @@ public class Program
 
         services.AddEmail(builder.Configuration.GetSection("Email").Get<EmailSettings>());
 
+        services.AddLocalFileStorage(Path.Combine(builder.Environment.ContentRootPath, "wwwroot", "uploaded_files"));
+
         services.AddControllers(options =>
         {
             options.ReturnHttpNotAcceptable = true;
+            // Models state what is required with [Required], as in the MVC shop; only null lists are refused too.
+            options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+            options.ModelMetadataDetailsProviders.Add(new Controllers.Manage.RequiredLists());
             options.OutputFormatters.Add(new XmlDataContractSerializerOutputFormatter());
         }).AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 

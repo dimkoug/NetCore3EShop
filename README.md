@@ -105,7 +105,8 @@ docker compose up -d --build
 
 ## API
 
-Browsing, carts, registering and ordering are open to everyone; changing tags needs an owner.
+Browsing, carts, registering and ordering are open to everyone; changing tags and everything under `/api/manage` needs
+an owner.
 
 | Request | Purpose |
 |---|---|
@@ -125,6 +126,8 @@ Browsing, carts, registering and ordering are open to everyone; changing tags ne
 | `POST /api/auth/forgot-password` `{"email": "..."}`, `POST /api/auth/reset-password` `{"email", "code", "password"}` | Email a link; set the new password with the code in it |
 | `POST /api/orders` | Order a cart, as a guest or with a token. With `expectedTotal`, only at that price. |
 | `/api/tags` | Read, and for owners create, change and delete |
+| `GET`, `POST /api/manage/{section}`, `GET`, `PUT`, `DELETE /api/manage/{section}/{id}` | What the management area of the MVC shop edits, 50 per page (`?page=`; `?q=` searches products and orders). Sections such as `products`, `shop-categories` or `blog-posts`; further actions are next to them in `Controllers/Manage`. Customers can only be read and changed. |
+| `POST /api/manage/uploads` (form field `file`) | A picture (JPG, PNG, GIF, WebP, AVIF, at most 10 MB) for those items; answers with its `name` and `url` |
 
 Cart requests need no token, but with one they include the offers for that customer. Send the token as `Authorization: Bearer <accessToken>`. Refused requests answer with "problem details"; the text in
 `detail` or `errors` can be shown to the user.

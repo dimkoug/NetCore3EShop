@@ -11,8 +11,11 @@ public sealed class LocalFileStorage(string rootPath) : IFileStorage
 {
     private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".jpg", ".jpeg", ".png", ".gif", ".webp", ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".odt", ".ods"
+        ".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".odt", ".ods"
     };
+
+    public bool Exists(string name) =>
+        Path.GetFileName(name) == name && !name.Contains('\\') && File.Exists(Path.Combine(rootPath, name));
 
     public async Task<string> SaveAsync(Stream content, string originalFileName, CancellationToken ct = default)
     {

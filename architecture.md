@@ -140,6 +140,7 @@ All kinds of items share one implementation:
 `CrudController<TModel>` → `ICrudService<TModel>` → `IRepository<TEntity>` and `IEntityMapper<TEntity, TModel>`
 
 - The **controller** handles forms, uploads and redirects. Subclasses only add select lists and files.
+  The API has the same for owners in `ManageController<TModel>`, with JSON instead of forms.
 - The **service** loads, changes and saves.
 - The **mapper** translates between entity and model, and calls the entity's methods where it has rules.
 - The **repository** knows which related data belongs to an entity (`Aggregate`).
@@ -258,9 +259,10 @@ stops at the wrong moment, but is not lost.
 - **Roles:** `Owner` manages the shop, `Client` buys. Registering always gives `Client`; the owner account is created
   by the migrator from `.env`.
 - **Access:** every create, edit and delete is for owners only, as are all order pages, because orders hold personal
-  details. This is set once in `CrudController`.
+  details. This is set once in `CrudController` and once in `ManageController`.
 - **Uploads** get a generated name, and only picture, PDF and office files are accepted, because the web server
-  publishes that folder.
+  publishes that folder. Through the API only pictures whose content fits their type are accepted, and a picture field
+  only takes the name of a stored file.
 - **Forms** carry an antiforgery token. Known exception: adding to and removing from the cart are plain links.
 - **Notifications** name customers, so only owners can connect to the hub.
 - **Carts in the API** are protected by their random id alone; whoever has it can see and change that cart.

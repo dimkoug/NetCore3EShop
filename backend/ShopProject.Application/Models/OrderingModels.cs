@@ -43,7 +43,9 @@ public class OfferModel : IModel
     public bool Published { get; set; }
     public bool Deleted { get; set; }
 
+    [EnumDataType(typeof(OfferType))]
     public OfferType Type { get; set; } = OfferType.ItemDiscount;
+    [EnumDataType(typeof(DiscountKind))]
     public DiscountKind Discount { get; set; }
     [DisplayName("Percentage or amount")] public decimal Value { get; set; }
 
@@ -64,17 +66,17 @@ public class OfferModel : IModel
 
     [DisplayName("Minimum number of products")] public int MinQuantity { get; set; }
     [DisplayName("Minimum spend")] public decimal MinSpend { get; set; }
-    [DisplayName("Way of delivery")] public DeliveryMethod? Delivery { get; set; }
+    [DisplayName("Way of delivery"), EnumDataType(typeof(DeliveryMethod))] public DeliveryMethod? Delivery { get; set; }
 
-    [DisplayName("For")] public OfferAudience Audience { get; set; }
+    [DisplayName("For"), EnumDataType(typeof(OfferAudience))] public OfferAudience Audience { get; set; }
     [DisplayName("Customer group")] public string? Group { get; set; }
     [DisplayName("Hours without a change")] public int IdleHours { get; set; }
 
-    [DisplayName("Activated")] public OfferActivation Activation { get; set; }
+    [DisplayName("Activated"), EnumDataType(typeof(OfferActivation))] public OfferActivation Activation { get; set; }
     [DisplayName("Coupon code")] public string? Code { get; set; }
     [DisplayName("Customers")] public List<int> CustomerIds { get; set; } = [];
     [DisplayName("Points it costs")] public int PointsCost { get; set; }
-    [DisplayName("Payment method")] public PaymentMethod? Payment { get; set; }
+    [DisplayName("Payment method"), EnumDataType(typeof(PaymentMethod))] public PaymentMethod? Payment { get; set; }
     [DisplayName("Uses per customer")] public int? UsesPerCustomer { get; set; }
     [DisplayName("Uses in total")] public int? MaxUses { get; set; }
 

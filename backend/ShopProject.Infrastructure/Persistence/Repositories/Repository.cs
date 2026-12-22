@@ -31,8 +31,8 @@ internal class Repository<T>(ApplicationDbContext context) : IRepository<T> wher
     public async Task<(List<T> Items, int TotalCount)> PageAsync(int page, int pageSize, CancellationToken ct = default)
     {
         var total = await context.Set<T>().CountAsync(ct);
-        var items = await Aggregate.AsNoTrackingWithIdentityResolution()
-            .OrderBy(e => e.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var items = await ListQueries.TakePageAsync(
+            Aggregate.AsNoTrackingWithIdentityResolution().OrderBy(e => e.Id), page, pageSize, ct);
         return (items, total);
     }
 

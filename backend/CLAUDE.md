@@ -9,7 +9,7 @@ Dependencies point inwards: `MVC`, `Api`, `DbMigrator` → `Infrastructure` → 
 | Queries, mapping, migrations | `Infrastructure/Persistence`; controllers never query the database |
 | Conflicts that PostgreSQL finds | `EfUnitOfWork` turns them into a `DomainException` |
 
-- Most content needs no service of its own: `CrudService`, `CrudController`, one `AddCrud` line.
+- Most content needs no service of its own: `CrudService`, `CrudController`, `ManageController` (API), one `AddCrud` line.
 - Category tree: write `ParentId`, read `ShopCategoryClosure`. Triggers keep it up to date and also refuse circles and
   products outside the lowest categories (migration `CategoryClosure`).
 - PgBouncer runs in transaction mode: nothing may depend on a database session outside a transaction.

@@ -86,7 +86,8 @@ public sealed class ShopFixture : IAsyncLifetime
             .UseSetting("ConnectionStrings:DefaultContext", pooled)
             .UseSetting("Email:Host", "sent-by-the-mvc-shop")
             .UseSetting("Email:SiteAddress", "https://react.example")
-            .UseSetting("Shop:GuestOrdersPerHour", "1000"));
+            .UseSetting("Shop:GuestOrdersPerHour", "1000")
+            .ConfigureTestServices(services => services.AddLocalFileStorage(UploadPath)));
     }
 
     /// <summary>What ShopProject.DbMigrator does, over a direct connection like in production.</summary>
