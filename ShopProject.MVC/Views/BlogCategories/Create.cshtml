@@ -1,4 +1,4 @@
-﻿@model BlogCategory
+﻿@model BlogCategoryModel
 @*
     For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
 *@
@@ -30,9 +30,8 @@
             </div>
             <div class="form-row">
                 <div class="col">
-                    <label asp-for="file"></label>
-                    <input asp-for="file" class="form-control">
-                    <span asp-validation-for="file" class="text-danger"></span>
+                    <label for="file">Hero</label>
+                    <input type="file" id="file" name="file" class="form-control">
                 </div>
             </div>
             <div class="form-row">

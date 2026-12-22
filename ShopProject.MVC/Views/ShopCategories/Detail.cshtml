@@ -1,4 +1,4 @@
-﻿@model ShopCategory 
+﻿@model ShopCategoryModel 
 @*
     For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
 *@
@@ -11,20 +11,20 @@
     </div>
 </div>
 
-@if (Model.CategoryFeatures.Count > 0)
+@if (Model.Features.Count > 0)
 {
 <div class="row">
     <div class="col-12">
         <form method="get">
             <div class="form-row">
                 <div class="col">
-                    @foreach (var item in Model.CategoryFeatures)
+                    @foreach (var item in Model.Features)
                     {
 
-                        if (item.ProductFeature.FeatureAttributes.Count > 0)
+                        if (item.Attributes.Count > 0)
                         {
-                            <div>@item.ProductFeature.Title</div>
-                            @foreach (var feat in item.ProductFeature.FeatureAttributes)
+                            <div>@item.Title</div>
+                            @foreach (var feat in item.Attributes)
                             {
 
 
@@ -70,7 +70,7 @@
 <div class="row">
 
     <div class="col-12">
-        @if (Model.ProductShopCategories != null && Model.ProductShopCategories.Count > 0)
+        @if (Model.Products != null && Model.Products.Count > 0)
         {
             
             <div class="row">
@@ -81,18 +81,18 @@
             <div class="row">
 
 
-                    @foreach (var item in Model.ProductShopCategories)
+                    @foreach (var item in Model.Products)
                     {
                         <div class="col-md-4">
                             <div class="card mb-4 box-shadow">
-                                <img class="card-img-top" src="https://via.placeholder.com/300" alt="Card image cap">
+                                <img class="card-img-top" src="~/images/placeholder.svg" alt="Card image cap">
                                 <div class="card-body">
-                                    <p class="card-text"><a asp-controller="products" asp-action="details" asp-route-id="@item.Product.Id">@item.Product.Title</a></p>
-                                    <p class="card-text"><a asp-controller="brands" asp-action="details" asp-route-id="@item.Product.BrandId">@item.Product.Brand.Title</a></p>
-                                    <p class="card-text">@item.Product.Price.ToString("C")</p>
+                                    <p class="card-text"><a asp-controller="products" asp-action="details" asp-route-id="@item.Id">@item.Title</a></p>
+                                    <p class="card-text"><a asp-controller="brands" asp-action="details" asp-route-id="@item.BrandId">@item.BrandTitle</a></p>
+                                    <p class="card-text">@item.Price.ToString("C")</p>
                                     <div class="d-flex justify-content-between align-items-center">
                                         <div class="btn-group">
-                                            <a asp-controller="ShoppingCart" asp-action="AddToShoppingCart" asp-route-productId="@item.Product.Id" asp-route-p="1"><i class="fa fa-shopping-cart" aria-hidden="true"></i></a>
+                                            <a asp-controller="ShoppingCart" asp-action="AddToShoppingCart" asp-route-productId="@item.Id" asp-route-p="1"><i class="fa fa-shopping-cart" aria-hidden="true"></i></a>
                                         </div>
                                     </div>
                                 </div>

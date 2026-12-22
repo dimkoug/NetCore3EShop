@@ -1,4 +1,4 @@
-﻿@model ShoppingCartVm
+﻿@model CartModel
 @*
     For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
 *@
@@ -26,19 +26,19 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach (var line in Model.ShoppingCart.ShoppingCartItems)
+                @foreach (var line in Model.Lines)
                 {
                     <tr>
                         <td class="text-left">@line.ProductId</td>
-                        <td class="text-left">@line.Product.Title</td>
+                        <td class="text-left">@line.Title</td>
                         <td class="text-center">
                             @line.Quantity
                             <a asp-controller="ShoppingCart" asp-action="AddToShoppingCart" asp-route-productId="@line.ProductId">Add</a>
                             <a asp-controller="ShoppingCart" asp-action="RemoveFromShoppingCart" asp-route-productId="@line.ProductId">Remove</a>
                         </td>
-                        <td class="text-right">@line.Product.Price.ToString("c")</td>
+                        <td class="text-right">@line.Price.ToString("c")</td>
                         <td class="text-right">
-                            @((line.Product.Price * line.Quantity).ToString("c"))
+                            @line.Subtotal.ToString("c")
                         </td>
                     </tr>
                 }
@@ -49,7 +49,7 @@
                         Total
                     </td>
                     <td class="text-right">
-                        @Model.ShoppingCartTotal.ToString("c")
+                        @Model.Total.ToString("c")
                     </td>
                 </tr>
             </tfoot>
@@ -60,7 +60,7 @@
 
 <div class="row">
     <div class="col-lg-12">
-        @if (Model.ShoppingCart.ShoppingCartItems.Count() > 0)
+        @if (Model.Lines.Count > 0)
         {
             <a asp-controller="Checkout" asp-action="Create" class="btn btn-primary float-right">Order</a>
         }

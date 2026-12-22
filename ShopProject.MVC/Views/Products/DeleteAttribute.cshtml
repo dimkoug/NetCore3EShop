@@ -1,4 +1,4 @@
-﻿@model ProductAttribute
+﻿@model ProductAttributeModel
 
 @{
     ViewData["Title"] = "Delete";
@@ -9,22 +9,22 @@
 <div>
     <dl class="row">
         <dt class="col-sm-2">
-            @Html.DisplayNameFor(model => model.Products)
-        </d
-        <dd class="col-sm-10">
-            @Html.DisplayFor(model => model.Products)
-        </dd>
-        <dt class="col-sm-2">
-            @Html.DisplayNameFor(model => model.FeatureAttributes)
+            @Html.DisplayNameFor(model => model.ProductTitle)
         </dt>
         <dd class="col-sm-10">
-            @Html.DisplayFor(model => model.FeatureAttributes)
+            @Html.DisplayFor(model => model.ProductTitle)
+        </dd>
+        <dt class="col-sm-2">
+            @Html.DisplayNameFor(model => model.Title)
+        </dt>
+        <dd class="col-sm-10">
+            @Html.DisplayFor(model => model.Title)
         </dd>
     </dl>
 
     <form asp-action="DeleteAttribute">
-        <input type="hidden" asp-for="FeatureAttributesId" />
-        <input type="hidden" asp-for="ProductsId" />
+        <input type="hidden" asp-for="FeatureAttributeId" />
+        <input type="hidden" asp-for="ProductId" />
         <input type="submit" value="Delete" class="btn btn-danger" /> |
         <a class="btn btn-light" asp-action="Index">Back</a>
     </form>

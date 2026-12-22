@@ -1,12 +1,12 @@
-﻿@model ShoppingCartVm
+﻿@model CartModel
 
-@if (Model.ShoppingCart.ShoppingCartItems.Count > 0)
+@if (Model.Lines.Count > 0)
 {
     <li class="nav-item">
         <a class="nav-link text-dark" asp-controller="shoppingcart" asp-action="index">
             <i class="fa fa-shopping-cart" aria-hidden="true"></i>
             <span id="cart-status">
-                @Model.ShoppingCart.ShoppingCartItems.Count
+                @Model.Lines.Count
             </span>
         </a>
     </li>

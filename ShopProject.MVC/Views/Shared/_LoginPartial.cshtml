@@ -9,9 +9,12 @@
         <li class="nav-item">
             <a id="manage" class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Manage/Index" title="Manage">Hello @UserManager.GetUserName(User)!</a>
         </li>
-        <li class="nav-item">
-            <a class="nav-link text-dark" asp-controller="cms" asp-action="index">E-shop CMS</a>
-        </li>
+        @if (User.IsInRole(Roles.Owner))
+        {
+            <li class="nav-item">
+                <a class="nav-link text-dark" asp-controller="cms" asp-action="index">E-shop CMS</a>
+            </li>
+        }
     }
     else
     {

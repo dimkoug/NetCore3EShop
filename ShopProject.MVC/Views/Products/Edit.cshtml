@@ -1,4 +1,4 @@
-﻿@model Product
+﻿@model ProductModel
 @*
     For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
 *@
@@ -11,6 +11,8 @@
     <div class="col">
         <form asp-action="Edit" method="post" enctype="multipart/form-data">
             <input type="hidden" asp-for="Id" />
+            <input type="hidden" asp-for="Order" />
+            <input type="hidden" asp-for="Featured" />
             <div asp-validation-summary="All" class="text-danger"></div>
             <div class="form-row">
                 <div class="col">
@@ -30,9 +32,8 @@
             </div>
             <div class="form-row">
                 <div class="col">
-                    <label asp-for="file"></label>
-                    <input asp-for="file" class="form-control">
-                    <span asp-validation-for="file" class="text-danger"></span>
+                    <label for="file">Hero</label>
+                    <input type="file" id="file" name="file" class="form-control">
                 </div>
             </div>
             <div class="form-row">
@@ -62,9 +63,8 @@
             </div>
             <div class="form-row">
                 <div class="col">
-                    <label asp-for="files"></label>
-                    <input asp-for="files" class="form-control">
-                    <span asp-validation-for="files" class="text-danger"></span>
+                    <label for="files">Pictures</label>
+                    <input type="file" multiple id="files" name="files" class="form-control">
                 </div>
             </div>
             <div class="row">
@@ -77,12 +77,12 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var item in Model.ProductMediaList)
+                            @foreach (var item in Model.Media)
                             {
                                 <tr>
-                                    <td><img src="~/uploaded_files/@Html.DisplayFor(modelItem => item.Media.MediaPath)" style="width:100%" /></td>
+                                    <td><img src="~/uploaded_files/@Html.DisplayFor(modelItem => item.MediaPath)" style="width:100%" /></td>
                                     <td>
-                                        <a asp-controller="Documents" asp-action="Delete" asp-route-id="@item.Media.Id" class="btn btn-danger">Delete</a>
+                                        <a asp-controller="Media" asp-action="Delete" asp-route-id="@item.Id" class="btn btn-danger">Delete</a>
                                     </td>
                                 </tr>
                             }
@@ -106,13 +106,13 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var item in Model.ProductAttributes)
+                            @foreach (var item in Model.Attributes)
                             {
                                 <tr>
-                                    <td>@item.FeatureAttributes.Feature.Title</td>
-                                    <td>@item.FeatureAttributes.Title</td>
+                                    <td>@item.FeatureTitle</td>
+                                    <td>@item.Title</td>
                                     <td>
-                                        <a asp-action="DeleteAttribute" asp-route-productId="@item.ProductsId" asp-route-featureAttributeId="@item.FeatureAttributesId" class="btn btn-danger">Delete</a>
+                                        <a asp-action="DeleteAttribute" asp-route-productId="@item.ProductId" asp-route-featureAttributeId="@item.FeatureAttributeId" class="btn btn-danger">Delete</a>
                                     </td>
                                 </tr>
                             }
@@ -152,7 +152,7 @@
             </div>
             <div class="form-row">
                 <div class="col">
-                    <a asp-action="delete" asp-route-id="Id" class="btn btn-danger">Delete</a>
+                    <a asp-action="delete" asp-route-id="@Model.Id" class="btn btn-danger">Delete</a>
                     <input type="submit" class="btn btn-primary" name="new" value="Save and add New" />
                     <input type="submit" class="btn btn-primary" name="continue" value="Save and continue editing" />
                     <input type="submit" class="btn btn-primary" value="Save" />

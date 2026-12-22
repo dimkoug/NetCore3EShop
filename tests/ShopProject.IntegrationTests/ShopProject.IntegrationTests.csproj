@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\ShopProject.MVC\ShopProject.MVC.csproj" />
+    <ProjectReference Include="..\..\ShopProject.Api\ShopProject.Api.csproj" />
+  </ItemGroup>
+</Project>

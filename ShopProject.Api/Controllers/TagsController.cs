@@ -1,150 +1,66 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
-using System.Threading.Tasks;
-using AutoMapper;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.JsonPatch;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.JsonPatch.SystemTextJson;
 using Microsoft.AspNetCore.Mvc;
-using ShopProject.Domain.Helpers;
-using ShopProject.Domain.Interfaces;
-using ShopProject.Domain.Models;
-using ShopProject.Domain.ResourceParameters;
+using ShopProject.Application.Common;
+using ShopProject.Application.Models;
 
-namespace ShopProject.Api.Controllers
+namespace ShopProject.Api.Controllers;
+
+/// <summary>Everyone can read tags; only shop owners can change them.</summary>
+[ApiController, Route("api/tags"), Authorize(Roles = Roles.Owner)]
+public class TagsController(ICrudService<TagModel> tags) : ControllerBase
 {
-    [Route("api/tags")]
-    [ApiController]
-    public class TagsController : ControllerBase
+    private const int MaxPageSize = 20;
+
+    [HttpGet(Name = "GetTags"), HttpHead, AllowAnonymous]
+    public async Task<ActionResult<List<TagModel>>> GetPage(int pageNumber = 1, int pageSize = 10)
     {
-        private readonly ITagService _tagsService;
-        private readonly IMapper _mapper;
-
-        public TagsController(ITagService tagsService, IMapper mapper)
+        var page = await tags.GetPageAsync(pageNumber, Math.Min(pageSize, MaxPageSize));
+        Response.Headers["X-Pagination"] = JsonSerializer.Serialize(new
         {
-            _tagsService = tagsService ?? throw new ArgumentNullException(nameof(tagsService));
-            _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
-        }
+            totalCount = page.TotalCount,
+            pageSize = page.PageSize,
+            currentPage = page.Page,
+            totalPages = page.TotalPages,
+            previousLink = page.HasPrevious ? PageLink(page.Page - 1) : null,
+            nextLink = page.HasNext ? PageLink(page.Page + 1) : null
+        });
+        return page.Items.ToList();
 
-
-        [HttpGet(Name = "GetTags")]
-        [HttpHead]
-        public async Task<IActionResult> onGet([FromQuery] TagsResourceParameters parameters)
-        {
-            var data = await _tagsService.GetAll(parameters);
-            var previousLink = data.HasPrevious ? CreateTagsResourceUri(parameters, ResourceUriType.PreviousPage) : null;
-            var nextLink = data.HasNext ? CreateTagsResourceUri(parameters, ResourceUriType.NextPage) : null;
-
-            var paginationMetadata = new
-            {
-                totalCount = data.TotalCount,
-                pageSize = data.PageSize,
-                currentPage = data.CurrentPage,
-                totalPages = data.TotalPages,
-                previousLink,
-                nextLink
-            };
-            Response.Headers.Add("X-Pagination", JsonSerializer.Serialize(paginationMetadata));
-
-            return Ok(data);
-        }
-
-        [HttpGet("{Id:int}", Name = "GetTag")]
-        public async Task<IActionResult> onGet(int Id)
-        {
-
-
-            var data = await _tagsService.Get(Id);
-            if (data == null)
-            {
-                return NotFound();
-            }
-            return Ok(data);
-        }
-
-        [HttpPost]
-        public async Task<IActionResult> onPost(Tag tag)
-        {
-
-            Tag created = await _tagsService.Add(tag);
-            return CreatedAtRoute("GetTag", new { Id = created.Id }, created);
-        }
-
-        [HttpPut("{Id:int}")]
-        public async Task<IActionResult> onPut(int Id, Tag tag)
-        {
-
-            var data = await _tagsService.Get(Id);
-            if (data == null)
-            {
-                return NotFound();
-            }
-
-            Tag updated = await _tagsService.Update(tag);
-            return CreatedAtRoute("GetTag", new { Id = updated.Id }, updated);
-        }
-
-        [HttpPatch("{Id:int}")]
-        public async Task<IActionResult> onPatch(int Id, JsonPatchDocument<Tag> tag)
-        {
-
-            var data = await _tagsService.Get(Id);
-            if (data == null)
-            {
-                return NotFound();
-            }
-
-            tag.ApplyTo(data);
-            Tag updated = await _tagsService.Update(data);
-            return CreatedAtRoute("GetTag", new { Id = updated.Id }, updated);
-        }
-
-
-        [HttpDelete("{Id:int}")]
-        public async Task<IActionResult> onDelete(int Id, Tag tag)
-        {
-
-            await _tagsService.Remove(Id);
-            return NoContent();
-        }
-
-        private string CreateTagsResourceUri(TagsResourceParameters parameters, ResourceUriType type)
-        {
-            switch (type)
-            {
-                case ResourceUriType.PreviousPage:
-                    return Url.Link("GetTags",
-                        new
-                        {
-                            pageNumber = parameters.PageNumber - 1,
-                            pageSize = parameters.PageSize
-
-
-                        }
-                    );
-                case ResourceUriType.NextPage:
-                    return Url.Link("GetTags",
-                        new
-                        {
-                            pageNumber = parameters.PageNumber + 1,
-                            pageSize = parameters.PageSize
-
-
-                        }
-                    );
-                default:
-                    return Url.Link("GetTags",
-                        new
-                        {
-                            pageNumber = parameters.PageNumber,
-                            pageSize = parameters.PageSize
-
-
-                        }
-                    );
-
-            }
-        }
+        string? PageLink(int number) => Url.Link("GetTags", new { pageNumber = number, pageSize = page.PageSize });
     }
+
+    [HttpGet("{id:int}", Name = "GetTag"), AllowAnonymous]
+    public async Task<ActionResult<TagModel>> Get(int id) =>
+        await tags.GetAsync(id) is { } tag ? tag : NotFound();
+
+    [HttpPost]
+    public async Task<ActionResult<TagModel>> Post(TagModel tag)
+    {
+        tag.Id = await tags.AddAsync(tag);
+        return CreatedAtRoute("GetTag", new { id = tag.Id }, tag);
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<ActionResult<TagModel>> Put(int id, TagModel tag)
+    {
+        tag.Id = id;
+        return await tags.UpdateAsync(tag) ? tag : NotFound();
+    }
+
+    [HttpPatch("{id:int}")]
+    public async Task<ActionResult<TagModel>> Patch(int id, JsonPatchDocument<TagModel> patch)
+    {
+        if (await tags.GetAsync(id) is not { } tag) return NotFound();
+
+        patch.ApplyTo(tag, error => ModelState.AddModelError(error.Operation?.path ?? "", error.ErrorMessage));
+        if (!ModelState.IsValid || !TryValidateModel(tag)) return ValidationProblem(ModelState);
+
+        tag.Id = id;
+        return await tags.UpdateAsync(tag) ? tag : NotFound();
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id) => await tags.RemoveAsync(id) ? NoContent() : NotFound();
 }

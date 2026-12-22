@@ -1,0 +1,8 @@
+**/bin
+**/obj
+**/.vs
+.git
+.env
+tests
+docs
+ShopProject.MVC/wwwroot/uploaded_files/*

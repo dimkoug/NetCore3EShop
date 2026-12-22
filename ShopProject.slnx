@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/ShopProject.Application.Tests/ShopProject.Application.Tests.csproj" />
+    <Project Path="tests/ShopProject.Domain.Tests/ShopProject.Domain.Tests.csproj" />
+    <Project Path="tests/ShopProject.IntegrationTests/ShopProject.IntegrationTests.csproj" />
+  </Folder>
+  <Project Path="ShopProject.Api/ShopProject.Api.csproj" />
+  <Project Path="ShopProject.Application/ShopProject.Application.csproj" />
+  <Project Path="ShopProject.DbMigrator/ShopProject.DbMigrator.csproj" />
+  <Project Path="ShopProject.Domain/ShopProject.Domain.csproj" />
+  <Project Path="ShopProject.Infrastructure/ShopProject.Infrastructure.csproj" />
+  <Project Path="ShopProject.MVC/ShopProject.MVC.csproj" />
+</Solution>

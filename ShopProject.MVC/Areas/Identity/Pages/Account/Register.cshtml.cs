@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
-using ShopProject.MVC.Utilities;
+using ShopProject.Application.Common;
 
 namespace ShopProject.MVC.Areas.Identity.Pages.Account
 {
@@ -21,7 +21,6 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
     public class RegisterModel : PageModel
     {
         private readonly SignInManager<IdentityUser> _signInManager;
-        private readonly RoleManager<IdentityRole> _roleManager;
         private readonly UserManager<IdentityUser> _userManager;
         private readonly ILogger<RegisterModel> _logger;
         private readonly IEmailSender _emailSender;
@@ -29,7 +28,6 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
         public RegisterModel(
             UserManager<IdentityUser> userManager,
             SignInManager<IdentityUser> signInManager,
-            RoleManager<IdentityRole> roleManager,
             ILogger<RegisterModel> logger,
             IEmailSender emailSender)
         {
@@ -37,13 +35,10 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
             _signInManager = signInManager;
             _logger = logger;
             _emailSender = emailSender;
-            _roleManager = roleManager;
         }
 
         [BindProperty]
         public InputModel Input { get; set; }
-
-        public int ProfileType { get; set; }
 
         public string ReturnUrl { get; set; }
 
@@ -66,14 +61,11 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
             [Display(Name = "Confirm password")]
             [Compare("Password", ErrorMessage = "The password and confirmation password do not match.")]
             public string ConfirmPassword { get; set; }
-
-            public int ProfileType { get; set; }
         }
 
-        public async Task OnGetAsync(string returnUrl = null, [FromQuery(Name = "profiletype")] int profiletype = 2)
+        public async Task OnGetAsync(string returnUrl = null)
         {
             ReturnUrl = returnUrl;
-            ProfileType = profiletype;
             ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
         }
 
@@ -88,26 +80,9 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
                 if (result.Succeeded)
                 {
                     _logger.LogInformation("User created a new account with password.");
-                    if (!await _roleManager.RoleExistsAsync(Roles.Client))
-                    {
-                        await _roleManager.CreateAsync(new IdentityRole(Roles.Client));
-                    }
+                    // Owner accounts control the shop, so they are never handed out by self-registration.
+                    await _userManager.AddToRoleAsync(user, Roles.Client);
 
-                    if (!await _roleManager.RoleExistsAsync(Roles.Owner))
-                    {
-                        await _roleManager.CreateAsync(new IdentityRole(Roles.Owner));
-                    }
-
-
-                    if (Input.ProfileType == 1)
-                    {
-                        await _userManager.AddToRoleAsync(user, Roles.Owner);
-
-                    }
-                    if (Input.ProfileType == 2)
-                    {
-                        await _userManager.AddToRoleAsync(user, Roles.Client);
-                    }
                     var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
                     code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
                     var callbackUrl = Url.Page(

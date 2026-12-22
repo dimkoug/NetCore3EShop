@@ -1,4 +1,4 @@
-﻿@model Banner
+﻿@model BannerModel
 @*
     For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
 *@
@@ -11,11 +11,12 @@
     <div class="col">
         <form asp-action="Edit" method="post" enctype="multipart/form-data">
             <input type="hidden" asp-for="Id" />
+            <input type="hidden" asp-for="Order" />
             <div asp-validation-summary="All" class="text-danger"></div>
             <div class="form-row">
                 <div class="col">
                     <select asp-for="Location" asp-items="Html.GetEnumSelectList<LocationType>()" class="form-control">
-                        <option selected="selected" value="">Please select</option>
+                        <option value="">Please select</option>
                     </select>
                     <span asp-validation-for="Location" class="text-danger"></span>
                 </div>
@@ -36,9 +37,8 @@
             </div>
             <div class="form-row">
                 <div class="col">
-                    <label asp-for="file"></label>
-                    <input asp-for="file" class="form-control">
-                    <span asp-validation-for="file" class="text-danger"></span>
+                    <label for="file">Banner</label>
+                    <input type="file" id="file" name="file" class="form-control">
                 </div>
             </div>
             <div class="form-row">
@@ -59,7 +59,7 @@
             </div>
             <div class="form-row">
                 <div class="col">
-                    <a asp-action="delete" asp-route-id="Id" class="btn btn-danger">Delete</a>
+                    <a asp-action="delete" asp-route-id="@Model.Id" class="btn btn-danger">Delete</a>
                     <input type="submit" name="new" class="btn btn-primary" value="Save and add New" />
                     <input type="submit" name="continue" class="btn btn-primary" value="Save and continue editing" />
                     <input type="submit" class="btn btn-primary" value="Save" />

@@ -1,4 +1,4 @@
-﻿@model Product
+﻿@model ProductModel
 
 @{
     ViewData["Title"] = "Details";
@@ -23,12 +23,12 @@
 
 <div class="row">
     <div class="col-12">
-        @if (Model.ProductAttributes != null && Model.ProductAttributes.Count > 0)
+        @if (Model.Attributes != null && Model.Attributes.Count > 0)
         {
             <div> Featured</div>
-            @foreach (var item in Model.ProductAttributes)
+            @foreach (var item in Model.Attributes)
             {
-                <div><strong>@item.FeatureAttributes.Feature.Title:</strong>@item.FeatureAttributes.Title</div>
+                <div><strong>@item.FeatureTitle:</strong>@item.Title</div>
                 <hr />
             }
 
@@ -39,12 +39,12 @@
 
     <div class="col-12">
 
-        @if (Model.ProductMediaList != null && Model.ProductMediaList.Count > 0)
+        @if (Model.Media != null && Model.Media.Count > 0)
         {
             <div class="cycle-slideshow">
-                @foreach (var item in Model.ProductMediaList)
+                @foreach (var item in Model.Media)
                 {
-                    <img src="~/uploaded_files/@item.Media.MediaPath" style="width:100%;" />
+                    <img src="~/uploaded_files/@item.MediaPath" style="width:100%;" />
                 }
             </div>
 
@@ -62,10 +62,10 @@
             {
                 <div class="col-md-4">
                     <div class="card mb-4 box-shadow">
-                        <img class="card-img-top" src="https://via.placeholder.com/300" alt="Card image cap">
+                        <img class="card-img-top" src="~/images/placeholder.svg" alt="Card image cap">
                         <div class="card-body">
                             <p class="card-text"><a asp-controller="products" asp-action="details" asp-route-id="@item.Id">@item.Title</a></p>
-                            <p class="card-text"><a asp-controller="brands" asp-action="details" asp-route-id="@item.BrandId">@item.Brand.Title</a></p>
+                            <p class="card-text"><a asp-controller="brands" asp-action="details" asp-route-id="@item.BrandId">@item.BrandTitle</a></p>
                             <p class="card-text">@item.Price.ToString("C")</p>
                             <div class="d-flex justify-content-between align-items-center">
                                 <div class="btn-group">

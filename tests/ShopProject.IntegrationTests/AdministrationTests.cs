@@ -1,0 +1,172 @@
+using System.Net;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ShopProject.IntegrationTests;
+
+public class AdministrationTests(ShopFixture shop)
+{
+    public static TheoryData<string> Sections =>
+    [
+        "Appointments", "Banners", "BlogCategories", "BlogPosts", "Brands", "EventLocations", "Events",
+        "FeatureAttributes", "Features", "Offers", "Orders", "PressReleases", "Products", "ShopCategories", "Tags"
+    ];
+
+    [Theory, MemberData(nameof(Sections))]
+    public async Task Owner_can_open_every_management_page(string section)
+    {
+        var browser = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+
+        foreach (var page in new[] { "", "/Create", "/Details/1", "/Edit/1", "/Delete/1" })
+        {
+            var response = await browser.GetAsync($"/{section}{page}");
+            Assert.True(response.StatusCode == HttpStatusCode.OK, $"/{section}{page}: {response.StatusCode}");
+        }
+    }
+
+    [Theory, MemberData(nameof(Sections))]
+    public async Task Owner_can_save_an_unchanged_edit_form(string section)
+    {
+        var browser = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+        var html = await browser.GetStringAsync($"/{section}/Edit/1");
+
+        var response = await browser.PostAsync($"/{section}/Edit/1", new FormUrlEncodedContent(HtmlForm.Fields(html)));
+
+        // Success redirects to the list; a rejected form is shown again under the same address.
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.EndsWith($"/{section}", response.RequestMessage!.RequestUri!.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task Saving_a_product_keeps_everything_the_form_does_not_show()
+    {
+        var id = await shop.QueryAsync(db => db.Products.Where(p => p.Title == "Pelagos Organic Tee").Select(p => p.Id).SingleAsync());
+        var browser = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+        var before = await Load();
+
+        var fields = HtmlForm.Fields(await browser.GetStringAsync($"/Products/Edit/{id}"));
+        await browser.PostAsync($"/Products/Edit/{id}", new FormUrlEncodedContent(fields));
+
+        var after = await Load();
+        Assert.True(after.UpdatedAt >= before.UpdatedAt);
+        Assert.Equal(
+            (before.Title, before.Price, before.Order, before.Featured, before.CreatedAt, before.Categories.Count, before.Tags.Count, before.Attributes.Count),
+            (after.Title, after.Price, after.Order, after.Featured, after.CreatedAt, after.Categories.Count, after.Tags.Count, after.Attributes.Count));
+
+        Task<Domain.Catalog.Product> Load() => shop.QueryAsync(db => db.Products.AsNoTracking()
+            .Include(p => p.Categories).Include(p => p.Tags).Include(p => p.Attributes).SingleAsync(p => p.Id == id));
+    }
+
+    [Theory]
+    [InlineData("/Cms")]
+    [InlineData("/Orders")]
+    [InlineData("/Orders/Details/1")]
+    [InlineData("/Products/Create")]
+    [InlineData("/Products/Edit/1")]
+    public async Task Clients_are_kept_out_of_management(string url)
+    {
+        var browser = await shop.SignedInBrowserAsync(ShopFixture.Client);
+
+        var response = await browser.GetAsync(url);
+
+        Assert.StartsWith("/Identity/Account/AccessDenied", response.RequestMessage!.RequestUri!.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task Clients_cannot_delete_by_posting_directly()
+    {
+        var browser = await shop.SignedInBrowserAsync(ShopFixture.Client);
+
+        await browser.SubmitAsync("/Tags/Delete/1", [], formPage: "/Checkout/Create");
+
+        Assert.True(await shop.QueryAsync(db => db.Tags.AnyAsync(t => t.Id == 1)));
+    }
+
+    [Fact]
+    public async Task Registering_always_creates_a_client()
+    {
+        var email = $"{Guid.NewGuid():N}@example.com";
+
+        await shop.Browser().SubmitAsync("/Identity/Account/Register?profiletype=1", new()
+        {
+            ["Input.Email"] = email, ["Input.Password"] = ShopFixture.Password,
+            ["Input.ConfirmPassword"] = ShopFixture.Password, ["Input.ProfileType"] = "1"
+        });
+
+        await using var scope = shop.Mvc.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var user = await users.FindByEmailAsync(email);
+        Assert.NotNull(user);
+        Assert.Equal(["Client"], await users.GetRolesAsync(user));
+    }
+
+    [Fact]
+    public async Task A_brand_with_products_cannot_be_deleted()
+    {
+        var browser = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+
+        var response = await browser.SubmitAsync("/Brands/Delete/1", []);
+
+        Assert.Contains("still used by", await response.Content.ReadAsStringAsync());
+        Assert.True(await shop.QueryAsync(db => db.Brands.AnyAsync(b => b.Id == 1)));
+    }
+
+    [Fact]
+    public async Task An_unused_tag_can_be_created_and_deleted()
+    {
+        var browser = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+        await browser.SubmitAsync("/Tags/Create", new() { ["Title"] = "Temporary" });
+        var id = await shop.QueryAsync(db => db.Tags.Where(t => t.Title == "Temporary").Select(t => t.Id).SingleAsync());
+
+        await browser.SubmitAsync($"/Tags/Delete/{id}", []);
+
+        Assert.False(await shop.QueryAsync(db => db.Tags.AnyAsync(t => t.Id == id)));
+    }
+
+    [Fact]
+    public async Task An_attribute_can_be_added_to_and_removed_from_a_product()
+    {
+        var browser = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+        var (product, red) = await shop.QueryAsync(async db => (
+            await db.Products.Where(p => p.Title == "Pelagos Runner").Select(p => p.Id).SingleAsync(),
+            await db.FeatureAttributes.Where(a => a.Title == "Red").Select(a => a.Id).SingleAsync()));
+
+        await browser.SubmitAsync($"/Products/AddProductAttribute?productId={product}", new()
+        {
+            ["ProductId"] = $"{product}", ["FeatureAttributeId"] = $"{red}"
+        });
+        Assert.True(await HasRed());
+
+        await browser.SubmitAsync($"/Products/DeleteAttribute?productId={product}&featureAttributeId={red}", []);
+        Assert.False(await HasRed());
+
+        Task<bool> HasRed() =>
+            shop.QueryAsync(db => db.Products.AnyAsync(p => p.Id == product && p.Attributes.Any(a => a.Id == red)));
+    }
+
+    [Theory]
+    [InlineData("../../evil.png", true)]
+    [InlineData("page.html", false)]
+    [InlineData("image.svg", false)]
+    public async Task Uploads_get_a_new_name_and_only_safe_types_are_kept(string fileName, bool accepted)
+    {
+        var browser = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+        var title = $"Upload {fileName}";
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent(await browser.TokenAsync("/PressReleases/Create")), "__RequestVerificationToken" },
+            { new StringContent(title), "Title" },
+            { new StringContent("text"), "Description" },
+            { new ByteArrayContent([1, 2, 3]), "file", fileName }
+        };
+
+        await browser.PostAsync("/PressReleases/Create", form);
+
+        var stored = await shop.QueryAsync(db => db.PressReleases.SingleOrDefaultAsync(p => p.Title == title));
+        Assert.Equal(accepted, stored is not null);
+        if (!accepted) return;
+        Assert.Matches("^[0-9a-f]{32}\\.png$", stored!.MediaPath!);
+        Assert.True(File.Exists(Path.Combine(shop.UploadPath, stored.MediaPath!)));
+    }
+}

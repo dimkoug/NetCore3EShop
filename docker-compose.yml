@@ -1,0 +1,98 @@
+name: netcore-eshop
+
+x-app-connection: &app-connection
+  # Through PgBouncer in transaction mode. "No Reset On Close" stops Npgsql from sending DISCARD ALL, which is
+  # PgBouncer's job here.
+  ConnectionStrings__DefaultContext: Host=pgbouncer;Port=6432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};No Reset On Close=true
+
+services:
+  db:
+    image: postgres:19
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # -h: the image's first start runs a temporary server that listens on the socket only
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.26.2-p0
+    environment:
+      DB_HOST: db
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      LISTEN_PORT: 6432
+      AUTH_TYPE: scram-sha-256
+      POOL_MODE: transaction
+      DEFAULT_POOL_SIZE: 20
+      MAX_CLIENT_CONN: 500
+      MAX_PREPARED_STATEMENTS: 200
+    ports:
+      - "127.0.0.1:${PGBOUNCER_PORT:-6432}:6432"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  migrator:
+    build:
+      context: .
+      args: { PROJECT: ShopProject.DbMigrator }
+    environment:
+      # Straight to PostgreSQL: migrations need session-level locks.
+      ConnectionStrings__DefaultContext: Host=db;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Seed__OwnerEmail: ${SEED_OWNER_EMAIL:-}
+      Seed__OwnerPassword: ${SEED_OWNER_PASSWORD:-}
+      Seed__DemoData: ${SEED_DEMO_DATA:-false}
+      Seed__ClientEmail: ${SEED_CLIENT_EMAIL:-}
+      Seed__ClientPassword: ${SEED_CLIENT_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      args: { PROJECT: ShopProject.MVC }
+    environment: *app-connection
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5080}:8080"
+    volumes:
+      - uploads:/app/wwwroot/uploaded_files
+      - web-keys:/home/app/.aspnet/DataProtection-Keys
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+      pgbouncer:
+        condition: service_started
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      args: { PROJECT: ShopProject.Api }
+    environment: *app-connection
+    ports:
+      - "127.0.0.1:${API_PORT:-5081}:8080"
+    volumes:
+      - api-keys:/home/app/.aspnet/DataProtection-Keys
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+      pgbouncer:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  uploads:
+  web-keys:
+  api-keys:

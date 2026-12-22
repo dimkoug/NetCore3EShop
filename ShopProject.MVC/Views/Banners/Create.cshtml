@@ -1,4 +1,4 @@
-﻿@model Banner
+﻿@model BannerModel
 @*
     For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
 *@
@@ -15,7 +15,7 @@
             <div class="form-row">
                 <div class="col">
                     <select asp-for="Location" asp-items="Html.GetEnumSelectList<LocationType>()" class="form-control">
-                        <option selected="selected" value="">Please select</option>
+                        <option value="">Please select</option>
                     </select>
                     <span asp-validation-for="Location" class="text-danger"></span>
                 </div>
@@ -36,9 +36,8 @@
             </div>
             <div class="form-row">
                 <div class="col">
-                    <label asp-for="file"></label>
-                    <input asp-for="file" class="form-control">
-                    <span asp-validation-for="file" class="text-danger"></span>
+                    <label for="file">Banner</label>
+                    <input type="file" id="file" name="file" class="form-control">
                 </div>
             </div>
             <div class="form-row">

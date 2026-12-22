@@ -1,0 +1,85 @@
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
+using ShopProject.Application.Common;
+
+namespace ShopProject.Application.Models;
+
+public class ProductModel : IModel
+{
+    public int Id { get; set; }
+    [Required] public string Title { get; set; } = "";
+    public string? Description { get; set; }
+    [DisplayName("Parent")] public int? ParentId { get; set; }
+    [DisplayName("Parent")] public string? ParentTitle { get; set; }
+    [DisplayName("Brand"), Range(1, int.MaxValue, ErrorMessage = "Select a brand.")] public int BrandId { get; set; }
+    public string? BrandTitle { get; set; }
+    public string? Hero { get; set; }
+    [Range(0, 9999999999)] public decimal Price { get; set; }
+    public int Order { get; set; }
+    public bool Published { get; set; }
+    public bool Deleted { get; set; }
+    public bool Featured { get; set; }
+    [DisplayName("Categories")] public List<int> SelectedCategories { get; set; } = [];
+    [DisplayName("Tags")] public List<int> SelectedTags { get; set; } = [];
+
+    /// <summary>File names of newly uploaded pictures, added to the existing ones.</summary>
+    public List<string> NewMedia { get; set; } = [];
+    public List<MediaModel> Media { get; set; } = [];
+    public List<ProductAttributeModel> Attributes { get; set; } = [];
+    public List<ProductModel> Children { get; set; } = [];
+}
+
+public class ProductAttributeModel
+{
+    public int ProductId { get; set; }
+    [Range(1, int.MaxValue, ErrorMessage = "Select an attribute.")] public int FeatureAttributeId { get; set; }
+    [DisplayName("Product")] public string? ProductTitle { get; set; }
+    [DisplayName("Feature")] public string? FeatureTitle { get; set; }
+    [DisplayName("Attribute")] public string? Title { get; set; }
+}
+
+public class BrandModel : IModel
+{
+    public int Id { get; set; }
+    [Required] public string Title { get; set; } = "";
+    public bool Published { get; set; }
+    public bool Deleted { get; set; }
+    public List<ProductModel> Products { get; set; } = [];
+}
+
+public class ShopCategoryModel : IModel
+{
+    public int Id { get; set; }
+    [Required] public string Title { get; set; } = "";
+    [DisplayName("Parent")] public int? ParentId { get; set; }
+    [DisplayName("Parent")] public string? ParentTitle { get; set; }
+    public string? Hero { get; set; }
+    public int Order { get; set; }
+    public bool Published { get; set; }
+    public bool Deleted { get; set; }
+    public List<FeatureModel> Features { get; set; } = [];
+    public List<ProductModel> Products { get; set; } = [];
+}
+
+public class FeatureModel : IModel
+{
+    public int Id { get; set; }
+    [Required] public string Title { get; set; } = "";
+    public bool Published { get; set; }
+    public bool Deleted { get; set; }
+    [DisplayName("Categories"), MinLength(1, ErrorMessage = "Select at least one category.")]
+    public List<int> SelectedCategories { get; set; } = [];
+    public List<FeatureAttributeModel> Attributes { get; set; } = [];
+}
+
+public class FeatureAttributeModel : IModel
+{
+    public int Id { get; set; }
+    [DisplayName("Feature"), Range(1, int.MaxValue, ErrorMessage = "Select a feature.")] public int FeatureId { get; set; }
+    [DisplayName("Feature")] public string? FeatureTitle { get; set; }
+    [Required] public string Title { get; set; } = "";
+    public bool Published { get; set; }
+    public bool Deleted { get; set; }
+}
+
+public sealed record CategoryMenuItem(int Id, string Title, IReadOnlyList<CategoryMenuItem> Children);
