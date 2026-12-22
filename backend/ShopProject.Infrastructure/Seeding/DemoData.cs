@@ -137,6 +137,15 @@ internal sealed class DemoData(ApplicationDbContext context, DateTime now)
             now.Date.AddMonths(1), now.Date.AddMonths(2), false, false));
         coffee.SetPrice(_products["Kallisto Moka Pot"].Id, 26m);
         context.Add(coffee);
+
+        // The banner of the shop promises it.
+        context.Add(new Offer(new OfferDetails("Free delivery over €50", "Standard delivery is free from €50.",
+            now.Date.AddDays(-7), now.Date.AddYears(1), true, false,
+            new OfferRule { Type = OfferType.Delivery, Value = 100, MinSpend = 50, Delivery = DeliveryMethod.Standard })));
+        context.Add(new Offer(new OfferDetails("Welcome", "10% off your first order.",
+            now.Date.AddDays(-7), now.Date.AddYears(1), true, false,
+            new OfferRule { Type = OfferType.Basket, Value = 10, Audience = OfferAudience.FirstOrder, Activation = OfferActivation.CouponCode },
+            "WELCOME10")));
     }
 
     private void AddOrders()

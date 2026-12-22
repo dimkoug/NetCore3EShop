@@ -1,0 +1,77 @@
+using ShopProject.Domain.Common;
+using ShopProject.Domain.Promotions;
+
+namespace ShopProject.Domain.Customers;
+
+/// <summary>What the shop remembers about an account for its offers: benefits, groups and order count.</summary>
+public class Customer : Entity
+{
+    private Customer() { }
+
+    public Customer(string userId, string email, int? referredById = null)
+    {
+        UserId = Guard.Required(userId, "Account");
+        Email = Guard.Required(email, "Email");
+        ReferredById = referredById;
+        ReferralCode = RandomCode.Create(8);
+    }
+
+    /// <summary>The account of ASP.NET Identity.</summary>
+    public string UserId { get; private set; } = "";
+    public string Email { get; private set; } = "";
+
+    /// <summary>For example "Gold" or "B2B". Given by the owner.</summary>
+    public List<string> Groups { get; private set; } = [];
+    public DateOnly? Birthday { get; private set; }
+
+    /// <summary>One for every full euro spent on products.</summary>
+    public int Points { get; private set; }
+
+    /// <summary>Money for later orders, from cashback and referrals.</summary>
+    public decimal Credit { get; private set; }
+    public int OrderCount { get; private set; }
+
+    /// <summary>Friends enter this when they register.</summary>
+    public string ReferralCode { get; private set; } = "";
+    public int? ReferredById { get; private set; }
+
+    /// <summary>For the customer: only once, otherwise every week could be a birthday.</summary>
+    public void EnterBirthday(DateOnly birthday, DateOnly today)
+    {
+        if (Birthday is not null) throw new DomainException("Your birthday is already known. Contact us to correct it.");
+        CorrectBirthday(birthday, today);
+    }
+
+    /// <summary>For the owner.</summary>
+    public void CorrectBirthday(DateOnly? birthday, DateOnly today)
+    {
+        if (birthday > today || birthday < today.AddYears(-130)) throw new DomainException("This birthday is not possible.");
+        Birthday = birthday;
+    }
+
+    public void SetGroups(IEnumerable<string> groups) =>
+        Groups = [.. groups.Select(g => g.Trim()).Where(g => g.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>For the owner. A change instead of a new balance, so that an order at the same moment is not undone.</summary>
+    public void ChangeBalance(int points, decimal credit)
+    {
+        if (Points + points < 0) throw new DomainException("Points cannot be negative.");
+        Credit = Guard.Money(Credit + credit, "Credit");
+        Points += points;
+    }
+
+    public void AddCredit(decimal amount) => Credit += Guard.Money(amount, "Credit");
+
+    /// <summary>Takes what an order used and adds what it earned.</summary>
+    public void RecordOrder(Quote quote, decimal creditUsed)
+    {
+        if (quote.PointsSpent > Points || creditUsed > Credit)
+            throw new DomainException("You do not have enough points or credit for this order.");
+        OrderCount++;
+        Points += (int)quote.Goods - quote.PointsSpent;
+        Credit += quote.Cashback - creditUsed;
+    }
+
+    /// <summary>For accounts that ordered before the shop kept count.</summary>
+    public void AddEarlierOrders(int count) => OrderCount += count;
+}

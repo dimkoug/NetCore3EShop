@@ -14,7 +14,12 @@
                     {
                         <tr>
                             <td><a asp-controller="@item.Controller" asp-action="Index">@item.Title</a></td>
-                            <td><a class="btn btn-sm btn-outline-secondary" asp-controller="@item.Controller" asp-action="Create" aria-label="Add @item.Singular">Add</a></td>
+                            <td>
+                                @if (item.CanAdd)
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary" asp-controller="@item.Controller" asp-action="Create" aria-label="Add @item.Singular">Add</a>
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>

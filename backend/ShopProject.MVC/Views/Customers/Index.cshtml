@@ -1,0 +1,33 @@
+@model IEnumerable<CustomerModel>
+@{
+    Layout = "_CmsLayout";
+    ViewData["Title"] = "Customers";
+}
+
+<div class="table-responsive">
+    <table class="table align-middle">
+        <thead>
+            <tr>
+                <th>Email</th>
+                <th>Groups</th>
+                <th class="amount">Orders</th>
+                <th class="amount">Points</th>
+                <th class="amount">Credit</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td>@item.Email</td>
+                    <td>@item.Groups</td>
+                    <td class="amount">@item.OrderCount</td>
+                    <td class="amount">@item.Points</td>
+                    <td class="amount">@item.Credit.ToString("C")</td>
+                    <td><a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Edit</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

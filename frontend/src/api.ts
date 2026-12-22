@@ -1,16 +1,37 @@
 // Calls to ShopProject.Api. nginx forwards /api to it, so everything has one address and needs no CORS.
 import { useCallback, useEffect, useState } from "react";
 
-export interface ProductSummary { id: number; title: string; brand: string; price: number; picture: string }
+/** The offer price is what everyone pays now, or null if that is the normal price. */
+export interface Priced { price: number; offerPrice: number | null }
+export interface ProductSummary extends Priced { id: number; title: string; brand: string; picture: string }
 export interface ProductList { items: ProductSummary[]; totalCount: number; page: number; totalPages: number }
-export interface ProductDetails {
-    id: number; title: string; brand: string; description: string | null; price: number; pictures: string[];
+export interface ProductDetails extends Priced {
+    id: number; title: string; brand: string; description: string | null; pictures: string[];
     features: { name: string; value: string }[]; related: ProductSummary[];
 }
 export interface Category { id: number; title: string; children: Category[] }
 export interface Filter { title: string; values: string[] }
 export interface CartLine { productId: number; title: string; price: number; quantity: number; subtotal: number }
-export interface Cart { id: string; lines: CartLine[]; total: number }
+export type Delivery = "Standard" | "Express";
+export type Payment = "BankTransfer" | "CashOnDelivery";
+export interface Choices { delivery: Delivery; payment: Payment; useCredit: boolean }
+export interface CartOffer { title: string; effect: "Price" | "Delivery" | "Gift" | "Cashback" | "Referral"; amount: number }
+
+/** The server works out all amounts. `points` and `credit` are null while nobody is signed in. */
+export interface Cart {
+    id: string; lines: CartLine[]; subtotal: number; offers: CartOffer[]; delivery: number; total: number;
+    creditUsed: number; amountDue: number; gifts: { productId: number; title: string }[];
+    codes: { code: string; applied: boolean }[]; deliveryMethod: Delivery; payment: Payment; useCredit: boolean;
+    deliveryOptions: { method: Delivery; cost: number }[];
+    pointsOffers: { offerId: number; title: string; points: number; chosen: boolean; affordable: boolean }[];
+    points: number | null; credit: number | null;
+}
+export const emptyCart: Cart = {
+    id: "", lines: [], subtotal: 0, offers: [], delivery: 0, total: 0, creditUsed: 0, amountDue: 0, gifts: [], codes: [],
+    deliveryMethod: "Standard", payment: "BankTransfer", useCredit: false, deliveryOptions: [], pointsOffers: [],
+    points: null, credit: null,
+};
+export interface Account { points: number; credit: number; referralCode: string; birthday: string | null; groups: string[] }
 
 /** A refused or failed request. The message can be shown to the visitor. */
 export class ApiError extends Error {
@@ -46,21 +67,21 @@ function reason(text: string) {
 }
 
 /** Loads something to show. While the next address loads, the previous data stays available. */
-export function useApi<T>(path: string) {
+export function useApi<T>(path: string, token?: string) {
     const [attempt, setAttempt] = useState(0);
     const [state, setState] = useState<{ key?: string; data?: T; error?: ApiError }>({});
     const key = `${attempt} ${path}`;
 
     useEffect(() => {
         const controller = new AbortController();
-        request<T>(path, { signal: controller.signal }).then(
+        request<T>(path, { signal: controller.signal, token }).then(
             data => setState({ key, data }),
             error => {
                 if (controller.signal.aborted) return;
                 setState({ key, error: error instanceof ApiError ? error : new ApiError(0, reason("")) });
             });
         return () => controller.abort();
-    }, [key, path]);
+    }, [key, path, token]);
 
     const loading = state.key !== key;
     return {

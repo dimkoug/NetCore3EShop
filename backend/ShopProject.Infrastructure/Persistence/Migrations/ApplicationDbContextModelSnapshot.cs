@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222121154_InitialCreate";
+    public override string LastMigrationId => "20261222143820_Offers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -907,6 +907,71 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Tags");
             });
 
+        modelBuilder.Entity("ShopProject.Domain.Customers.Customer", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateOnly?>("Birthday")
+                    .HasColumnType("date");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<decimal>("Credit")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.PrimitiveCollection<List<string>>("Groups")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<int>("OrderCount")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Points")
+                    .HasColumnType("integer");
+
+                b.Property<string>("ReferralCode")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int?>("ReferredById")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ReferralCode")
+                    .IsUnique();
+
+                b.HasIndex("ReferredById");
+
+                b.HasIndex("UserId")
+                    .IsUnique();
+
+                b.ToTable("Customers");
+            });
+
         modelBuilder.Entity("ShopProject.Domain.Ordering.CartItem", b =>
             {
                 var id = b.Property<int>("Id")
@@ -950,6 +1015,23 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<decimal>("CreditUsed")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)");
+
+                b.Property<int?>("CustomerId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Delivery")
+                    .HasColumnType("integer");
+
+                b.Property<decimal>("DeliveryCost")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)");
+
+                b.Property<int>("Payment")
+                    .HasColumnType("integer");
 
                 b.Property<DateTime>("PlacedAt")
                     .HasColumnType("timestamp with time zone");
@@ -1005,6 +1087,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("CustomerId");
+
                 b.ToTable("Orders");
             });
 
@@ -1032,6 +1116,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Quantity")
                     .HasColumnType("integer");
 
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text");
+
                 b.Property<DateTime>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -1044,6 +1132,46 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("OrderLines");
             });
 
+        modelBuilder.Entity("ShopProject.Domain.Ordering.OrderOffer", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Effect")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("OfferId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("OrderId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OfferId");
+
+                b.HasIndex("OrderId");
+
+                b.ToTable("OrderOffers");
+            });
+
         modelBuilder.Entity("ShopProject.Domain.Ordering.ShoppingCart", b =>
             {
                 var id = b.Property<int>("Id")
@@ -1052,8 +1180,28 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.PrimitiveCollection<List<string>>("Codes")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Delivery")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("LastChangedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<TimeSpan>("LongestPause")
+                    .HasColumnType("interval");
+
+                b.Property<int>("Payment")
+                    .HasColumnType("integer");
+
+                b.PrimitiveCollection<List<int>>("RedeemedOfferIds")
+                    .IsRequired()
+                    .HasColumnType("integer[]");
 
                 b.Property<string>("SessionId")
                     .IsRequired()
@@ -1061,6 +1209,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("UseCredit")
+                    .HasColumnType("boolean");
 
                 b.HasKey("Id");
 
@@ -1078,6 +1229,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<string>("Code")
+                    .HasColumnType("text");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -1091,8 +1245,15 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("EndDate")
                     .HasColumnType("timestamp without time zone");
 
+                b.Property<int?>("MaxUses")
+                    .HasColumnType("integer");
+
                 b.Property<bool>("Published")
                     .HasColumnType("boolean");
+
+                b.Property<string>("Rule")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
 
                 b.Property<DateTime>("StartDate")
                     .HasColumnType("timestamp without time zone");
@@ -1104,7 +1265,19 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<int>("UseCount")
+                    .HasColumnType("integer");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
                 b.HasKey("Id");
+
+                b.HasIndex("Code")
+                    .IsUnique();
 
                 b.ToTable("Offers");
             });
@@ -1141,6 +1314,46 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("OfferLines");
+            });
+
+        modelBuilder.Entity("ShopProject.Domain.Promotions.Voucher", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("OfferId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("UsedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Code")
+                    .IsUnique();
+
+                b.HasIndex("OfferId");
+
+                b.ToTable("Vouchers");
             });
 
         modelBuilder.Entity("BlogPostCategories", b =>
@@ -1413,6 +1626,20 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("EventLocation");
             });
 
+        modelBuilder.Entity("ShopProject.Domain.Customers.Customer", b =>
+            {
+                b.HasOne("ShopProject.Domain.Customers.Customer", null)
+                    .WithMany()
+                    .HasForeignKey("ReferredById")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("ShopProject.Domain.Ordering.CartItem", b =>
             {
                 b.HasOne("ShopProject.Domain.Catalog.Product", null)
@@ -1426,6 +1653,14 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("ShoppingCartId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("ShopProject.Domain.Ordering.Order", b =>
+            {
+                b.HasOne("ShopProject.Domain.Customers.Customer", null)
+                    .WithMany()
+                    .HasForeignKey("CustomerId")
+                    .OnDelete(DeleteBehavior.SetNull);
             });
 
         modelBuilder.Entity("ShopProject.Domain.Ordering.OrderLine", b =>
@@ -1443,6 +1678,20 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("ShopProject.Domain.Ordering.OrderOffer", b =>
+            {
+                b.HasOne("ShopProject.Domain.Promotions.Offer", null)
+                    .WithMany()
+                    .HasForeignKey("OfferId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("ShopProject.Domain.Ordering.Order", null)
+                    .WithMany("Offers")
+                    .HasForeignKey("OrderId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("ShopProject.Domain.Promotions.OfferLine", b =>
             {
                 b.HasOne("ShopProject.Domain.Promotions.Offer", null)
@@ -1454,6 +1703,15 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("ShopProject.Domain.Catalog.Product", null)
                     .WithMany()
                     .HasForeignKey("ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("ShopProject.Domain.Promotions.Voucher", b =>
+            {
+                b.HasOne("ShopProject.Domain.Promotions.Offer", null)
+                    .WithMany()
+                    .HasForeignKey("OfferId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
@@ -1476,6 +1734,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("ShopProject.Domain.Ordering.Order", b =>
             {
                 b.Navigation("Lines");
+
+                b.Navigation("Offers");
             });
 
         modelBuilder.Entity("ShopProject.Domain.Ordering.ShoppingCart", b =>

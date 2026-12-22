@@ -1,0 +1,39 @@
+using Microsoft.EntityFrameworkCore;
+using ShopProject.Application.Abstractions;
+using ShopProject.Domain.Customers;
+using ShopProject.Domain.Promotions;
+
+namespace ShopProject.Infrastructure.Persistence.Repositories;
+
+internal sealed class OfferRepository(ApplicationDbContext context) : Repository<Offer>(context), IOfferRepository
+{
+    protected override IQueryable<Offer> Aggregate => Context.Offers.Include(o => o.Lines);
+
+    public Task<List<Offer>> ListActiveAsync(DateTime now, CancellationToken ct = default) => Aggregate.AsNoTracking()
+        .Where(o => o.Published && !o.Deleted && o.StartDate <= now && now <= o.EndDate && !(o.UseCount >= o.MaxUses))
+        .OrderBy(o => o.Id).ToListAsync(ct);
+
+    public Task<List<Voucher>> FindVouchersAsync(IReadOnlyCollection<string> codes, CancellationToken ct = default) =>
+        Context.Vouchers.Where(v => codes.Contains(v.Code) && v.UsedAt == null).OrderBy(v => v.Id).ToListAsync(ct);
+
+    public Task<List<Voucher>> ListVouchersAsync(int offerId, CancellationToken ct = default) =>
+        Context.Vouchers.AsNoTracking().Where(v => v.OfferId == offerId).OrderBy(v => v.Id).ToListAsync(ct);
+
+    public void Add(Voucher voucher) => Context.Add(voucher);
+}
+
+internal sealed class CustomerRepository(ApplicationDbContext context) : Repository<Customer>(context), ICustomerRepository
+{
+    public Task<Customer?> FindByUserAsync(string userId, CancellationToken ct = default) =>
+        Context.Customers.FirstOrDefaultAsync(c => c.UserId == userId, ct);
+
+    public Task<Customer?> FindByReferralCodeAsync(string code, CancellationToken ct = default) =>
+        Context.Customers.FirstOrDefaultAsync(c => c.ReferralCode == code, ct);
+
+    public Task<List<OfferUse>> ListOfferUsesAsync(int customerId, CancellationToken ct = default) => Context.Orders
+        .Where(o => o.CustomerId == customerId)
+        .SelectMany(o => o.Offers.Where(f => f.OfferId != null).Select(f => new { f.OfferId, o.Id, o.PlacedAt }))
+        .Distinct() // an offer with several gifts was still used once
+        .Select(u => new OfferUse(u.OfferId!.Value, u.PlacedAt))
+        .ToListAsync(ct);
+}

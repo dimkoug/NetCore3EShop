@@ -7,7 +7,7 @@
             <a class="shelf-stand" asp-controller="Products" asp-action="Details" asp-route-id="@item.Id" tabindex="-1" aria-hidden="true">
                 <img src="@Url.Picture(item.Hero)" alt="" loading="lazy" />
             </a>
-            <div class="price-label">@item.Price.ToString("C")</div>
+            <div class="price-label"><partial name="_Price" model="item" /></div>
             <div class="shelf-text">
                 <a class="shelf-title" asp-controller="Products" asp-action="Details" asp-route-id="@item.Id">@item.Title</a>
                 <a class="shelf-brand" asp-controller="Brands" asp-action="Details" asp-route-id="@item.BrandId">@item.BrandTitle</a>

@@ -36,13 +36,83 @@ else
                     </tr>
                 }
             </tbody>
-            <tfoot>
-                <tr class="fw-bold">
-                    <td colspan="3">Total</td>
-                    <td class="amount">@Model.Total.ToString("C")</td>
-                </tr>
-            </tfoot>
         </table>
+    </div>
+    <div class="row g-4 g-lg-5 mb-4">
+        <div class="col-lg-6">
+            <form asp-action="Choose" method="post" class="mb-4">
+                <fieldset class="mb-3">
+                    <legend class="h3">Delivery</legend>
+                    @foreach (var option in Model.DeliveryOptions)
+                    {
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="Delivery" id="delivery-@option.Method" value="@option.Method" checked="@(option.Method == Model.DeliveryMethod)" onchange="this.form.requestSubmit()">
+                            <label class="form-check-label" for="delivery-@option.Method">@OfferText.Deliveries[option.Method], @option.Cost.ToString("C")</label>
+                        </div>
+                    }
+                </fieldset>
+                <fieldset class="mb-3">
+                    <legend class="h3">Payment</legend>
+                    @foreach (var payment in OfferText.Payments)
+                    {
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="Payment" id="payment-@payment.Key" value="@payment.Key" checked="@(payment.Key == Model.Payment)" onchange="this.form.requestSubmit()">
+                            <label class="form-check-label" for="payment-@payment.Key">@payment.Value</label>
+                        </div>
+                    }
+                    @if (Model.Credit > 0)
+                    {
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" name="UseCredit" id="use-credit" value="true" checked="@Model.UseCredit" onchange="this.form.requestSubmit()">
+                            <label class="form-check-label" for="use-credit">Use my credit of @Model.Credit?.ToString("C")</label>
+                        </div>
+                    }
+                </fieldset>
+                <noscript><button type="submit" class="btn btn-outline-secondary">Update</button></noscript>
+            </form>
+
+            <form asp-action="EnterCode" method="post">
+                <label for="code" class="form-label">Coupon code or voucher</label>
+                <div class="input-group code-entry">
+                    <input class="form-control" id="code" name="code" maxlength="50" autocomplete="off" autocapitalize="characters" required>
+                    <button type="submit" class="btn btn-outline-primary">Add code</button>
+                </div>
+            </form>
+            @foreach (var code in Model.Codes)
+            {
+                <form asp-action="RemoveCode" method="post" class="d-flex align-items-center gap-2 mt-2">
+                    <input type="hidden" name="code" value="@code.Code" />
+                    <strong>@code.Code</strong>
+                    <span class="@(code.Applied ? "saving" : "text-body-secondary")">@(code.Applied ? "is used" : "does not count for this cart now")</span>
+                    <button type="submit" class="btn btn-sm btn-link" aria-label="Remove code @code.Code">Remove</button>
+                </form>
+            }
+
+            @if (Model.PointsOffers.Count > 0)
+            {
+                <h2 class="h3 mt-4">Your @Model.Points points</h2>
+                @foreach (var offer in Model.PointsOffers)
+                {
+                    <form asp-action="Redeem" method="post" class="d-flex align-items-center gap-2 mt-2">
+                        <input type="hidden" name="offerId" value="@offer.OfferId" />
+                        <input type="hidden" name="redeem" value="@(offer.Chosen ? "false" : "true")" />
+                        <span>@offer.Title for @offer.Points points</span>
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" disabled="@(!offer.Chosen && !offer.Affordable)" aria-label="@(offer.Chosen ? "Do not use" : "Use") points for @offer.Title">@(offer.Chosen ? "Do not use" : "Use")</button>
+                    </form>
+                }
+            }
+        </div>
+        <div class="col-lg-6">
+            <table class="table">
+                <tbody>
+                    <partial name="_CartTotals" model="Model" />
+                </tbody>
+            </table>
+            @if (Model.Points is null)
+            {
+                <p class="text-body-secondary"><a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@Url.Action("Index")">Log in</a> to see offers for your account.</p>
+            }
+        </div>
     </div>
     <div class="d-flex flex-wrap justify-content-between gap-2">
         <a class="btn btn-outline-secondary" asp-controller="Home" asp-action="Index">Continue shopping</a>

@@ -1,7 +1,7 @@
 ﻿@{
     var controller = (string)ViewContext.RouteData.Values["controller"];
     var current = CmsMenu.Find(controller);
-    var isList = current is not null && (string)ViewContext.RouteData.Values["action"] == "Index";
+    var isList = current is { CanAdd: true } && (string)ViewContext.RouteData.Values["action"] == "Index";
 }
 <!DOCTYPE html>
 <html lang="en">

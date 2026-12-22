@@ -1,5 +1,6 @@
 ﻿@model OrderModel
 @{
+    var cart = (CartModel)ViewBag.Cart;
     ViewData["Title"] = "Checkout";
 }
 
@@ -8,6 +9,8 @@
     <div class="col-lg-7">
         <form asp-action="Create" method="post">
             <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+            @* Not asp-for: after a refused order that would repeat the old total instead of the one shown now. *@
+            <input type="hidden" name="ExpectedTotal" value="@cart.Total.ToString("0.00")" />
             <div class="row g-3">
                 <div class="col-sm-6">
                     <label asp-for="FirstName" class="form-label"></label>
@@ -65,7 +68,21 @@
     </div>
     <div class="col-lg-5">
         <h2>Your order</h2>
-        @await Component.InvokeAsync("ShoppingCartSummary", new { view = "Lines" })
+        <table class="table">
+            <tbody>
+                @foreach (var line in cart.Lines)
+                {
+                    <tr>
+                        <td>@line.Quantity × @line.Title</td>
+                        <td class="amount">@line.Subtotal.ToString("C")</td>
+                    </tr>
+                }
+            </tbody>
+            <tbody class="table-group-divider">
+                <partial name="_CartTotals" model="cart" />
+            </tbody>
+        </table>
+        <p>Payment: @OfferText.Payments[cart.Payment].ToLowerInvariant(). <a asp-controller="ShoppingCart" asp-action="Index">Change delivery, payment or codes</a></p>
     </div>
 </div>
 

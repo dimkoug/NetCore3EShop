@@ -1,6 +1,7 @@
 namespace ShopProject.MVC.Utilities;
 
-public sealed record CmsMenuItem(string Controller, string Title, string Singular);
+/// <param name="CanAdd">False if the shop adds these itself.</param>
+public sealed record CmsMenuItem(string Controller, string Title, string Singular, bool CanAdd = true);
 
 public sealed record CmsMenuGroup(string Title, CmsMenuItem[] Items);
 
@@ -12,7 +13,8 @@ public static class CmsMenu
         new("Sales",
         [
             new("Orders", "Orders", "order"),
-            new("Offers", "Offers", "offer")
+            new("Offers", "Offers", "offer"),
+            new("Customers", "Customers", "customer", CanAdd: false)
         ]),
         new("Catalogue",
         [

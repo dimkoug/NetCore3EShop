@@ -1,8 +1,8 @@
 import { vi } from "vitest";
 
 const products = [
-    { id: 1, title: "Aurora One", brand: "Aurora", price: 699, picture: "/images/demo/aurora-one.svg" },
-    { id: 11, title: "Pelagos Logo Tee", brand: "Pelagos", price: 19.99, picture: "/images/demo/tee.svg" },
+    { id: 1, title: "Aurora One", brand: "Aurora", price: 699, offerPrice: null as number | null, picture: "/images/demo/aurora-one.svg" },
+    { id: 11, title: "Pelagos Logo Tee", brand: "Pelagos", price: 19.99, offerPrice: null as number | null, picture: "/images/demo/tee.svg" },
 ];
 
 type Reply = [status: number, body?: unknown];
@@ -11,13 +11,35 @@ type Reply = [status: number, body?: unknown];
 export function fakeApi(overrides: Record<string, () => Reply> = {}) {
     const requests: { call: string; body: any; token: string | null }[] = [];
     const quantities = new Map<number, number>();
-    const cart = () => {
+    let codes: string[] = [];
+    let redeemed = false;
+    let choices = { delivery: "Standard", payment: "BankTransfer", useCredit: false };
+
+    // Standard delivery is free, next day costs 5. SAVE10 takes 10% off, 100 points take off 5. The customer has 8 credit.
+    const cart = (token: string | null) => {
         const lines = [...quantities].map(([id, quantity]) => {
             const { title, price } = products.find(p => p.id === id)!;
             return { productId: id, title, price, quantity, subtotal: price * quantity };
         });
-        return { id: "cart-1", lines, total: lines.reduce((sum, l) => sum + l.subtotal, 0) };
+        const subtotal = lines.reduce((sum, l) => sum + l.subtotal, 0);
+        const offers = [];
+        if (codes.includes("SAVE10")) offers.push({ title: "Welcome", effect: "Price", amount: Math.round(subtotal * 10) / 100 });
+        if (redeemed && token) offers.push({ title: "Points for euros", effect: "Price", amount: 5 });
+        const delivery = choices.delivery === "Express" ? 5 : 0;
+        const total = subtotal + delivery - offers.reduce((sum, o) => sum + o.amount, 0);
+        const creditUsed = choices.useCredit && token ? Math.min(8, total) : 0;
+        return {
+            id: "cart-1", lines, subtotal, offers, delivery, total, creditUsed, amountDue: total - creditUsed,
+            gifts: quantities.has(1) ? [{ productId: 11, title: "Pelagos Logo Tee" }] : [],
+            codes: codes.map(code => ({ code, applied: code === "SAVE10" })), cashback: 0,
+            deliveryMethod: choices.delivery, payment: choices.payment, useCredit: choices.useCredit,
+            deliveryOptions: [{ method: "Standard", cost: 0 }, { method: "Express", cost: 5 }],
+            pointsOffers: token ? [{ offerId: 7, title: "Points for euros", points: 100, chosen: redeemed, affordable: true }] : [],
+            points: token ? 120 : null, credit: token ? 8 : null,
+        };
     };
+    let birthday: string | null = null;
+    const account = () => ({ points: 120, credit: 8, referralCode: "FRIEND22", birthday, groups: ["Gold"] });
 
     function answer(method: string, url: URL, body: any, token: string | null): Reply {
         const path = url.pathname.replace("/api", "");
@@ -38,18 +60,41 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}) {
             return [200, [{ id: 1, title: "Clothing", children: [{ id: 2, title: "Shoes", children: [] }] }]];
         if (path === "/filters") return [200, [{ title: "Colour", values: ["Black", "Red"] }]];
 
-        if (method === "POST" && path === "/carts") return [201, cart()];
-        if (method === "GET" && path === "/carts/cart-1") return [200, cart()];
+        if (method === "POST" && path === "/carts") return [201, cart(token)];
+        if (method === "GET" && path === "/carts/cart-1") return [200, cart(token)];
+        if (method === "PUT" && path === "/carts/cart-1/choices") {
+            choices = body;
+            return [200, cart(token)];
+        }
+        if (method === "POST" && path === "/carts/cart-1/codes") {
+            const code = body.code.trim().toUpperCase();
+            if (!["SAVE10", "LATER"].includes(code)) return [400, { detail: "This code is not valid." }];
+            codes.push(code);
+            return [200, cart(token)];
+        }
+        if (method === "DELETE" && path.startsWith("/carts/cart-1/codes/")) {
+            codes = codes.filter(c => c !== path.split("/").at(-1));
+            return [200, cart(token)];
+        }
+        if (path === "/carts/cart-1/points/7") {
+            redeemed = method === "PUT";
+            return [200, cart(token)];
+        }
+        if (path === "/account") return token ? [200, account()] : [401];
+        if (path === "/account/birthday") {
+            birthday = body.birthday;
+            return [200, account()];
+        }
         if (method === "POST" && path === "/carts/cart-1/items") {
             quantities.set(body.productId, (quantities.get(body.productId) ?? 0) + 1);
-            return [200, cart()];
+            return [200, cart(token)];
         }
         if (method === "DELETE" && path.startsWith("/carts/cart-1/items/")) {
             const id = Number(path.split("/").at(-1));
             const left = (quantities.get(id) ?? 0) - 1;
             if (left > 0) quantities.set(id, left);
             else quantities.delete(id);
-            return [200, cart()];
+            return [200, cart(token)];
         }
         if (path === "/auth/login")
             return body.password === "Passw0rd!" ? [200, { accessToken: "token-1", expiresIn: 3600 }] : [401];

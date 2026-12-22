@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, test } from "vitest";
 import { App } from "../src/App";
+import { emptyCart } from "../src/api";
 import { fakeApi } from "./fakeApi";
 
 function open(address: string) {
@@ -147,7 +148,7 @@ describe("cart", () => {
     });
 
     test("the cart is still there after closing the browser", async () => {
-        fakeApi({ "GET /carts/cart-1": () => [200, { id: "cart-1", total: 699, lines: [{ productId: 1, title: "Aurora One", price: 699, quantity: 1, subtotal: 699 }] }] });
+        fakeApi({ "GET /carts/cart-1": () => [200, { ...emptyCart, id: "cart-1", total: 699, lines: [{ productId: 1, title: "Aurora One", price: 699, quantity: 1, subtotal: 699 }] }] });
         localStorage.setItem("cart", "cart-1");
         open("/cart");
 
@@ -161,6 +162,120 @@ describe("cart", () => {
         await user.click(await screen.findByRole("button", addTee));
 
         expect(await screen.findByRole("alert")).toHaveTextContent("This product no longer exists.");
+    });
+});
+
+describe("offers", () => {
+    async function openCart(user: ReturnType<typeof userEvent.setup>) {
+        await user.click(await screen.findByRole("button", { name: "Add Aurora One to cart" }));
+        await user.click(await screen.findByRole("link", { name: "Cart, 1 item" }));
+        await screen.findByRole("heading", { name: "Your cart" });
+    }
+
+    test("a cheaper price is shown with the normal one", async () => {
+        const product = { id: 1, title: "Aurora One", brand: "Aurora", price: 699, offerPrice: 599, picture: "/p.svg" };
+        fakeApi({
+            "GET /products": () => [200, { items: [product], totalCount: 1, page: 1, totalPages: 1 }],
+            "GET /products/1": () => [200, { ...product, description: null, pictures: ["/p.svg"], features: [], related: [] }],
+        });
+        const user = open("/");
+
+        const article = (await screen.findByRole("link", { name: "Aurora One" })).closest("article")!;
+        expect(article).toHaveTextContent("€599.00 instead of €699.00");
+
+        await user.click(within(article).getByRole("link", { name: "Aurora One" }));
+        await screen.findByRole("heading", { level: 1, name: "Aurora One" });
+        expect(screen.getByText("€599.00").parentElement).toHaveTextContent("€599.00 instead of €699.00");
+    });
+
+    test("a coupon code lowers the total until it is removed", async () => {
+        fakeApi();
+        const user = open("/");
+        await openCart(user);
+
+        await user.type(await screen.findByLabelText("Coupon code or voucher"), "save10{Enter}");
+        expect(await screen.findByText("Total €629.10")).toBeVisible();
+        expect(screen.getByText("Welcome").parentElement).toHaveTextContent("−€69.90");
+        expect(screen.getByLabelText("Coupon code or voucher")).toHaveValue("");
+
+        await user.click(screen.getByRole("button", { name: "Remove code SAVE10" }));
+        expect(await screen.findByText("Total €699.00")).toBeVisible();
+    });
+
+    test("a wrong code and a code that does not count are explained", async () => {
+        fakeApi();
+        const user = open("/");
+        await openCart(user);
+
+        await user.type(await screen.findByLabelText("Coupon code or voucher"), "nope{Enter}");
+        expect(await screen.findByRole("alert")).toHaveTextContent("This code is not valid.");
+        expect(screen.getByLabelText("Coupon code or voucher")).toHaveValue("nope");
+
+        await user.clear(screen.getByLabelText("Coupon code or voucher"));
+        await user.type(screen.getByLabelText("Coupon code or voucher"), "later{Enter}");
+        expect(await screen.findByText(/does not count for this cart now/)).toBeVisible();
+    });
+
+    test("delivery and payment can be chosen, and a gift is announced", async () => {
+        const api = fakeApi();
+        const user = open("/");
+        await openCart(user);
+        expect(screen.getByText("Pelagos Logo Tee").parentElement).toHaveTextContent("Free");
+
+        await user.click(await screen.findByRole("radio", { name: "Next day, €5.00" }));
+        expect(await screen.findByText("Total €704.00")).toBeVisible();
+        await user.click(screen.getByRole("radio", { name: "Cash on delivery" }));
+
+        await waitFor(() => expect(api.requests.at(-1)!.body).toEqual({ delivery: "Express", payment: "CashOnDelivery", useCredit: false }));
+    });
+
+    test("points and credit are for signed-in customers", async () => {
+        const api = fakeApi();
+        const user = open("/");
+        await openCart(user);
+        expect(screen.queryByText(/120 points/)).toBeNull();
+
+        await user.click(within(screen.getByRole("main")).getByRole("link", { name: "Sign in" }));
+        await signIn(user);
+
+        await user.click(await screen.findByRole("button", { name: "Use points for Points for euros" }));
+        expect(await screen.findByText("Total €694.00")).toBeVisible();
+        await user.click(screen.getByRole("checkbox", { name: "Use my credit of €8.00" }));
+        expect(await screen.findByText("To pay €686.00")).toBeVisible();
+        expect(api.requests.at(-1)!.token).toBe("Bearer token-1");
+
+        await user.click(screen.getByRole("button", { name: "Do not use points for Points for euros" }));
+        expect(await screen.findByText("Total €699.00")).toBeVisible();
+    });
+
+    test("customers see their benefits and can enter their birthday", async () => {
+        fakeApi();
+        const user = open("/account");
+        await signIn(user);
+
+        expect(await screen.findByText("FRIEND22")).toBeVisible();
+        expect(screen.getByText("120")).toBeVisible();
+        expect(screen.getByText("Gold")).toBeVisible();
+        expect(screen.getByRole("link", { name: "your personal link" })).toHaveAttribute("href", "/register?referralCode=FRIEND22");
+
+        await user.type(screen.getByLabelText("Birthday"), "1990-05-17");
+        await user.click(screen.getByRole("button", { name: "Save birthday" }));
+        expect(await screen.findByText("17 May 1990")).toBeVisible();
+        expect(screen.queryByLabelText("Birthday")).toBeNull();
+    });
+
+    test("the referral code of a personal link is sent when registering", async () => {
+        const api = fakeApi();
+        const user = open("/register?referralCode=FRIEND22");
+
+        await user.type(await screen.findByLabelText("Email"), "ada@example.com");
+        await user.type(screen.getByLabelText("Password"), "Passw0rd!");
+        expect(screen.getByLabelText("Referral code of a friend")).toHaveValue("FRIEND22");
+        await user.click(screen.getByRole("button", { name: "Create account" }));
+
+        await screen.findByRole("button", { name: "Sign out" });
+        expect(api.requests.find(r => r.call === "POST /api/auth/register")!.body)
+            .toEqual({ email: "ada@example.com", password: "Passw0rd!", referralCode: "FRIEND22", birthday: null });
     });
 });
 
@@ -191,18 +306,20 @@ describe("account and checkout", () => {
         expect(screen.getByRole("link", { name: "Cart, 0 items" })).toBeVisible();
         const order = api.requests.find(r => r.call === "POST /api/orders")!;
         expect(order.token).toBe("Bearer token-1");
-        expect(order.body).toMatchObject({ cartId: "cart-1", firstName: "Ada", addressLine1: "1 Main St", country: "Greece" });
+        expect(order.body).toMatchObject({ cartId: "cart-1", expectedTotal: 19.99, firstName: "Ada", addressLine1: "1 Main St", country: "Greece" });
     });
 
     test("an order the server refuses says why and keeps what was typed", async () => {
-        fakeApi({ "POST /orders": () => [400, { detail: "Your cart is empty." }] });
+        const api = fakeApi({ "POST /orders": () => [400, { detail: "The price of your cart has changed." }] });
         const user = open("/");
 
         await goToCheckout(user);
         await signIn(user);
         await fillIn(user);
 
-        expect(await screen.findByRole("alert")).toHaveTextContent("Your cart is empty.");
+        expect(await screen.findByRole("alert")).toHaveTextContent("The price of your cart has changed.");
+        // Shows the new price.
+        await waitFor(() => expect(api.calls().at(-1)).toBe("GET /api/carts/cart-1"));
         expect(screen.getByLabelText("City")).toHaveValue("Athens");
     });
 

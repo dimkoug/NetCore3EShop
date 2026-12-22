@@ -1,0 +1,10 @@
+@model ProductModel
+
+@if (Model.OfferPrice is { } offerPrice)
+{
+    <text>@offerPrice.ToString("C") <s><span class="visually-hidden">instead of </span>@Model.Price.ToString("C")</s></text>
+}
+else
+{
+    @Model.Price.ToString("C")
+}

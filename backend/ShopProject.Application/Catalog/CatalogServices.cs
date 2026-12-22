@@ -1,6 +1,7 @@
 using ShopProject.Application.Abstractions;
 using ShopProject.Application.Common;
 using ShopProject.Application.Models;
+using ShopProject.Application.Promotions;
 using ShopProject.Domain.Catalog;
 using ShopProject.Domain.Common;
 
@@ -12,25 +13,38 @@ public interface IProductCatalog
     Task<PagedResult<ProductModel>> SearchAsync(
         ProductFilter filter, int page = 1, int pageSize = int.MaxValue, CancellationToken ct = default);
 
+    /// <returns>The product with its related products, or null if it does not exist.</returns>
+    Task<ProductModel?> FindAsync(int id, CancellationToken ct = default);
+
     /// <returns>The product with its related products, or null if the public may not see it.</returns>
     Task<ProductModel?> FindVisibleAsync(int id, CancellationToken ct = default);
 }
 
 public sealed class ProductCatalog(
-    IProductSearch search, IRepository<Product> products, IEntityMapper<Product, ProductModel> mapper) : IProductCatalog
+    IProductSearch search, IRepository<Product> products, IEntityMapper<Product, ProductModel> mapper, CartPricing pricing)
+    : IProductCatalog
 {
     public async Task<PagedResult<ProductModel>> SearchAsync(
         ProductFilter filter, int page = 1, int pageSize = int.MaxValue, CancellationToken ct = default)
     {
         page = Math.Max(page, 1);
         var (items, total) = await search.SearchAsync(filter, page, pageSize, ct);
-        return new PagedResult<ProductModel>([.. items.Select(mapper.ToModel)], total, page, pageSize);
+        List<ProductModel> models = [.. items.Select(mapper.ToModel)];
+        await pricing.AddOfferPricesAsync(models, ct);
+        return new PagedResult<ProductModel>(models, total, page, pageSize);
+    }
+
+    public async Task<ProductModel?> FindAsync(int id, CancellationToken ct = default)
+    {
+        if (await products.FindAsync(id, ct) is not { } product) return null;
+        var model = mapper.ToModel(product);
+        await pricing.AddOfferPricesAsync([model, .. model.Children], ct);
+        return model;
     }
 
     public async Task<ProductModel?> FindVisibleAsync(int id, CancellationToken ct = default)
     {
-        if (await products.FindAsync(id, ct) is not { Published: true, Deleted: false } product) return null;
-        var model = mapper.ToModel(product);
+        if (await FindAsync(id, ct) is not { Published: true, Deleted: false } model) return null;
         model.Children.RemoveAll(c => !c.Published || c.Deleted);
         return model;
     }

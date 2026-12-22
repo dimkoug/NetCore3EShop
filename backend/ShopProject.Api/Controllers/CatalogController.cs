@@ -6,11 +6,12 @@ using ShopProject.Application.Models;
 
 namespace ShopProject.Api.Controllers;
 
+/// <param name="OfferPrice">What it costs with the offers that everyone gets. Null if that is the normal price.</param>
 /// <param name="Picture">Address of the picture, relative to the site.</param>
-public sealed record ProductSummary(int Id, string Title, string Brand, decimal Price, string Picture)
+public sealed record ProductSummary(int Id, string Title, string Brand, decimal Price, decimal? OfferPrice, string Picture)
 {
     public static ProductSummary From(ProductModel p) =>
-        new(p.Id, p.Title, p.BrandTitle ?? "", p.Price, Address(p.Hero));
+        new(p.Id, p.Title, p.BrandTitle ?? "", p.Price, p.OfferPrice, Address(p.Hero));
 
     /// <summary>Same rule as Url.Picture in the MVC shop, which serves the files.</summary>
     internal static string Address(string? path) => path switch
@@ -24,7 +25,7 @@ public sealed record ProductSummary(int Id, string Title, string Brand, decimal 
 public sealed record ProductFeature(string Name, string Value);
 
 public sealed record ProductPage(
-    int Id, string Title, string Brand, string? Description, decimal Price, IReadOnlyList<string> Pictures,
+    int Id, string Title, string Brand, string? Description, decimal Price, decimal? OfferPrice, IReadOnlyList<string> Pictures,
     IReadOnlyList<ProductFeature> Features, IReadOnlyList<ProductSummary> Related);
 
 public sealed record ProductFilterOption(string Title, IReadOnlyList<string> Values);
@@ -59,7 +60,7 @@ public class CatalogController(
         if (await catalog.FindVisibleAsync(id) is not { } p) return NotFound();
 
         return new ProductPage(
-            p.Id, p.Title, p.BrandTitle ?? "", p.Description, p.Price,
+            p.Id, p.Title, p.BrandTitle ?? "", p.Description, p.Price, p.OfferPrice,
             [ProductSummary.Address(p.Hero), .. p.Media.Select(m => ProductSummary.Address(m.MediaPath))],
             [.. p.Attributes.Select(a => new ProductFeature(a.FeatureTitle ?? "", a.Title ?? ""))],
             [.. p.Children.Select(ProductSummary.From)]);

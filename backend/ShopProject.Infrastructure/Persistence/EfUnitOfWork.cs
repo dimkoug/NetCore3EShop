@@ -5,7 +5,7 @@ using ShopProject.Domain.Common;
 
 namespace ShopProject.Infrastructure.Persistence;
 
-/// <summary>Saves the changes, and turns "still in use" errors of PostgreSQL into a message for the user.</summary>
+/// <summary>Saves the changes, and turns conflicts that PostgreSQL finds into messages for the user.</summary>
 internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
 {
     public async Task SaveChangesAsync(CancellationToken ct = default)
@@ -13,6 +13,17 @@ internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
         try
         {
             await context.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException e)
+        {
+            throw new DomainException("Something in your order was changed at the same moment. Check it and try again.", e);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Offers_Code"
+        })
+        {
+            throw new DomainException("Another offer already has this coupon code.", e);
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException
         {

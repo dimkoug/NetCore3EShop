@@ -19,7 +19,10 @@ export function Header() {
                 <Search />
                 <nav aria-label="Account" className="ml-auto flex items-center gap-5">
                     {session
-                        ? <button type="button" className="hover:underline" onClick={signOut}>Sign out</button>
+                        ? <>
+                            <Link to="/account" className="hover:underline">Account</Link>
+                            <button type="button" className="hover:underline" onClick={signOut}>Sign out</button>
+                        </>
                         : <Link to="/sign-in" className="hover:underline">Sign in</Link>}
                     <Link to="/cart" aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`} className="hover:underline">
                         Cart <span className="ml-1 rounded-full bg-label px-2 py-0.5 text-sm font-bold text-ink">{count}</span>

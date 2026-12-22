@@ -8,6 +8,45 @@
     @Html.DisplayForModel()
 </div>
 
+@if (Model.Content is { } content)
+{
+    <h2>Products</h2>
+    <table class="table">
+        <tbody>
+            @foreach (var line in content.Lines)
+            {
+                <tr>
+                    <td>@line.Quantity × @line.Title</td>
+                    <td class="amount">@(line.Price == 0 ? "Gift" : line.Subtotal.ToString("C"))</td>
+                </tr>
+            }
+            @foreach (var offer in content.Offers.Where(o => o.Effect is OfferEffect.Price))
+            {
+                <tr class="saving">
+                    <td>@offer.Title</td>
+                    <td class="amount">−@offer.Amount.ToString("C")</td>
+                </tr>
+            }
+            <tr>
+                <td>Delivery, @OfferText.Deliveries[content.Delivery].ToLowerInvariant()</td>
+                <td class="amount">@content.DeliveryCost.ToString("C")</td>
+            </tr>
+            <tr class="fw-bold">
+                <td>Total</td>
+                <td class="amount">@Model.OrderTotal.ToString("C")</td>
+            </tr>
+            <tr>
+                <td>To be paid by @OfferText.Payments[content.Payment].ToLowerInvariant()@(content.CreditUsed > 0 ? $", after {content.CreditUsed:C} credit" : "")</td>
+                <td class="amount">@content.AmountDue.ToString("C")</td>
+            </tr>
+        </tbody>
+    </table>
+    @if (content.Offers.Any(o => o.Effect is not OfferEffect.Price))
+    {
+        <p>Also used: @string.Join(", ", content.Offers.Where(o => o.Effect is not OfferEffect.Price).Select(o => o.Title))</p>
+    }
+}
+
 <div class="row">
     <div class="col">
         <a class="btn btn-outline-secondary" asp-action="Index">Back</a>

@@ -1,5 +1,6 @@
 using ShopProject.Domain.Catalog;
 using ShopProject.Domain.Common;
+using ShopProject.Domain.Promotions;
 
 namespace ShopProject.Domain.Ordering;
 
@@ -36,6 +37,7 @@ public sealed record CustomerDetails(
 public class Order : Entity
 {
     private readonly List<OrderLine> _lines = [];
+    private readonly List<OrderOffer> _offers = [];
 
     private Order() { }
 
@@ -49,25 +51,58 @@ public class Order : Entity
 
     /// <summary>UTC.</summary>
     public DateTime PlacedAt { get; private set; }
+
+    /// <summary>Products after discounts, plus delivery.</summary>
     public decimal Total { get; private set; }
     public IReadOnlyCollection<OrderLine> Lines => _lines;
 
+    /// <summary>Every offer that was used, with its title of that moment.</summary>
+    public IReadOnlyCollection<OrderOffer> Offers => _offers;
+
+    /// <summary>What delivery costs after offers. Included in the total.</summary>
+    public decimal DeliveryCost { get; private set; }
+    public DeliveryMethod Delivery { get; private set; }
+    public PaymentMethod Payment { get; private set; }
+
+    /// <summary>The part of the total that was paid with credit.</summary>
+    public decimal CreditUsed { get; private set; }
+    public decimal AmountDue => Total - CreditUsed;
+
+    /// <summary>The account that ordered. Null for back-office orders.</summary>
+    public int? CustomerId { get; private set; }
+
     /// <summary>Turns a cart into an order, fixing each line at the product's current price.</summary>
+    /// <param name="products">The products of the cart and any gifts.</param>
+    /// <param name="quote">The price with offers and delivery; without it the lines are simply added up.</param>
     public static Order Place(
-        CustomerDetails customer, ShoppingCart cart, IReadOnlyCollection<Product> products, DateTime placedAt)
+        CustomerDetails customer, ShoppingCart cart, IReadOnlyCollection<Product> products, DateTime placedAt,
+        Quote? quote = null, decimal creditUsed = 0, int? customerId = null)
     {
         if (cart.IsEmpty) throw new DomainException("Your cart is empty.");
 
-        var order = new Order(customer, placedAt);
+        var order = new Order(customer, placedAt) { Delivery = cart.Delivery, Payment = cart.Payment, CustomerId = customerId };
         foreach (var item in cart.Items)
         {
-            var product = products.FirstOrDefault(p => p.Id == item.ProductId)
-                ?? throw new DomainException("A product in your cart is no longer available.");
-            order._lines.Add(new OrderLine(product.Id, item.Quantity, product.Price));
+            var product = Find(item.ProductId);
+            order._lines.Add(new OrderLine(product, item.Quantity, product.Price));
         }
 
         order.Total = order._lines.Sum(l => l.Subtotal);
+        if (quote is null) return order;
+
+        foreach (var offer in quote.Offers)
+        {
+            order._offers.Add(new OrderOffer(offer));
+            if (offer.GiftProductId is { } gift) order._lines.Add(new OrderLine(Find(gift), 1, 0));
+        }
+
+        order.DeliveryCost = quote.Delivery;
+        order.Total = quote.Total;
+        order.CreditUsed = creditUsed;
         return order;
+
+        Product Find(int id) => products.FirstOrDefault(p => p.Id == id)
+            ?? throw new DomainException("A product in your cart is no longer available.");
     }
 
     /// <summary>Back-office entry of an order that was taken outside the shop and has no lines.</summary>
@@ -93,15 +128,37 @@ public class OrderLine : Entity
 {
     private OrderLine() { }
 
-    internal OrderLine(int productId, int quantity, decimal price)
+    internal OrderLine(Product product, int quantity, decimal price)
     {
-        ProductId = productId;
+        ProductId = product.Id;
+        Title = product.Title;
         Quantity = quantity;
         Price = price;
     }
 
     public int ProductId { get; private set; }
+    public string Title { get; private set; } = "";
     public int Quantity { get; private set; }
     public decimal Price { get; private set; }
     public decimal Subtotal => Price * Quantity;
+}
+
+/// <summary>An offer that was used in an order.</summary>
+public class OrderOffer : Entity
+{
+    private OrderOffer() { }
+
+    internal OrderOffer(AppliedOffer offer)
+    {
+        OfferId = offer.OfferId;
+        Title = offer.Title;
+        Effect = offer.Effect;
+        Amount = offer.Amount;
+    }
+
+    /// <summary>Null once the offer has been deleted.</summary>
+    public int? OfferId { get; private set; }
+    public string Title { get; private set; } = "";
+    public OfferEffect Effect { get; private set; }
+    public decimal Amount { get; private set; }
 }

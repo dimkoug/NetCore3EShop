@@ -15,6 +15,9 @@ public class ProductModel : IModel
     public string? BrandTitle { get; set; }
     public string? Hero { get; set; }
     [Range(0, 9999999999)] public decimal Price { get; set; }
+
+    /// <summary>What it costs with the offers that everyone gets. Null if that is the normal price.</summary>
+    [ScaffoldColumn(false)] public decimal? OfferPrice { get; set; }
     public int Order { get; set; }
     public bool Published { get; set; }
     public bool Deleted { get; set; }

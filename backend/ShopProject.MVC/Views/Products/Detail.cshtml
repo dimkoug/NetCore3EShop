@@ -28,7 +28,7 @@
                 </button>
             }
         </div>
-        <div class="shelf-item"><div class="price-label price-label-large position-relative">@Model.Price.ToString("C")</div></div>
+        <div class="shelf-item"><div class="price-label price-label-large position-relative"><partial name="_Price" model="Model" /></div></div>
     </div>
     <div class="col-lg-5">
         <h1>@Model.Title</h1>

@@ -63,6 +63,7 @@ public class FeatureAttributesController(
 /// <summary>Products, and the feature values attached to them.</summary>
 public class ProductsController(
     ICrudService<ProductModel> service,
+    IProductCatalog catalog,
     IProductAttributeService productAttributes,
     ICrudService<BrandModel> brands,
     ICrudService<ShopCategoryModel> categories,
@@ -71,6 +72,12 @@ public class ProductsController(
     ICrudService<FeatureAttributeModel> attributes,
     IFileStorage storage) : CrudController<ProductModel>(service)
 {
+    public override async Task<IActionResult> Details(int id)
+    {
+        if (IsOwner) return await base.Details(id);
+        return await catalog.FindAsync(id) is { } product ? View("Detail", product) : NotFound();
+    }
+
     protected override async Task PrepareFormAsync(ProductModel model)
     {
         ViewBag.Products = await OptionsAsync(Service);

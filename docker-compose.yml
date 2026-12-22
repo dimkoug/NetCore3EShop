@@ -4,6 +4,10 @@ x-app-connection: &app-connection
   # Through PgBouncer in transaction mode. "No Reset On Close" stops Npgsql from sending DISCARD ALL, which is
   # PgBouncer's job here.
   ConnectionStrings__DefaultContext: Host=pgbouncer;Port=6432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};No Reset On Close=true
+  Shop__StandardDelivery: ${SHOP_STANDARD_DELIVERY:-4.90}
+  Shop__ExpressDelivery: ${SHOP_EXPRESS_DELIVERY:-9.90}
+  # Offers start and end in this time zone.
+  Shop__TimeZone: ${SHOP_TIME_ZONE:-Europe/Athens}
 
 services:
   db:

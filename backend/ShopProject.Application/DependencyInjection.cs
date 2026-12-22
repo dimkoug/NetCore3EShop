@@ -2,12 +2,14 @@ using Microsoft.Extensions.DependencyInjection;
 using ShopProject.Application.Catalog;
 using ShopProject.Application.Common;
 using ShopProject.Application.Content;
+using ShopProject.Application.Customers;
 using ShopProject.Application.Models;
 using ShopProject.Application.Ordering;
 using ShopProject.Application.Promotions;
 using ShopProject.Domain.Catalog;
 using ShopProject.Domain.Common;
 using ShopProject.Domain.Content;
+using ShopProject.Domain.Customers;
 using ShopProject.Domain.Ordering;
 using ShopProject.Domain.Promotions;
 
@@ -16,9 +18,11 @@ namespace ShopProject.Application;
 public static class DependencyInjection
 {
     /// <summary>Registers the use cases. The interfaces they depend on come from AddInfrastructure.</summary>
-    public static IServiceCollection AddApplication(this IServiceCollection services)
+    /// <param name="settings">The defaults apply if this is null.</param>
+    public static IServiceCollection AddApplication(this IServiceCollection services, ShopSettings? settings)
     {
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(settings ?? new ShopSettings());
 
         services.AddCrud<Product, ProductModel, ProductMapper>();
         services.AddCrud<Brand, BrandModel, BrandMapper>();
@@ -27,6 +31,7 @@ public static class DependencyInjection
         services.AddCrud<FeatureAttribute, FeatureAttributeModel, FeatureAttributeMapper>();
         services.AddCrud<Order, OrderModel, OrderMapper>();
         services.AddCrud<Offer, OfferModel, OfferMapper>();
+        services.AddCrud<Customer, CustomerModel, CustomerMapper>();
         services.AddCrud<Appointment, AppointmentModel, AppointmentMapper>();
         services.AddCrud<Banner, BannerModel, BannerMapper>();
         services.AddCrud<BlogCategory, BlogCategoryModel, BlogCategoryMapper>();
@@ -42,6 +47,9 @@ public static class DependencyInjection
         services.AddScoped<ICategoryMenuService, CategoryMenuService>();
         services.AddScoped<IShoppingCartService, ShoppingCartService>();
         services.AddScoped<ICheckoutService, CheckoutService>();
+        services.AddScoped<CartPricing>();
+        services.AddScoped<IVoucherService, VoucherService>();
+        services.AddScoped<IAccountService, AccountService>();
         return services;
     }
 

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using ShopProject.Application;
+using ShopProject.Application.Common;
 using ShopProject.Infrastructure;
 using ShopProject.Infrastructure.Persistence;
 using ShopProject.MVC.Notifications;
@@ -15,7 +16,7 @@ public class Program
         var builder = WebApplication.CreateBuilder(args);
         var services = builder.Services;
 
-        services.AddApplication();
+        services.AddApplication(builder.Configuration.GetSection("Shop").Get<ShopSettings>());
         services.AddInfrastructure(builder.Configuration.GetConnectionString("DefaultContext"));
         services.AddOrderFeed(builder.Configuration.GetConnectionString("Notifications"));
         services.AddLocalFileStorage(Path.Combine(builder.Environment.WebRootPath, "uploaded_files"));

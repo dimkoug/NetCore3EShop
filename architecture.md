@@ -71,8 +71,10 @@ a `DomainException`, whose message is written for the user.
 |---|---|
 | `Product` | Has a title, a brand, at least one category and no negative price; is not its own parent. |
 | `ShoppingCart` | One line per product; the line disappears when its quantity reaches zero. |
-| `Order` | Needs customer details and products; keeps the prices of the moment it was placed; its total follows from its lines. |
-| `Offer` | Does not end before it starts; one price per product. |
+| `Order` | Needs customer details and products; keeps the titles, prices and offers of the moment it was placed. |
+| `Offer` | Does not end before it starts; its rule is complete and possible; a coupon offer has a code no other offer has. |
+| `Voucher` | Works for one order. |
+| `Customer` | Points and credit never go below zero; the customer enters a birthday only once. |
 
 **Simple content** (`ContentEntity`: blog posts, events, banners, tags, brands and so on) has no rules beyond "can be
 published", so these are plain classes with public setters. Giving them the same treatment would add code and protect
@@ -93,13 +95,44 @@ erDiagram
     OrderLine }o--|| Product : "refers to"
     Offer ||--o{ OfferLine : contains
     OfferLine }o--|| Product : "refers to"
+    Offer ||--o{ Voucher : "activated by"
+    Order ||--o{ OrderOffer : used
+    OrderOffer }o--o| Offer : "refers to"
+    Customer |o--o{ Order : places
+    Customer |o--o{ Customer : "brought in"
 ```
+
+## Prices and offers
+
+`OfferEngine.Price` (Domain) is the only place where offers are applied. It is a pure function: cart, customer, codes and
+time in, a `Quote` out. `CartPricing` (Application) collects what it needs. Lists, cart and checkout of both shops use it,
+so a price cannot differ between them.
+
+An offer has a type (what it does) and, independently, conditions, an audience and a way of activation. They are stored
+together as one JSON column, `Offer.Rule`, because they only mean something together and are never searched for.
+
+How offers combine:
+
+1. Offers on products first, the largest saving first. A piece of a product counts for one offer only, and each offer is
+   applied once per order.
+2. Then the one best offer on the whole cart, on what is left to pay.
+3. Then the one best delivery offer.
+4. Gifts, cashback and referral rewards come on top.
+
+At checkout:
+
+- The price is worked out again. If it is not the total the customer saw, the order is refused with a message.
+- Vouchers, offers with a limited number of uses, points and credit are guarded by PostgreSQL's row version (`xmin`).
+  When two orders use the last one at the same moment, one of them is refused.
+- Cashback, points and referral credit are booked in the same transaction as the order.
+
+Product lists show an offer price only where everyone gets it for a single piece, without conditions.
 
 ## How a request is handled
 
 ### Managing content
 
-All 16 kinds of items share one implementation:
+All kinds of items share one implementation:
 
 `CrudController<TModel>` → `ICrudService<TModel>` → `IRepository<TEntity>` and `IEntityMapper<TEntity, TModel>`
 
@@ -121,12 +154,13 @@ sequenceDiagram
     participant U as IUnitOfWork
     Customer->>C: Place order
     C->>S: PlaceOrderAsync(session, customer)
-    S->>S: load the cart and its products
-    S->>O: Order.Place(customer, cart, products)
+    S->>S: load the cart and work out its price
+    S->>O: Order.Place(customer, cart, products, quote)
     O-->>S: order with fixed prices, or DomainException
-    S->>S: empty the cart
+    S->>S: compare with the price the customer saw
+    S->>S: use vouchers, points and credit, empty the cart
     S->>U: SaveChangesAsync()
-    Note over U: order and empty cart in one transaction
+    Note over U: everything in one transaction
     S->>S: announce the order
     S-->>C: order number
     C-->>Customer: confirmation
@@ -166,7 +200,7 @@ what a product list shows, so lists do not pay for the related data that an edit
 - **Transactions:** repositories only collect changes. `IUnitOfWork.SaveChangesAsync` writes them all or none.
 - **Deleting:** brands, parent categories, locations and ordered products cannot be deleted while in use. PostgreSQL
   refuses, and `EfUnitOfWork` turns that into a message for the user.
-- **Times:** moments (`CreatedAt`, `PlacedAt`) are stored in UTC. Dates typed by a person, such as the start of an
+- **Times:** moments (`CreatedAt`, `PlacedAt`) are stored in UTC. Offers start and end in the time zone of `ShopSettings`. Dates typed by a person, such as the start of an
   event, are stored as typed.
 - **Queries:** entities with several collections use split queries. Menus and select lists use `ListPlainAsync`, which
   loads no related data. `QueryCountTests` fails when a page needs more queries as the shop grows (N+1).
@@ -215,7 +249,7 @@ Razor views with Bootstrap 5.3, served from `ShopProject.MVC/wwwroot/lib` withou
 - `wwwroot/css/site.css` is the theme of both the shop and the management area.
 - `_Layout.cshtml` is the shop, `_CmsLayout.cshtml` the management area, whose menu is defined in `CmsMenu.cs`.
 - `_ProductShelves.cshtml` shows products everywhere they are listed.
-- JavaScript is limited to form validation, the password meter, order notifications and the dependent select boxes for product features.
+- JavaScript is limited to form validation, the password meter, order notifications, the offer form and the dependent select boxes for product features.
 
 ## Tests
 
@@ -243,7 +277,10 @@ already show the message.
 ## Known limits
 
 - The MVC shop shows products that are unpublished or marked as deleted.
-- Offer prices are not applied in the cart.
+- The payment method is recorded, but nothing is charged.
+- Cancelling or deleting an order does not take back its points, credit, cashback or voucher.
+- Email addresses are not confirmed, so referral rewards could be earned with made-up accounts.
+- An abandoned cart gets its offer when the visitor returns; no email invites them back.
 - The public pages for blog, events, press releases and offers are empty, and the React shop has none.
 - The two shops have separate carts: a cart filled in one does not show in the other.
 - The React shop does not renew the access token; after an hour customers sign in again.

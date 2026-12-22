@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
-import { ApiError, money, request } from "../api";
+import { ApiError, request } from "../api";
+import { CartTotals } from "../components/CartTotals";
 import { Field, FormError } from "../components/Form";
 import { messageOf, useShop } from "../shop";
 
@@ -23,7 +24,7 @@ export function CheckoutPage() {
         setError("");
         try {
             const { id } = await request<{ id: number }>(
-                "/orders", { method: "POST", token: session!.token, body: { ...details, cartId: cart!.id } });
+                "/orders", { method: "POST", token: session!.token, body: { ...details, cartId: cart!.id, expectedTotal: cart!.total } });
             navigate("/order-placed", { replace: true, state: { id } });
             // The order is placed, so a failure here must not look like a failed order.
             await reloadCart().catch(() => {});
@@ -34,6 +35,8 @@ export function CheckoutPage() {
                 signOut();
             } else {
                 setError(messageOf(e));
+                // An offer may have ended: show the price as it is now.
+                await reloadCart().catch(() => {});
             }
         }
     }
@@ -56,7 +59,8 @@ export function CheckoutPage() {
             </div>
             <div className="mt-8 space-y-4">
                 <FormError message={error} />
-                <p className="text-2xl font-bold tabular-nums">{`Total ${money(cart.total)}`}</p>
+                <CartTotals cart={cart} />
+                <p><Link to="/cart" className="text-link">Change delivery, payment or codes</Link></p>
                 <button className="button-primary" disabled={busy}>Place order</button>
             </div>
         </form>

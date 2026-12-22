@@ -1,17 +1,49 @@
-﻿@model OfferModel
+@model OfferModel
 @{
     Layout = "_CmsLayout";
     ViewData["Title"] = "Offer";
+    var vouchers = (List<VoucherModel>)ViewBag.Vouchers;
 }
 
-<div class="details">
-    @Html.DisplayForModel()
-</div>
+<dl class="specs mb-4">
+    <dt>Title</dt><dd>@Model.Title</dd>
+    <dt>Description</dt><dd>@Model.Description</dd>
+    <dt>Offer</dt><dd>@Model.Summary</dd>
+    <dt>For</dt><dd>@OfferText.Audiences[Model.Audience]@(Model.Group is null ? "" : $": {Model.Group}")</dd>
+    <dt>Activated</dt><dd>@OfferText.Activations[Model.Activation]@(Model.Code is null ? "" : $": {Model.Code}")</dd>
+    <dt>Period</dt><dd>@Model.StartDate.ToString("d MMM yyyy, HH:mm") to @Model.EndDate.ToString("d MMM yyyy, HH:mm")</dd>
+    <dt>Published</dt><dd>@(Model.Published && !Model.Deleted ? "Yes" : "No")</dd>
+</dl>
 
 <div class="row">
     <div class="col">
         <a class="btn btn-outline-secondary" asp-action="Index">Back</a>
-        <a asp-action="edit" asp-route-id="@Html.DisplayFor(model => model.Id)" class="btn btn-primary">Edit</a>
-        <a asp-action="delete" asp-route-id="@Html.DisplayFor(model => model.Id)" class="btn btn-outline-danger">Delete</a>
+        <a asp-action="edit" asp-route-id="@Model.Id" class="btn btn-primary">Edit</a>
+        <a asp-action="delete" asp-route-id="@Model.Id" class="btn btn-outline-danger">Delete</a>
     </div>
 </div>
+
+@if (Model.Activation == OfferActivation.Voucher)
+{
+    <h2 class="mt-5">Vouchers</h2>
+    <p>Each code works for one order. @vouchers.Count(v => v.UsedAt is null) of @vouchers.Count can still be used.</p>
+    <form asp-action="CreateVouchers" asp-route-id="@Model.Id" method="post" class="d-flex flex-wrap align-items-end gap-2 mb-4">
+        <div>
+            <label for="count" class="form-label">New codes</label>
+            <input type="number" id="count" name="count" class="form-control" min="1" max="500" value="10" required>
+        </div>
+        <button type="submit" class="btn btn-outline-primary">Generate vouchers</button>
+    </form>
+    <table class="table align-middle">
+        <thead><tr><th>Code</th><th>Used at (UTC)</th></tr></thead>
+        <tbody>
+            @foreach (var voucher in vouchers)
+            {
+                <tr>
+                    <td><code>@voucher.Code</code></td>
+                    <td>@voucher.UsedAt?.ToString("d MMM yyyy, HH:mm")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

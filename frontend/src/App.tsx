@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Route, Routes, useLocation, useParams } from "react-router";
 import { Header } from "./components/Header";
 import { Notice } from "./components/Notice";
-import { RegisterPage, SignInPage } from "./pages/AccountPages";
+import { AccountPage, RegisterPage, SignInPage } from "./pages/AccountPages";
 import { CartPage } from "./pages/CartPage";
 import { CatalogPage } from "./pages/CatalogPage";
 import { CheckoutPage, OrderPlacedPage } from "./pages/CheckoutPages";
@@ -29,6 +29,7 @@ export function App() {
                     <Route path="checkout" element={<CheckoutPage />} />
                     <Route path="order-placed" element={<OrderPlacedPage />} />
                     <Route path="sign-in" element={<SignInPage />} />
+                    <Route path="account" element={<AccountPage />} />
                     <Route path="register" element={<RegisterPage />} />
                     <Route path="*" element={<NotFoundPage />} />
                 </Routes>

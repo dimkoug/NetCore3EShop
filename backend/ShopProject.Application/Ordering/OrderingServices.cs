@@ -1,34 +1,75 @@
 using ShopProject.Application.Abstractions;
 using ShopProject.Application.Common;
 using ShopProject.Application.Models;
+using ShopProject.Application.Promotions;
 using ShopProject.Domain.Catalog;
 using ShopProject.Domain.Common;
+using ShopProject.Domain.Customers;
 using ShopProject.Domain.Ordering;
+using ShopProject.Domain.Promotions;
 
 namespace ShopProject.Application.Ordering;
 
-/// <summary>Filling and showing the cart of a browser session.</summary>
+/// <summary>Filling, pricing and showing a cart.</summary>
 public interface IShoppingCartService
 {
-    Task<CartModel> GetAsync(string sessionId, CancellationToken ct = default);
+    /// <param name="userId">The signed-in account, for offers that depend on the customer.</param>
+    Task<CartModel> GetAsync(string sessionId, string? userId = null, CancellationToken ct = default);
+
+    /// <summary>The number of products, without working out the price.</summary>
+    Task<int> CountAsync(string sessionId, CancellationToken ct = default);
     Task AddAsync(string sessionId, int productId, CancellationToken ct = default);
     Task RemoveOneAsync(string sessionId, int productId, CancellationToken ct = default);
+
+    Task ChooseAsync(
+        string sessionId, DeliveryMethod delivery, PaymentMethod payment, bool useCredit, CancellationToken ct = default);
+
+    /// <summary>Adds a coupon code or voucher.</summary>
+    /// <exception cref="DomainException">No active offer has this code.</exception>
+    Task EnterCodeAsync(string sessionId, string code, CancellationToken ct = default);
+    Task RemoveCodeAsync(string sessionId, string code, CancellationToken ct = default);
+
+    /// <summary>Chooses, or no longer chooses, an offer that costs points. They are taken when the order is placed.</summary>
+    Task RedeemAsync(string sessionId, int offerId, bool redeem, CancellationToken ct = default);
 }
 
 public sealed class ShoppingCartService(
-    IShoppingCartRepository carts, IRepository<Product> products, IUnitOfWork unitOfWork) : IShoppingCartService
+    IShoppingCartRepository carts, IRepository<Product> products, IOfferRepository offers, CartPricing pricing,
+    IUnitOfWork unitOfWork, ShopSettings settings, TimeProvider clock) : IShoppingCartService
 {
-    public async Task<CartModel> GetAsync(string sessionId, CancellationToken ct = default)
+    public async Task<CartModel> GetAsync(string sessionId, string? userId = null, CancellationToken ct = default)
     {
         var cart = await carts.FindBySessionAsync(sessionId, ct);
         if (cart is null || cart.IsEmpty) return new CartModel([]);
 
-        var byId = (await products.FindManyAsync([.. cart.Items.Select(i => i.ProductId)], ct)).ToDictionary(p => p.Id);
-        return new CartModel([.. cart.Items
-            // a product may have been removed since it was put in the cart
-            .Where(i => byId.ContainsKey(i.ProductId))
-            .Select(i => new CartLineModel(i.ProductId, byId[i.ProductId].Title, byId[i.ProductId].Price, i.Quantity))]);
+        var (quote, scopes, active, vouchers, customer) = await pricing.PriceAsync(cart, userId, ct);
+        var used = quote.Offers.Select(o => o.OfferId).ToHashSet();
+        return new CartModel([.. cart.Items.Where(i => scopes.ContainsKey(i.ProductId)).Select(i =>
+            new CartLineModel(i.ProductId, scopes[i.ProductId].Title, scopes[i.ProductId].Price, i.Quantity))])
+        {
+            Offers = [.. quote.Offers.Where(o => o.Effect != OfferEffect.Gift).Select(o => new CartOfferModel(o.Title, o.Effect, o.Amount))],
+            Gifts = [.. quote.Offers.Where(o => o.GiftProductId is not null)
+                .Select(o => new CartGiftModel(o.GiftProductId!.Value, scopes[o.GiftProductId.Value].Title))],
+            Codes = [.. cart.Codes.Select(code => new CartCodeModel(code,
+                active.Any(o => o.Code == code && used.Contains(o.Id)) || vouchers.Any(v => v.Code == code && used.Contains(v.OfferId))))],
+            Delivery = quote.Delivery,
+            Total = quote.Total,
+            CreditUsed = CheckoutService.CreditFor(cart, customer, quote),
+            Cashback = quote.Cashback,
+            DeliveryMethod = cart.Delivery,
+            Payment = cart.Payment,
+            UseCredit = cart.UseCredit,
+            DeliveryOptions = [.. Enum.GetValues<DeliveryMethod>().Select(m => new DeliveryOptionModel(m, settings.DeliveryCost(m)))],
+            PointsOffers = customer is null ? [] : [.. active.Where(o => o.Rule.Activation == OfferActivation.Points)
+                .Select(o => new PointsOfferModel(o.Id, o.Title, o.Rule.PointsCost, cart.RedeemedOfferIds.Contains(o.Id),
+                    o.Rule.PointsCost <= customer.Points))],
+            Points = customer?.Points,
+            Credit = customer?.Credit
+        };
     }
+
+    public async Task<int> CountAsync(string sessionId, CancellationToken ct = default) =>
+        (await carts.FindBySessionAsync(sessionId, ct))?.Items.Sum(i => i.Quantity) ?? 0;
 
     public async Task AddAsync(string sessionId, int productId, CancellationToken ct = default)
     {
@@ -37,13 +78,40 @@ public sealed class ShoppingCartService(
         var cart = await carts.FindBySessionAsync(sessionId, ct);
         if (cart is null) carts.Add(cart = new ShoppingCart(sessionId));
         cart.Add(productId);
+        cart.Touch(clock.GetUtcNow().UtcDateTime);
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    public async Task RemoveOneAsync(string sessionId, int productId, CancellationToken ct = default)
+    public Task RemoveOneAsync(string sessionId, int productId, CancellationToken ct = default) =>
+        ChangeAsync(sessionId, cart =>
+        {
+            cart.RemoveOne(productId);
+            if (!cart.IsEmpty) cart.Touch(clock.GetUtcNow().UtcDateTime);
+        }, ct);
+
+    public Task ChooseAsync(
+        string sessionId, DeliveryMethod delivery, PaymentMethod payment, bool useCredit, CancellationToken ct = default) =>
+        ChangeAsync(sessionId, cart => cart.Choose(delivery, payment, useCredit), ct);
+
+    public async Task EnterCodeAsync(string sessionId, string code, CancellationToken ct = default)
+    {
+        code = Offer.NormalizeCode(code ?? "");
+        var known = (await offers.ListActiveAsync(settings.LocalNow(clock), ct)).Exists(o => o.Code == code)
+            || (await offers.FindVouchersAsync([code], ct)).Count > 0;
+        if (!known) throw new DomainException("This code is not valid.");
+        await ChangeAsync(sessionId, cart => cart.EnterCode(code), ct);
+    }
+
+    public Task RemoveCodeAsync(string sessionId, string code, CancellationToken ct = default) =>
+        ChangeAsync(sessionId, cart => cart.RemoveCode(code), ct);
+
+    public Task RedeemAsync(string sessionId, int offerId, bool redeem, CancellationToken ct = default) =>
+        ChangeAsync(sessionId, cart => cart.Redeem(offerId, redeem), ct);
+
+    private async Task ChangeAsync(string sessionId, Action<ShoppingCart> change, CancellationToken ct)
     {
         if (await carts.FindBySessionAsync(sessionId, ct) is not { } cart) return;
-        cart.RemoveOne(productId);
+        change(cart);
         await unitOfWork.SaveChangesAsync(ct);
     }
 }
@@ -51,33 +119,71 @@ public sealed class ShoppingCartService(
 /// <summary>Turns a cart into an order.</summary>
 public interface ICheckoutService
 {
+    /// <param name="userId">The account that orders. It gets the points and other benefits.</param>
     /// <returns>The id of the new order.</returns>
-    /// <exception cref="DomainException">The cart is empty or the customer details are incomplete.</exception>
-    Task<int> PlaceOrderAsync(string sessionId, OrderModel customer, CancellationToken ct = default);
+    /// <exception cref="DomainException">
+    /// The cart is empty, the customer details are incomplete, or the price is not the expected one.
+    /// </exception>
+    Task<int> PlaceOrderAsync(string sessionId, OrderModel customer, string? userId = null, CancellationToken ct = default);
 }
 
 public sealed class CheckoutService(
     IShoppingCartRepository carts,
     IRepository<Product> products,
     IRepository<Order> orders,
+    IOfferRepository offers,
+    ICustomerRepository customers,
+    CartPricing pricing,
     IUnitOfWork unitOfWork,
     IOrderNotifier notifier,
     TimeProvider clock) : ICheckoutService
 {
-    public async Task<int> PlaceOrderAsync(string sessionId, OrderModel customer, CancellationToken ct = default)
+    public async Task<int> PlaceOrderAsync(
+        string sessionId, OrderModel customer, string? userId = null, CancellationToken ct = default)
     {
         var cart = await carts.FindBySessionAsync(sessionId, ct) ?? throw new DomainException("Your cart is empty.");
-        var ordered = await products.FindManyAsync([.. cart.Items.Select(i => i.ProductId)], ct);
+        if (userId is not null && await customers.FindByUserAsync(userId, ct) is null)
+        {
+            customers.Add(new Customer(userId, customer.Email));
+            await unitOfWork.SaveChangesAsync(ct);
+        }
 
-        var order = Order.Place(OrderMapper.ToCustomer(customer), cart, ordered, clock.GetUtcNow().UtcDateTime);
+        var (quote, _, _, vouchers, account) = await pricing.PriceAsync(cart, userId, ct);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var ids = cart.Items.Select(i => i.ProductId).Union(quote.Offers.Where(o => o.GiftProductId is not null).Select(o => o.GiftProductId!.Value));
+        var credit = CreditFor(cart, account, quote);
+        var order = Order.Place(
+            OrderMapper.ToCustomer(customer), cart, await products.FindManyAsync([.. ids], ct), now, quote, credit, account?.Id);
+        if (customer.ExpectedTotal is { } expected && expected != quote.Total)
+            throw new DomainException("The price of your cart has changed. Check the new total before you order.");
 
-        // Saved together, so a failure can neither lose the cart nor leave it full after ordering.
+        await UseOffersAsync(quote, vouchers, now, ct);
+        account?.RecordOrder(quote, credit);
+        if (quote.ReferralReward > 0 && await customers.FindAsync(account!.ReferredById!.Value, ct) is { } referrer)
+            referrer.AddCredit(quote.ReferralReward);
+
+        // Saved together, so a failure can neither lose the cart nor give away an offer without an order.
         orders.Add(order);
         cart.Clear();
         await unitOfWork.SaveChangesAsync(ct);
 
         await notifier.OrderPlacedAsync(new OrderPlaced(order.Id, $"{customer.FirstName} {customer.LastName}", order.Total));
         return order.Id;
+    }
+
+    /// <summary>The part of the total that the customer's credit covers.</summary>
+    internal static decimal CreditFor(ShoppingCart cart, Customer? customer, Quote quote) =>
+        cart.UseCredit && customer is not null ? Math.Min(customer.Credit, quote.Total) : 0;
+
+    private async Task UseOffersAsync(Quote quote, IReadOnlyList<Voucher> vouchers, DateTime now, CancellationToken ct)
+    {
+        var used = quote.Offers.Select(o => o.OfferId).ToHashSet();
+        foreach (var voucher in vouchers.Where(v => used.Contains(v.OfferId)).DistinctBy(v => v.OfferId)) voucher.Use(now);
+        foreach (var offer in await offers.FindManyAsync(used, ct))
+        {
+            if (offer.UseCount >= offer.MaxUses) throw new DomainException("An offer in your cart has just been used up.");
+            offer.RecordUse();
+        }
     }
 }
 
@@ -92,7 +198,11 @@ public sealed class OrderMapper : IEntityMapper<Order, OrderModel>
         AddressLine1 = e.Customer.AddressLine1, AddressLine2 = e.Customer.AddressLine2,
         ZipCode = e.Customer.ZipCode, City = e.Customer.City, Email = e.Customer.Email, State = e.Customer.State,
         PhoneNumber = e.Customer.PhoneNumber, Country = e.Customer.Country,
-        OrderTotal = e.Total, OrderPlaced = e.PlacedAt
+        OrderTotal = e.Total, OrderPlaced = e.PlacedAt,
+        Content = e.Lines.Count == 0 ? null : new OrderContentModel(
+            [.. e.Lines.OrderBy(l => l.Id).Select(l => new CartLineModel(l.ProductId, l.Title, l.Price, l.Quantity))],
+            [.. e.Offers.OrderBy(o => o.Id).Select(o => new CartOfferModel(o.Title, o.Effect, o.Amount))],
+            e.DeliveryCost, e.Delivery, e.Payment, e.CreditUsed, e.AmountDue)
     };
 
     public Task<Order> CreateAsync(OrderModel m, CancellationToken ct) =>

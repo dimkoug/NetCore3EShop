@@ -18,6 +18,7 @@
             </button>
             <div class="dropdown-menu dropdown-menu-end" data-bs-theme="light">
                 <div class="dropdown-item-text text-body-secondary small">@UserManager.GetUserName(User)</div>
+                <a class="dropdown-item" asp-area="" asp-controller="Benefits" asp-action="Index">Points and benefits</a>
                 <a id="manage" class="dropdown-item" asp-area="Identity" asp-page="/Account/Manage/Index">Account settings</a>
                 <form id="logoutForm" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">
                     <button id="logout" type="submit" class="dropdown-item">Log out</button>

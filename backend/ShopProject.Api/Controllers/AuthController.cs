@@ -2,22 +2,25 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using ShopProject.Application.Common;
+using ShopProject.Application.Customers;
 
 namespace ShopProject.Api.Controllers;
 
 public sealed record LoginRequest([Required] string Email, [Required] string Password);
 
 public sealed record RegisterRequest(
-    [Required, EmailAddress, StringLength(256)] string Email, [Required, StringLength(100)] string Password);
+    [Required, EmailAddress, StringLength(256)] string Email, [Required, StringLength(100)] string Password,
+    DateOnly? Birthday = null, string? ReferralCode = null);
 
 [ApiController, Route("api/auth")]
-public class AuthController(SignInManager<IdentityUser> signInManager, UserManager<IdentityUser> userManager)
+public class AuthController(SignInManager<IdentityUser> signInManager, UserManager<IdentityUser> userManager, IAccountService accounts)
     : ControllerBase
 {
     /// <summary>Creates a customer account. Owner accounts are only created by the migrator.</summary>
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
+        await accounts.ValidateAsync(request.Birthday, request.ReferralCode);
         var user = new IdentityUser { UserName = request.Email, Email = request.Email };
         var result = await userManager.CreateAsync(user, request.Password);
         if (!result.Succeeded)
@@ -27,6 +30,7 @@ public class AuthController(SignInManager<IdentityUser> signInManager, UserManag
         }
 
         await userManager.AddToRoleAsync(user, Roles.Client);
+        await accounts.RegisterAsync(user.Id, request.Email, request.Birthday, request.ReferralCode);
         return NoContent();
     }
 

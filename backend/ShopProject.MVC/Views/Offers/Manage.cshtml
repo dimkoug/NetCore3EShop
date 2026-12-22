@@ -5,6 +5,7 @@
 }
 
 
+<p>Not sure where to start? <a asp-action="Templates">Choose one of the ready-made offers</a>.</p>
 <div class="row">
     <div class="col">
         <div class="table-responsive">
@@ -12,6 +13,8 @@
             <thead>
                 <tr>
                     <th>@Html.DisplayNameFor(model => model.Title)</th>
+                    <th>@Html.DisplayNameFor(model => model.Summary)</th>
+                    <th>@Html.DisplayNameFor(model => model.Activation)</th>
                     <th>@Html.DisplayNameFor(model => model.StartDate)</th>
                     <th>@Html.DisplayNameFor(model => model.EndDate)</th>
                     <th></th>
@@ -21,9 +24,11 @@
                 @foreach(var item in Model)
                 {
                 <tr>
-                    <td>@item.Title</td>
-                    <td>@item.StartDate</td>
-                    <td>@item.EndDate</td>
+                    <td>@item.Title@(item.Published && !item.Deleted ? "" : " (not published)")</td>
+                    <td>@item.Summary</td>
+                    <td>@OfferText.Activations[item.Activation]@(item.Code is null ? "" : $": {item.Code}")</td>
+                    <td>@item.StartDate.ToString("d MMM yyyy, HH:mm")</td>
+                    <td>@item.EndDate.ToString("d MMM yyyy, HH:mm")</td>
                     <td>
                         <a asp-action="details" asp-route-Id="@item.Id" class="btn btn-sm btn-outline-secondary">Details</a>
                         <a asp-action="edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Edit</a>

@@ -1,10 +1,13 @@
 using System.Data.Common;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using ShopProject.Domain.Catalog;
 using ShopProject.Domain.Content;
+using ShopProject.Domain.Customers;
+using ShopProject.Domain.Promotions;
 
 namespace ShopProject.IntegrationTests;
 
@@ -31,16 +34,19 @@ public class QueryCountTests(ShopFixture shop, ITestOutputHelper output)
         [
             (visitor, "/"), (visitor, "/?q=a"), (visitor, "/ShoppingCart"), (visitor, "/Products/Details/1"),
             (visitor, "/ShopCategories/Details/3"), (visitor, "/Brands/Details/1"),
+            (browser, "/Customers"), (browser, "/Benefits"),
             .. AdministrationTests.Sections.SelectMany(s =>
                 new[] { "", "/Create", "/Edit/1" }.Select(p => (browser, $"/{s.Data}{p}")))
         ];
 
+        // Some data first: a page without any products skips whole queries.
+        await AddDataAsync("first");
         var before = await MeasureAsync();
-        await AddDataAsync();
+        await AddDataAsync("second");
         var after = await MeasureAsync();
 
         foreach (var (url, count) in before) output.WriteLine($"{count,3} -> {after[url],3}  {url}");
-        Assert.InRange(before["/"], 1, 8);
+        Assert.InRange(before["/"], 1, 9);
         Assert.InRange(before["/Products/Create"], 1, 4);
         Assert.InRange(before["/Products/Edit/1"], 1, 12);
         Assert.Empty(before.Where(p => after[p.Key] > p.Value).Select(p => $"{p.Key}: {p.Value} -> {after[p.Key]}"));
@@ -57,7 +63,7 @@ public class QueryCountTests(ShopFixture shop, ITestOutputHelper output)
             return counts;
         }
 
-        async Task AddDataAsync()
+        async Task AddDataAsync(string round)
         {
             await shop.QueryAsync(async db =>
             {
@@ -66,14 +72,18 @@ public class QueryCountTests(ShopFixture shop, ITestOutputHelper output)
                 var attribute = await db.FeatureAttributes.FindAsync(1);
                 for (var i = 0; i < 10; i++)
                 {
-                    var tag = new Tag { Title = $"Query count {i}" };
-                    var product = new Product(new ProductDetails($"Query count {i}", null, brand!.Id, 1, 1, 900 + i, true, false, false));
-                    product.ReplaceCategories([category!, new ShopCategory { Title = $"Query count {i}", ParentId = 3 }]);
+                    var tag = new Tag { Title = $"Query count {round} {i}" };
+                    var product = new Product(new ProductDetails($"Query count {round} {i}", null, brand!.Id, 1, 1, 900 + i, true, false, false));
+                    product.ReplaceCategories([category!, new ShopCategory { Title = $"Query count {round} {i}", ParentId = 3 }]);
                     product.ReplaceTags([tag]);
                     product.AddAttribute(attribute!);
-                    var post = new BlogPost { Title = $"Query count {i}", Description = "-" };
+                    var post = new BlogPost { Title = $"Query count {round} {i}", Description = "-" };
                     post.Tags.Add(tag);
-                    db.AddRange(product, post);
+                    // Active, but nobody has a voucher for it, so prices stay the same for the other tests.
+                    var offer = new Offer(new OfferDetails($"Query count {round} {i}", "-", DateTime.MinValue, DateTime.MaxValue, true, false,
+                        new OfferRule { Type = OfferType.ItemDiscount, Value = 1, Rewarded = new() { Categories = [3] }, Activation = OfferActivation.Voucher }));
+                    var user = new IdentityUser($"query-count-{round}-{i}@example.com");
+                    db.AddRange(product, post, offer, user, new Customer(user.Id, user.UserName!));
                 }
                 return await db.SaveChangesAsync();
             });

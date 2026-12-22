@@ -1,9 +1,12 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ShopProject.Domain.Catalog;
 using ShopProject.Domain.Content;
+using ShopProject.Domain.Customers;
 using ShopProject.Domain.Ordering;
 using ShopProject.Domain.Promotions;
 
@@ -24,6 +27,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<ShoppingCart> ShoppingCarts => Set<ShoppingCart>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<Offer> Offers => Set<Offer>();
+    public DbSet<Voucher> Vouchers => Set<Voucher>();
+    public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<Banner> Banners => Set<Banner>();
     public DbSet<BannerStatistic> BannerStatistics => Set<BannerStatistic>();
@@ -76,6 +81,14 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         {
             order.ComplexProperty(o => o.Customer);
             order.HasMany(o => o.Lines).WithOne().HasForeignKey("OrderId").IsRequired();
+            order.HasMany(o => o.Offers).WithOne().HasForeignKey("OrderId").IsRequired();
+            order.HasOne<Customer>().WithMany().HasForeignKey(o => o.CustomerId).OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<OrderOffer>(used =>
+        {
+            used.ToTable("OrderOffers");
+            // The order keeps the title and amount when the offer is deleted.
+            used.HasOne<Offer>().WithMany().HasForeignKey(o => o.OfferId).OnDelete(DeleteBehavior.SetNull);
         });
         builder.Entity<OrderLine>(line =>
         {
@@ -88,6 +101,27 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             WallClock(offer.Property(o => o.StartDate));
             WallClock(offer.Property(o => o.EndDate));
             offer.HasMany(o => o.Lines).WithOne().HasForeignKey("OfferId").IsRequired();
+            offer.HasIndex(o => o.Code).IsUnique();
+            // One column: the parts of a rule only mean something together and are never searched for.
+            offer.Property(o => o.Rule).HasColumnType("jsonb").HasConversion(
+                rule => ToJson(rule), json => JsonSerializer.Deserialize<OfferRule>(json, JsonSerializerOptions.Default)!,
+                new ValueComparer<OfferRule>((a, b) => ToJson(a) == ToJson(b), rule => ToJson(rule).GetHashCode(), rule => rule));
+            RowVersion(offer);
+        });
+        builder.Entity<Voucher>(voucher =>
+        {
+            voucher.HasIndex(v => v.Code).IsUnique();
+            voucher.HasOne<Offer>().WithMany().HasForeignKey(v => v.OfferId).OnDelete(DeleteBehavior.Cascade);
+            RowVersion(voucher);
+        });
+
+        builder.Entity<Customer>(customer =>
+        {
+            customer.HasIndex(c => c.UserId).IsUnique();
+            customer.HasIndex(c => c.ReferralCode).IsUnique();
+            customer.HasOne<IdentityUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+            customer.HasOne<Customer>().WithMany().HasForeignKey(c => c.ReferredById).OnDelete(DeleteBehavior.SetNull);
+            RowVersion(customer);
         });
         builder.Entity<OfferLine>(line =>
         {
@@ -117,6 +151,15 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
         builder.Entity<Appointment>(appointment => WallClock(appointment.Property(a => a.StartDate)));
     }
+
+    /// <summary>
+    /// Refuses a change based on outdated values, so that two orders at the same moment cannot both use the last voucher,
+    /// point or cent of credit. PostgreSQL keeps this version of every row itself.
+    /// </summary>
+    private static void RowVersion<T>(EntityTypeBuilder<T> entity) where T : class =>
+        entity.Property<uint>("Version").IsRowVersion();
+
+    private static string ToJson(OfferRule? rule) => JsonSerializer.Serialize(rule, JsonSerializerOptions.Default);
 
     /// <summary>A date typed by a person ("10:00 at the venue"), stored as is instead of as a UTC instant.</summary>
     private static void WallClock(PropertyBuilder<DateTime> property) => property

@@ -1,9 +1,10 @@
 using ShopProject.Domain.Common;
+using ShopProject.Domain.Promotions;
 
 namespace ShopProject.Domain.Ordering;
 
 /// <summary>
-/// What one visitor intends to buy. Holds no prices: those are looked up when the cart is shown or ordered.
+/// What one visitor intends to buy, and how. Holds no prices: those are worked out when the cart is shown or ordered.
 /// </summary>
 public class ShoppingCart : Entity
 {
@@ -17,6 +18,23 @@ public class ShoppingCart : Entity
     public string SessionId { get; private set; } = "";
     public IReadOnlyCollection<CartItem> Items => _items;
     public bool IsEmpty => _items.Count == 0;
+
+    /// <summary>Entered coupon codes and vouchers, in capitals.</summary>
+    public List<string> Codes { get; private set; } = [];
+
+    /// <summary>Offers the visitor wants to pay for with points.</summary>
+    public List<int> RedeemedOfferIds { get; private set; } = [];
+    public DeliveryMethod Delivery { get; private set; }
+    public PaymentMethod Payment { get; private set; }
+
+    /// <summary>Whether to pay with the customer's credit first.</summary>
+    public bool UseCredit { get; private set; }
+
+    /// <summary>UTC. When products were last added or removed.</summary>
+    public DateTime? LastChangedAt { get; private set; }
+
+    /// <summary>The longest time between two changes. Kept, so that coming back does not end the offer for it.</summary>
+    public TimeSpan LongestPause { get; private set; }
 
     /// <summary>
     /// Adds one; a product that is already in the cart gets a higher quantity instead of a second line.
@@ -35,9 +53,57 @@ public class ShoppingCart : Entity
         if (item is null) return;
         if (item.Quantity > 1) item.Decrease();
         else _items.Remove(item);
+        if (IsEmpty) ForgetPause();
     }
 
-    public void Clear() => _items.Clear();
+    public void Choose(DeliveryMethod delivery, PaymentMethod payment, bool useCredit)
+    {
+        if (!Enum.IsDefined(delivery) || !Enum.IsDefined(payment)) throw new DomainException("Choose how to receive and pay the order.");
+        (Delivery, Payment, UseCredit) = (delivery, payment, useCredit);
+    }
+
+    public void EnterCode(string code)
+    {
+        code = Offer.NormalizeCode(Guard.Required(code, "Code"));
+        if (Codes.Contains(code)) return;
+        if (Codes.Count == 10) throw new DomainException("A cart can hold 10 codes. Remove one first.");
+        Codes = [.. Codes, code];
+    }
+
+    public void RemoveCode(string code) => Codes = [.. Codes.Where(c => c != Offer.NormalizeCode(code))];
+
+    public void Redeem(int offerId, bool redeem) =>
+        RedeemedOfferIds = [.. RedeemedOfferIds.Where(id => id != offerId), .. redeem ? [offerId] : Array.Empty<int>()];
+
+    /// <summary>Notes that products were added or removed at this moment.</summary>
+    public void Touch(DateTime now)
+    {
+        LongestPause = PauseUntil(now);
+        LastChangedAt = now;
+    }
+
+    public TimeSpan PauseUntil(DateTime now)
+    {
+        var current = LastChangedAt is { } last ? now - last : TimeSpan.Zero;
+        return current > LongestPause ? current : LongestPause;
+    }
+
+    /// <summary>Empties the cart after ordering. How the visitor likes to receive and pay is kept.</summary>
+    public void Clear()
+    {
+        _items.Clear();
+        Codes = [];
+        RedeemedOfferIds = [];
+        UseCredit = false;
+        ForgetPause();
+    }
+
+    /// <summary>An empty cart was not abandoned, however long ago it was used.</summary>
+    private void ForgetPause()
+    {
+        LastChangedAt = null;
+        LongestPause = TimeSpan.Zero;
+    }
 }
 
 /// <summary>One product in a cart. Only the cart itself can create or change it.</summary>

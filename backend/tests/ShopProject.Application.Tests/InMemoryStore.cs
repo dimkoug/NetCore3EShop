@@ -1,6 +1,9 @@
 using ShopProject.Application.Abstractions;
+using ShopProject.Domain.Catalog;
 using ShopProject.Domain.Common;
+using ShopProject.Domain.Customers;
 using ShopProject.Domain.Ordering;
+using ShopProject.Domain.Promotions;
 
 namespace ShopProject.Application.Tests;
 
@@ -46,6 +49,44 @@ internal sealed class InMemoryCarts : InMemoryRepository<ShoppingCart>, IShoppin
         Task.FromResult(Items.Find(c => c.SessionId == sessionId));
 }
 
+internal sealed class InMemorySearch(InMemoryRepository<Product> products) : IProductSearch
+{
+    public Task<(List<Product> Items, int TotalCount)> SearchAsync(ProductFilter filter, int page, int pageSize, CancellationToken ct = default) =>
+        products.PageAsync(page, pageSize, ct);
+
+    public Task<List<ProductScope>> ListScopesAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default) =>
+        Task.FromResult(products.Items.Where(p => ids.Contains(p.Id)).Select(p => new ProductScope(
+            p.Id, p.Title, p.Price, p.BrandId, [.. p.Categories.Select(c => c.Id)], [.. p.Tags.Select(t => t.Id)])).ToList());
+}
+
+internal sealed class InMemoryOffers : InMemoryRepository<Offer>, IOfferRepository
+{
+    public List<Voucher> Vouchers { get; } = [];
+
+    public Task<List<Offer>> ListActiveAsync(DateTime now, CancellationToken ct = default) =>
+        Task.FromResult(Items.Where(o => o.IsActive(now)).ToList());
+
+    public Task<List<Voucher>> FindVouchersAsync(IReadOnlyCollection<string> codes, CancellationToken ct = default) =>
+        Task.FromResult(Vouchers.Where(v => codes.Contains(v.Code) && v.UsedAt is null).ToList());
+
+    public Task<List<Voucher>> ListVouchersAsync(int offerId, CancellationToken ct = default) =>
+        Task.FromResult(Vouchers.Where(v => v.OfferId == offerId).ToList());
+
+    public void Add(Voucher voucher) => Vouchers.Add(voucher);
+}
+
+internal sealed class InMemoryCustomers : InMemoryRepository<Customer>, ICustomerRepository
+{
+    public Task<Customer?> FindByUserAsync(string userId, CancellationToken ct = default) =>
+        Task.FromResult(Items.Find(c => c.UserId == userId));
+
+    public Task<Customer?> FindByReferralCodeAsync(string code, CancellationToken ct = default) =>
+        Task.FromResult(Items.Find(c => c.ReferralCode == code));
+
+    public Task<List<OfferUse>> ListOfferUsesAsync(int customerId, CancellationToken ct = default) =>
+        Task.FromResult(new List<OfferUse>());
+}
+
 internal sealed class CountingUnitOfWork : IUnitOfWork
 {
     public int Saves { get; private set; }
@@ -70,5 +111,6 @@ internal sealed class RecordingNotifier(CountingUnitOfWork unitOfWork) : IOrderN
 
 internal sealed class FixedClock(DateTimeOffset now) : TimeProvider
 {
-    public override DateTimeOffset GetUtcNow() => now;
+    public DateTimeOffset Now { get; set; } = now;
+    public override DateTimeOffset GetUtcNow() => Now;
 }

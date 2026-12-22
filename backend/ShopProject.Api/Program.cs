@@ -1,6 +1,8 @@
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Formatters;
 using ShopProject.Application;
+using ShopProject.Application.Common;
 using ShopProject.Infrastructure;
 using ShopProject.Infrastructure.Persistence;
 
@@ -13,14 +15,14 @@ public class Program
         var builder = WebApplication.CreateBuilder(args);
         var services = builder.Services;
 
-        services.AddApplication();
+        services.AddApplication(builder.Configuration.GetSection("Shop").Get<ShopSettings>());
         services.AddInfrastructure(builder.Configuration.GetConnectionString("DefaultContext"));
 
         services.AddControllers(options =>
         {
             options.ReturnHttpNotAcceptable = true;
             options.OutputFormatters.Add(new XmlDataContractSerializerOutputFormatter());
-        });
+        }).AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
         // Same accounts as the shop, but signed in with a bearer token instead of a cookie.
         services.AddIdentityCore<IdentityUser>()

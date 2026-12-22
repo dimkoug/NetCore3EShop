@@ -3,7 +3,6 @@ using ShopProject.Application.Abstractions;
 using ShopProject.Domain.Catalog;
 using ShopProject.Domain.Content;
 using ShopProject.Domain.Ordering;
-using ShopProject.Domain.Promotions;
 
 namespace ShopProject.Infrastructure.Persistence.Repositories;
 
@@ -56,6 +55,14 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
         return (items, total);
     }
 
+    public Task<List<ProductScope>> ListScopesAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default) =>
+        ids.Count == 0
+            ? Task.FromResult(new List<ProductScope>())
+            : Context.Products.Where(p => ids.Contains(p.Id)).OrderBy(p => p.Id)
+                .Select(p => new ProductScope(p.Id, p.Title, p.Price, p.BrandId,
+                    p.Categories.Select(c => c.Id).ToList(), p.Tags.Select(t => t.Id).ToList()))
+                .AsSingleQuery().ToListAsync(ct);
+
     /// <summary>Makes % and _ in a search text match themselves instead of acting as wildcards.</summary>
     private static string EscapeLike(string text) =>
         text.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
@@ -94,12 +101,7 @@ internal sealed class ShoppingCartRepository(ApplicationDbContext context)
 
 internal sealed class OrderRepository(ApplicationDbContext context) : Repository<Order>(context)
 {
-    protected override IQueryable<Order> Aggregate => Context.Orders.Include(o => o.Lines);
-}
-
-internal sealed class OfferRepository(ApplicationDbContext context) : Repository<Offer>(context)
-{
-    protected override IQueryable<Offer> Aggregate => Context.Offers.Include(o => o.Lines);
+    protected override IQueryable<Order> Aggregate => Context.Orders.Include(o => o.Lines).Include(o => o.Offers).AsSplitQuery();
 }
 
 internal sealed class BlogCategoryRepository(ApplicationDbContext context) : Repository<BlogCategory>(context)

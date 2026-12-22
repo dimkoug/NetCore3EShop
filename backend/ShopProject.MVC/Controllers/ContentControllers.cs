@@ -12,8 +12,6 @@ public class EventLocationsController(ICrudService<EventLocationModel> service)
 
 public class MediaController(ICrudService<MediaModel> service) : CrudController<MediaModel>(service);
 
-public class OffersController(ICrudService<OfferModel> service) : CrudController<OfferModel>(service);
-
 public class TagsController(ICrudService<TagModel> service) : CrudController<TagModel>(service);
 
 public class BannersController(ICrudService<BannerModel> service, IFileStorage storage)

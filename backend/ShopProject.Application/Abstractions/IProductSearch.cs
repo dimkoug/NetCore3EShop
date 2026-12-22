@@ -17,6 +17,10 @@ public sealed record ProductFilter
     public bool OnlyVisible { get; init; }
 }
 
+/// <summary>A product with what offers can be limited to.</summary>
+public sealed record ProductScope(
+    int Id, string Title, decimal Price, int BrandId, IReadOnlyList<int> CategoryIds, IReadOnlyList<int> TagIds);
+
 /// <summary>
 /// Finds products in the database. Separate from the repository because it only reads, for lists and search.
 /// </summary>
@@ -24,4 +28,7 @@ public interface IProductSearch
 {
     Task<(List<Product> Items, int TotalCount)> SearchAsync(
         ProductFilter filter, int page, int pageSize, CancellationToken ct = default);
+
+    /// <summary>The products with these ids. Unknown ids are left out.</summary>
+    Task<List<ProductScope>> ListScopesAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default);
 }

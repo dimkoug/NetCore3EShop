@@ -14,6 +14,8 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
 using ShopProject.Application.Common;
+using ShopProject.Application.Customers;
+using ShopProject.Domain.Common;
 
 namespace ShopProject.MVC.Areas.Identity.Pages.Account
 {
@@ -24,17 +26,20 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
         private readonly UserManager<IdentityUser> _userManager;
         private readonly ILogger<RegisterModel> _logger;
         private readonly IEmailSender _emailSender;
+        private readonly IAccountService _accounts;
 
         public RegisterModel(
             UserManager<IdentityUser> userManager,
             SignInManager<IdentityUser> signInManager,
             ILogger<RegisterModel> logger,
-            IEmailSender emailSender)
+            IEmailSender emailSender,
+            IAccountService accounts)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _logger = logger;
             _emailSender = emailSender;
+            _accounts = accounts;
         }
 
         [BindProperty]
@@ -61,10 +66,17 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
             [Display(Name = "Confirm password")]
             [Compare("Password", ErrorMessage = "The password and confirmation password do not match.")]
             public string ConfirmPassword { get; set; }
+
+            [Display(Name = "Birthday, for birthday offers (optional)")]
+            public DateOnly? Birthday { get; set; }
+
+            [Display(Name = "Referral code of a friend (optional)")]
+            public string ReferralCode { get; set; }
         }
 
-        public async Task OnGetAsync(string returnUrl = null)
+        public async Task OnGetAsync(string returnUrl = null, string referralCode = null)
         {
+            Input = new InputModel { ReferralCode = referralCode };
             ReturnUrl = returnUrl;
             ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
         }
@@ -75,6 +87,16 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
             ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
             if (ModelState.IsValid)
             {
+                try
+                {
+                    await _accounts.ValidateAsync(Input.Birthday, Input.ReferralCode);
+                }
+                catch (DomainException e)
+                {
+                    ModelState.AddModelError(string.Empty, e.Message);
+                    return Page();
+                }
+
                 var user = new IdentityUser { UserName = Input.Email, Email = Input.Email };
                 var result = await _userManager.CreateAsync(user, Input.Password);
                 if (result.Succeeded)
@@ -82,6 +104,7 @@ namespace ShopProject.MVC.Areas.Identity.Pages.Account
                     _logger.LogInformation("User created a new account with password.");
                     // Owner accounts control the shop, so they are never handed out by self-registration.
                     await _userManager.AddToRoleAsync(user, Roles.Client);
+                    await _accounts.RegisterAsync(user.Id, Input.Email, Input.Birthday, Input.ReferralCode);
 
                     var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
                     code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));

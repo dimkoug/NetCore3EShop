@@ -1,9 +1,11 @@
 import { Link } from "react-router";
 import { money } from "../api";
+import { CartOptions } from "../components/CartOptions";
+import { CartTotals } from "../components/CartTotals";
 import { useShop } from "../shop";
 
 export function CartPage() {
-    const { cart, addToCart, removeOne } = useShop();
+    const { cart, session, addToCart, removeOne } = useShop();
     if (!cart) return <title>Your cart - Asp Core E-shop</title>;
 
     const round = "size-8 rounded-full border border-field leading-none hover:border-spruce hover:text-spruce";
@@ -31,9 +33,17 @@ export function CartPage() {
                             </li>
                         ))}
                     </ul>
-                    <div className="flex flex-col items-end gap-4">
-                        <p className="text-2xl font-bold tabular-nums">{`Total ${money(cart.total)}`}</p>
-                        <Link to="/checkout" className="button-primary">Check out</Link>
+                    <div className="flex flex-col justify-between gap-10 md:flex-row">
+                        <CartOptions cart={cart} />
+                        <div className="flex w-full max-w-sm flex-col items-end gap-4">
+                            <CartTotals cart={cart} />
+                            <Link to="/checkout" className="button-primary">Check out</Link>
+                            {!session && (
+                                <p className="text-right text-muted">
+                                    <Link to="/sign-in" state={{ from: "/cart" }} className="text-link">Sign in</Link> to see offers for your account.
+                                </p>
+                            )}
+                        </div>
                     </div>
                 </>}
         </>

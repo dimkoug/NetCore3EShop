@@ -28,8 +28,27 @@ while the catalogue is empty. `docker compose down -v` deletes the database and 
 
 ## What is in it
 
-Products with categories, features, tags and offers; shopping cart and checkout; blog, events, press releases,
+Products with categories, features and tags; offers, coupon codes, vouchers, points and store credit; shopping cart and checkout; blog, events, press releases,
 appointments and banners; separate views for owners and visitors; a REST API; live notifications of new orders.
+
+## Offers
+
+Owners add offers under Offers. "Choose one of the ready-made offers" lists every kind as a form that is already filled in:
+
+- **Products:** percentage, amount or fixed price, by product, category, brand or tag; clearance and flash sales
+- **Quantity:** buy X get Y, quantity steps, cheapest one free or cheaper
+- **Combinations:** bundles, cross-selling, gifts, mix and match
+- **Whole cart:** percentage or amount, minimum spend or number of products, steps, cashback
+- **Customers:** first order, groups such as Gold or B2B, selected customers, birthday, referral, abandoned cart, returning
+- **Delivery:** cheaper or free, from an amount, standard or next day
+
+Each kind can start automatically or need a coupon code, a single-use voucher, points, certain customers or a payment
+method. [How offers combine](architecture.md#prices-and-offers) is explained in the architecture.
+
+Customers earn 1 point per euro spent on products. They see points, credit and their referral code under
+"Points and benefits" or "Account". Owners set groups and balances under Customers.
+
+Delivery prices and the time zone in which offers start and end are in `.env`.
 
 ## Structure
 
@@ -77,11 +96,15 @@ Browsing, carts and registering are open; orders need a signed-in customer, chan
 | `GET /api/categories`, `GET /api/filters?categoryId=` | Category tree, feature values to filter by |
 | `POST /api/carts`, `GET /api/carts/{id}` | New cart, its contents |
 | `POST /api/carts/{id}/items` `{"productId": 1}`, `DELETE /api/carts/{id}/items/{productId}` | One more, one less |
+| `PUT /api/carts/{id}/choices` `{"delivery": "Express", "payment": "BankTransfer", "useCredit": false}` | Delivery (`Standard`, `Express`) and payment (`BankTransfer`, `CashOnDelivery`) |
+| `POST /api/carts/{id}/codes` `{"code": "WELCOME10"}`, `DELETE /api/carts/{id}/codes/{code}` | Coupon code or voucher |
+| `PUT` or `DELETE /api/carts/{id}/points/{offerId}` | Pay for an offer with points, or not |
+| `GET /api/account`, `PUT /api/account/birthday` | Points, credit, referral code; enter the birthday once |
 | `POST /api/auth/register`, `POST /api/auth/login` `{"email": "...", "password": "..."}` | Account, access token |
-| `POST /api/orders` | Order a cart |
+| `POST /api/orders` | Order a cart. With `expectedTotal`, only at that price. |
 | `/api/tags` | Read, and for owners create, change and delete |
 
-Send the token as `Authorization: Bearer <accessToken>`. Refused requests answer with "problem details"; the text in
+Cart requests need no token, but with one they include the offers for that customer. Send the token as `Authorization: Bearer <accessToken>`. Refused requests answer with "problem details"; the text in
 `detail` or `errors` can be shown to the user.
 
 ## Front ends
@@ -105,7 +128,4 @@ because `jquery-validation-unobtrusive` does not work with jQuery 4 yet. Admin s
 
 ## Todo
 
-- Public pages for blog, events, press releases and offers (they are still empty)
-- Apply offer prices in the cart; hide unpublished and deleted items from the MVC shop (the React shop does)
-- A real email sender (messages are currently discarded)
-- API for blog, events and the other content
+See [TODO.md](TODO.md).

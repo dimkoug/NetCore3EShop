@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { money, useApi, type ProductDetails } from "../api";
+import { useApi, type ProductDetails } from "../api";
 import { LoadError } from "../components/LoadError";
+import { Price } from "../components/Price";
 import { Shelf } from "../components/Shelf";
 import { useShop } from "../shop";
 import { NotFoundPage } from "./NotFoundPage";
@@ -22,7 +23,7 @@ export function ProductPage({ id }: { id: number }) {
                     <div className="flex h-72 items-end justify-center border-b-10 border-shelf bg-wall px-6 pt-8 sm:h-96">
                         <img src={product.pictures[picture]} alt={product.title} className="h-full max-w-full object-contain object-bottom" />
                     </div>
-                    <p className="price-label -mt-2.5 ml-5 inline-block px-4 py-3 text-3xl">{money(product.price)}</p>
+                    <Price product={product} className="-mt-2.5 ml-5 inline-block px-4 py-3 text-3xl" />
                     {product.pictures.length > 1 && (
                         <div className="mt-4 flex flex-wrap gap-3">
                             {product.pictures.map((address, i) => (

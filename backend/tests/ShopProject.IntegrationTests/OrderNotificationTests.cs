@@ -28,7 +28,7 @@ public class OrderNotificationTests(ShopFixture shop)
         var message = await received.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(id, message.GetProperty("orderId").GetInt32());
         Assert.Equal("Ada Lovelace", message.GetProperty("customerName").GetString());
-        Assert.Equal(19.99m, message.GetProperty("total").GetDecimal());
+        Assert.Equal(24.89m, message.GetProperty("total").GetDecimal());
     }
 
     [Fact]

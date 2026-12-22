@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ShopProject.Application.Common;
+using ShopProject.Domain.Customers;
 using ShopProject.Infrastructure.Persistence;
 
 namespace ShopProject.Infrastructure.Seeding;
@@ -36,9 +37,10 @@ public sealed class DatabaseInitializer(
                 Check(await roles.CreateAsync(new IdentityRole(role)));
 
         await EnsureUserAsync(options.OwnerEmail, options.OwnerPassword, Roles.Owner);
+        if (options.DemoData) await EnsureUserAsync(options.ClientEmail, options.ClientPassword, Roles.Client);
+        await AddMissingCustomersAsync(ct);
 
         if (!options.DemoData) return;
-        await EnsureUserAsync(options.ClientEmail, options.ClientPassword, Roles.Client);
 
         if (await context.Products.AnyAsync(ct) || await context.Brands.AnyAsync(ct))
         {
@@ -51,6 +53,24 @@ public sealed class DatabaseInitializer(
         await new DemoData(context, clock.GetUtcNow().UtcDateTime).AddAsync(ct);
         await transaction.CommitAsync(ct);
         logger.LogInformation("Demo data added");
+    }
+
+    /// <summary>For accounts from before the shop had customers. Their earlier orders are recognised by email address.</summary>
+    private async Task AddMissingCustomersAsync(CancellationToken ct)
+    {
+        var missing = await context.Users.Where(u => u.Email != null && !context.Customers.Any(c => c.UserId == u.Id)).ToListAsync(ct);
+        if (missing.Count == 0) return;
+
+        var orders = await context.Orders.Where(o => o.CustomerId == null).GroupBy(o => o.Customer.Email.ToLower())
+            .Select(g => new { Email = g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Email, g => g.Count, ct);
+        foreach (var user in missing)
+        {
+            var customer = new Customer(user.Id, user.Email!);
+            customer.AddEarlierOrders(orders.GetValueOrDefault(user.Email!.ToLowerInvariant()));
+            context.Add(customer);
+        }
+
+        await context.SaveChangesAsync(ct);
     }
 
     private async Task EnsureUserAsync(string? email, string? password, string role)
