@@ -8,6 +8,7 @@ using ShopProject.Application.Models;
 using ShopProject.Application.Promotions;
 using ShopProject.Domain.Common;
 using ShopProject.Domain.Promotions;
+using ShopProject.MVC.ViewModels;
 
 namespace ShopProject.MVC.Controllers;
 
@@ -18,7 +19,7 @@ public class OffersController(
     ICrudService<ShopCategoryModel> categories,
     ICrudService<BrandModel> brands,
     ICrudService<TagModel> tags,
-    ICrudService<CustomerModel> customers) : CrudController<OfferModel>(service)
+    IOwnerList<CustomerModel> customers) : CrudController<OfferModel>(service)
 {
     public override async Task<IActionResult> Details(int id)
     {
@@ -55,7 +56,7 @@ public class OffersController(
         ViewBag.Categories = await OptionsAsync(categories);
         ViewBag.Brands = await OptionsAsync(brands);
         ViewBag.Tags = await OptionsAsync(tags);
-        ViewBag.Customers = new SelectList(await customers.GetAllPlainAsync(), "Id", "Email");
+        ViewBag.CustomerEmails = (await customers.FindManyAsync(model.CustomerIds)).ToDictionary(c => c.Id, c => c.Email);
         ViewBag.ToDo = OfferTemplates.Groups.SelectMany(g => g.Templates)
             .FirstOrDefault(t => t.Title == Request.Query["template"])?.ToDo;
     }
@@ -65,9 +66,18 @@ public class OffersController(
 
 /// <summary>Customers register themselves; the owner looks after their groups and benefits.</summary>
 [Authorize(Roles = Roles.Owner)]
-public class CustomersController(ICrudService<CustomerModel> customers) : Controller
+public class CustomersController(ICrudService<CustomerModel> customers, IOwnerList<CustomerModel> list) : Controller
 {
-    public async Task<IActionResult> Index() => View(await customers.GetAllAsync());
+    public async Task<IActionResult> Index(string q, int pageNumber = 1)
+    {
+        ViewBag.q = q;
+        return View(await list.SearchAsync(q, pageNumber, Pager.OwnerRows));
+    }
+
+    /// <summary>The customers that a form offers while the owner types an email address (picker.js).</summary>
+    [HttpGet]
+    public async Task<IActionResult> Options(string q) =>
+        Json((await list.SearchAsync(q, 1, Picker.Results)).Items.Select(c => new { c.Id, Title = c.Email }));
 
     [HttpGet]
     public async Task<IActionResult> Edit(int id) =>

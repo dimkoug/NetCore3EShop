@@ -21,7 +21,7 @@
             <div class="row mb-3">
                 <div class="col">
                     <label asp-for="ParentId" class="form-label"></label>
-                    <partial name="_ProductPicker" model='new ProductPicker("ParentId", Model.ParentId is { } parentId ? [parentId] : [], (IReadOnlyDictionary<int, string>)ViewBag.ProductTitles, Multiple: false)' />
+                    <partial name="_Picker" model='new Picker("ParentId", Model.ParentId is { } parentId ? [parentId] : [], (IReadOnlyDictionary<int, string>)ViewBag.ProductTitles, Multiple: false)' />
                     <span asp-validation-for="ParentId" class="text-danger"></span>
                 </div>
             </div>
@@ -156,5 +156,5 @@
 </div>
 
 @section Scripts {
-    <script type="module" src="~/js/product-picker.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/picker.js" asp-append-version="true"></script>
 }

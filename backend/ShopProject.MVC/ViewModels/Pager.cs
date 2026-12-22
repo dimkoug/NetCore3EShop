@@ -6,6 +6,9 @@ namespace ShopProject.MVC.ViewModels;
 /// <param name="Filters">Query values that every link keeps, such as the search text.</param>
 public sealed record Pager(int Page, int TotalPages, IDictionary<string, string> Filters)
 {
+    /// <summary>Rows per page in the management lists.</summary>
+    public const int OwnerRows = 50;
+
     public static Pager For<T>(PagedResult<T> list, IDictionary<string, string> filters = null) =>
         new(list.Page, list.TotalPages, filters ?? new Dictionary<string, string>());
 

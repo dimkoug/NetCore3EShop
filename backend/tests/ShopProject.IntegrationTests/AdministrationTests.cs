@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ShopProject.Domain.Catalog;
+using ShopProject.Domain.Customers;
+using ShopProject.Domain.Ordering;
 
 namespace ShopProject.IntegrationTests;
 
@@ -47,6 +49,85 @@ public class AdministrationTests(ShopFixture shop)
         Assert.Contains("href=\"/Products?q=pageTEST&amp;pageNumber=2\"", first);
         Assert.Contains("Pagetest 51", await browser.GetStringAsync("/Products?q=pageTEST&pageNumber=2"));
     }
+
+    [Fact]
+    public async Task The_order_list_has_pages_and_a_search_by_name_email_and_number()
+    {
+        var ids = await shop.QueryAsync(async db =>
+        {
+            var orders = Enumerable.Range(1, 51).Select(i => Order.Record(
+                new CustomerDetails("Pageorder", $"Number{i:00}", "Street 1", null, "10431", "Athens", $"buyer{i:00}@pageorder.example", null, null, "Greece"),
+                10, DateTime.UtcNow)).ToList();
+            foreach (var order in orders)
+            {
+                db.Add(order);
+                await db.SaveChangesAsync(); // one by one, so that the ids follow the names
+            }
+            return orders.Select(o => o.Id).ToList();
+        });
+        var browser = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+
+        // The newest order comes first.
+        var first = await browser.GetStringAsync("/Orders?q=pageORDER+number");
+        Assert.Contains("51 orders", first);
+        Assert.Contains("Pageorder Number51", first);
+        Assert.DoesNotContain("Pageorder Number01", first);
+        Assert.Contains("href=\"/Orders?q=pageORDER%20number&amp;pageNumber=2\"", first);
+        Assert.Contains("Pageorder Number01", await browser.GetStringAsync("/Orders?q=pageORDER+number&pageNumber=2"));
+        Assert.DoesNotContain("Pageorder Number01", await browser.GetStringAsync("/Orders"));
+
+        var byEmail = await browser.GetStringAsync("/Orders?q=buyer07@pageorder");
+        Assert.Contains("1 order<", byEmail);
+        Assert.Contains("Pageorder Number07", byEmail);
+        Assert.Contains("Pageorder Number09", await browser.GetStringAsync($"/Orders?q={ids[8]}"));
+        Assert.Contains("0 orders", await browser.GetStringAsync("/Orders?q=buyer%25pageorder"));
+    }
+
+    [Fact]
+    public async Task The_customer_list_has_pages_and_a_search_by_email()
+    {
+        await AddCustomersAsync("pagecustomer", 51);
+        var browser = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+
+        // The newest customer comes first.
+        var first = await browser.GetStringAsync("/Customers?q=pageCUSTOMER");
+        Assert.Contains("51 customers", first);
+        Assert.Contains("pagecustomer51@", first);
+        Assert.DoesNotContain("pagecustomer01@", first);
+        Assert.Contains("href=\"/Customers?q=pageCUSTOMER&amp;pageNumber=2\"", first);
+        Assert.Contains("pagecustomer01@", await browser.GetStringAsync("/Customers?q=pageCUSTOMER&pageNumber=2"));
+        Assert.DoesNotContain("pagecustomer01@", await browser.GetStringAsync("/Customers"));
+    }
+
+    [Fact]
+    public async Task Owners_can_look_up_customers_for_an_offer_by_email()
+    {
+        var ids = await AddCustomersAsync("lookupcustomer", 25);
+        var owner = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+
+        var one = Assert.Single((await owner.GetFromJsonAsync<JsonElement>("/Customers/Options?q=lookupCUSTOMER07")).EnumerateArray());
+        Assert.Equal((ids[6], "lookupcustomer07@example.com"), (one.GetProperty("id").GetInt32(), one.GetProperty("title").GetString()));
+        Assert.Equal(20, (await owner.GetFromJsonAsync<JsonElement>("/Customers/Options?q=lookupcustomer")).GetArrayLength());
+
+        var form = await owner.GetStringAsync($"/Offers/Create?CustomerIds={ids[6]}");
+        Assert.Contains($"type=\"hidden\" name=\"CustomerIds\" value=\"{ids[6]}\"", form);
+        Assert.Contains("lookupcustomer07@example.com", form);
+        Assert.DoesNotContain("lookupcustomer08@example.com", form);
+    }
+
+    private Task<List<int>> AddCustomersAsync(string name, int count) => shop.QueryAsync(async db =>
+    {
+        var ids = new List<int>();
+        for (var i = 1; i <= count; i++)
+        {
+            var user = new IdentityUser($"{name}{i:00}@example.com");
+            var customer = new Customer(user.Id, user.UserName!);
+            db.AddRange(user, customer);
+            await db.SaveChangesAsync();
+            ids.Add(customer.Id);
+        }
+        return ids;
+    });
 
     [Fact]
     public async Task Forms_contain_only_the_chosen_products()
@@ -119,6 +200,8 @@ public class AdministrationTests(ShopFixture shop)
     [InlineData("/Cms")]
     [InlineData("/Orders")]
     [InlineData("/Orders/Details/1")]
+    [InlineData("/Customers")]
+    [InlineData("/Customers/Options?q=a")]
     [InlineData("/Products/Create")]
     [InlineData("/Products/Edit/1")]
     public async Task Clients_are_kept_out_of_management(string url)

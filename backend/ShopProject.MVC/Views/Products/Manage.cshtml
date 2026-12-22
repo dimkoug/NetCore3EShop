@@ -8,13 +8,7 @@
 }
 
 
-<form method="get" class="row g-2 mb-3" role="search">
-    <div class="col-sm-6 col-lg-4">
-        <input type="search" name="q" value="@q" class="form-control" placeholder="Search by title" aria-label="Search by title" />
-    </div>
-    <div class="col-auto"><button type="submit" class="btn btn-outline-primary">Search</button></div>
-    <div class="col-auto align-self-center text-body-secondary">@Model.TotalCount @(Model.TotalCount == 1 ? "product" : "products")</div>
-</form>
+<partial name="_ListSearch" model='new ListSearch(q, "title", Model.TotalCount, "product")' />
 <div class="row">
     <div class="col">
         <div class="table-responsive">

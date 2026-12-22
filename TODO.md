@@ -15,7 +15,6 @@
 - [ ] API for blog, events and the other content
 - [ ] One cart for both shops
 - [ ] Renew the access token in the React shop (customers sign in again after an hour)
-- [ ] The offer form still loads every customer into a select box, and the customer and order lists have no pages
 
 ## Operations
 

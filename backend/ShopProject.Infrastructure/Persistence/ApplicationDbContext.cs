@@ -86,6 +86,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
         builder.Entity<Order>(order =>
         {
+            // The search indexes on name and email are only in the migration OwnerLists: EF cannot describe an index on
+            // an expression.
             order.ComplexProperty(o => o.Customer);
             order.HasMany(o => o.Lines).WithOne().HasForeignKey("OrderId").IsRequired();
             order.HasMany(o => o.Offers).WithOne().HasForeignKey("OrderId").IsRequired();
@@ -126,6 +128,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         {
             customer.HasIndex(c => c.UserId).IsUnique();
             customer.HasIndex(c => c.ReferralCode).IsUnique();
+            customer.HasIndex(c => c.Email).HasMethod("gin").HasOperators("gin_trgm_ops");
             customer.HasOne<IdentityUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
             customer.HasOne<Customer>().WithMany().HasForeignKey(c => c.ReferredById).OnDelete(DeleteBehavior.SetNull);
             RowVersion(customer);

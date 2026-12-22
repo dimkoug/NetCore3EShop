@@ -210,6 +210,9 @@ Text search uses trigram indexes (`pg_trgm`) on title and description. Brands an
 first, because the indexes cannot help a condition that spans several tables. Texts of one or two letters are too short
 for the indexes and read all products. The management forms look products up by title with the same indexes.
 
+The owner's lists of orders and customers have pages, newest first, and a search with indexes of the same kind.
+`IOwnerList` serves both, and the offer form looks its customers up through it.
+
 ## Data
 
 - **Transactions:** repositories only collect changes. `IUnitOfWork.SaveChangesAsync` writes them all or none.

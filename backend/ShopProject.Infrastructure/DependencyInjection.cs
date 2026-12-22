@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ShopProject.Application.Abstractions;
 using ShopProject.Domain.Catalog;
 using ShopProject.Domain.Content;
+using ShopProject.Domain.Customers;
 using ShopProject.Domain.Ordering;
 using ShopProject.Domain.Promotions;
 using ShopProject.Infrastructure.Files;
@@ -41,6 +42,8 @@ public static class DependencyInjection
         services.AddScoped<IOfferRepository, OfferRepository>();
         services.AddScoped<IRepository<Offer>, OfferRepository>();
         services.AddScoped<ICustomerRepository, CustomerRepository>();
+        services.AddScoped<ITextSearch<Order>, OrderRepository>();
+        services.AddScoped<ITextSearch<Customer>, CustomerRepository>();
         services.AddScoped<IRepository<BlogCategory>, BlogCategoryRepository>();
         services.AddScoped<IRepository<BlogPost>, BlogPostRepository>();
         services.AddScoped<IRepository<Event>, EventRepository>();

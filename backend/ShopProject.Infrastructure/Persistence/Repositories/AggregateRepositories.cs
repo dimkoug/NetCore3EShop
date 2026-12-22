@@ -4,6 +4,7 @@ using ShopProject.Application.Abstractions;
 using ShopProject.Domain.Catalog;
 using ShopProject.Domain.Content;
 using ShopProject.Domain.Ordering;
+using static ShopProject.Infrastructure.Persistence.Repositories.ListQueries;
 
 namespace ShopProject.Infrastructure.Persistence.Repositories;
 
@@ -36,17 +37,17 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
         if (filter.BrandId is { } brandId)
             query = query.Where(p => p.BrandId == brandId);
 
-        if (string.IsNullOrWhiteSpace(filter.Text)) return await PageAsync(query, Sorted(query), page, pageSize, ct);
+        if (string.IsNullOrWhiteSpace(filter.Text)) return await PageWithTotalAsync(query, Sorted(query), page, pageSize, ct);
 
         // Brands and categories are few. Looking them up first leaves conditions that the indexes can answer; one query
         // for everything would read all products.
-        var pattern = $"%{EscapeLike(filter.Text.Trim())}%";
+        var pattern = Containing(filter.Text);
         var brands = await Context.Brands.Where(b => EF.Functions.ILike(b.Title, pattern, "\\")).Select(b => b.Id).ToListAsync(ct);
         var categories = await Context.ShopCategories.Where(c => EF.Functions.ILike(c.Title, pattern, "\\")).Select(c => c.Id).ToListAsync(ct);
 
         Expression<Func<Product, bool>> byText = p =>
             EF.Functions.ILike(p.Title, pattern, "\\") || EF.Functions.ILike(p.Description!, pattern, "\\") || brands.Contains(p.BrandId);
-        if (categories.Count == 0) return await PageAsync(query.Where(byText), Sorted(query.Where(byText)), page, pageSize, ct);
+        if (categories.Count == 0) return await PageWithTotalAsync(query.Where(byText), Sorted(query.Where(byText)), page, pageSize, ct);
 
         var ids = Context.Products.Where(byText).Select(p => p.Id)
             .Union(Context.Products.Where(p => p.Categories.Any(c => categories.Contains(c.Id))).Select(p => p.Id));
@@ -67,25 +68,11 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
         var query = Context.Products.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(title))
         {
-            var pattern = $"%{EscapeLike(title.Trim())}%";
+            var pattern = Containing(title);
             query = query.Where(p => EF.Functions.ILike(p.Title, pattern, "\\"));
         }
 
-        return PageAsync(query, query.Include(p => p.Parent).OrderBy(p => p.Id), page, pageSize, ct);
-    }
-
-    private static async Task<(List<Product> Items, int TotalCount)> PageAsync(
-        IQueryable<Product> matches, IQueryable<Product> sorted, int page, int pageSize, CancellationToken ct)
-    {
-        var total = await matches.CountAsync(ct);
-        return (await TakePageAsync(sorted, page, pageSize, ct), total);
-    }
-
-    private static Task<List<Product>> TakePageAsync(IQueryable<Product> sorted, int page, int pageSize, CancellationToken ct)
-    {
-        // long arithmetic: a far-out page number must give an empty page, not overflow
-        var skip = (int)Math.Min((long)(page - 1) * pageSize, int.MaxValue);
-        return sorted.Skip(skip).Take(pageSize).ToListAsync(ct);
+        return PageWithTotalAsync(query, query.Include(p => p.Parent).OrderBy(p => p.Id), page, pageSize, ct);
     }
 
     public Task<List<ProductScope>> ListScopesAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default) =>
@@ -95,10 +82,6 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
                 .Select(p => new ProductScope(p.Id, p.Title, p.Price, p.BrandId,
                     p.Categories.Select(c => c.Id).ToList(), p.Tags.Select(t => t.Id).ToList()))
                 .AsSingleQuery().ToListAsync(ct);
-
-    /// <summary>Makes % and _ in a search text match themselves instead of acting as wildcards.</summary>
-    private static string EscapeLike(string text) =>
-        text.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
 }
 
 internal sealed class ShopCategoryRepository(ApplicationDbContext context) : Repository<ShopCategory>(context)
@@ -132,9 +115,25 @@ internal sealed class ShoppingCartRepository(ApplicationDbContext context)
         Aggregate.FirstOrDefaultAsync(c => c.SessionId == sessionId, ct);
 }
 
-internal sealed class OrderRepository(ApplicationDbContext context) : Repository<Order>(context)
+internal sealed class OrderRepository(ApplicationDbContext context) : Repository<Order>(context), ITextSearch<Order>
 {
     protected override IQueryable<Order> Aggregate => Context.Orders.Include(o => o.Lines).Include(o => o.Offers).AsSplitQuery();
+
+    /// <summary>By name, email or order number. The indexes of the migration OwnerLists cover exactly these expressions.</summary>
+    public Task<(List<Order> Items, int TotalCount)> SearchAsync(string? text, int page, int pageSize, CancellationToken ct = default)
+    {
+        var query = Context.Orders.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            var pattern = Containing(text);
+            var number = int.TryParse(text, out var parsed) ? parsed : 0;
+            query = query.Where(o => o.Id == number
+                || EF.Functions.ILike(o.Customer.Email, pattern, "\\")
+                || EF.Functions.ILike(o.Customer.FirstName + " " + o.Customer.LastName, pattern, "\\"));
+        }
+
+        return PageWithTotalAsync(query, query.OrderByDescending(o => o.Id), page, pageSize, ct);
+    }
 }
 
 internal sealed class BlogCategoryRepository(ApplicationDbContext context) : Repository<BlogCategory>(context)

@@ -25,8 +25,21 @@ internal sealed class OfferRepository(ApplicationDbContext context) : Repository
     public void Add(Voucher voucher) => Context.Add(voucher);
 }
 
-internal sealed class CustomerRepository(ApplicationDbContext context) : Repository<Customer>(context), ICustomerRepository
+internal sealed class CustomerRepository(ApplicationDbContext context) : Repository<Customer>(context), ICustomerRepository, ITextSearch<Customer>
 {
+    /// <summary>By email.</summary>
+    public Task<(List<Customer> Items, int TotalCount)> SearchAsync(string? text, int page, int pageSize, CancellationToken ct = default)
+    {
+        var query = Context.Customers.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            var pattern = ListQueries.Containing(text);
+            query = query.Where(c => EF.Functions.ILike(c.Email, pattern, "\\"));
+        }
+
+        return ListQueries.PageWithTotalAsync(query, query.OrderByDescending(c => c.Id), page, pageSize, ct);
+    }
+
     public Task<Customer?> FindByUserAsync(string userId, CancellationToken ct = default) =>
         Context.Customers.FirstOrDefaultAsync(c => c.UserId == userId, ct);
 

@@ -1,9 +1,13 @@
-﻿@model IEnumerable<OrderModel>
+﻿@model PagedResult<OrderModel>
 @{
     Layout = "_CmsLayout";
     ViewData["Title"] = "Orders";
+    var q = ViewBag.q as string;
+    var filters = new Dictionary<string, string>();
+    if (!string.IsNullOrEmpty(q)) filters["q"] = q;
 }
 
+<partial name="_ListSearch" model='new ListSearch(q, "name, email or number", Model.TotalCount, "order")' />
 
 <div class="row">
     <div class="col">
@@ -11,15 +15,15 @@
         <table class="table align-middle">
             <thead>
                 <tr>
-                    <th>@Html.DisplayNameFor(model=>model.Id)</th>
-                    <th>@Html.DisplayNameFor(model=>model.OrderPlaced)</th>
+                    <th>@Html.DisplayNameFor(model => model.Items[0].Id)</th>
+                    <th>@Html.DisplayNameFor(model => model.Items[0].OrderPlaced)</th>
                     <th>Customer</th>
-                    <th class="amount">@Html.DisplayNameFor(model => model.OrderTotal)</th>
+                    <th class="amount">@Html.DisplayNameFor(model => model.Items[0].OrderTotal)</th>
                     <th></th>
                 </tr>
             </thead>
             <tbody>
-                @foreach(var item in Model)
+                @foreach(var item in Model.Items)
                 {
                     <tr>
                         <td>@item.Id</td>
@@ -36,5 +40,6 @@
             </tbody>
         </table>
         </div>
+        <partial name="_Pager" model="Pager.For(Model, filters)" />
     </div>
 </div>

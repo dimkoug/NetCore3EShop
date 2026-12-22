@@ -43,6 +43,8 @@ public static class DependencyInjection
         services.AddCrud<PressRelease, PressReleaseModel, PressReleaseMapper>();
         services.AddCrud<Tag, TagModel, TagMapper>();
 
+        services.AddScoped<IOwnerList<OrderModel>, OwnerList<Order, OrderModel>>();
+        services.AddScoped<IOwnerList<CustomerModel>, OwnerList<Customer, CustomerModel>>();
         services.AddScoped<IProductCatalog, ProductCatalog>();
         services.AddScoped<IProductAttributeService, ProductAttributeService>();
         services.AddScoped<ICategoryMenuService, CategoryMenuService>();

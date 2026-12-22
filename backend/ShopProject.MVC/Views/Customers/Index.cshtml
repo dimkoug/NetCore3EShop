@@ -1,8 +1,13 @@
-@model IEnumerable<CustomerModel>
+@model PagedResult<CustomerModel>
 @{
     Layout = "_CmsLayout";
     ViewData["Title"] = "Customers";
+    var q = ViewBag.q as string;
+    var filters = new Dictionary<string, string>();
+    if (!string.IsNullOrEmpty(q)) filters["q"] = q;
 }
+
+<partial name="_ListSearch" model='new ListSearch(q, "email", Model.TotalCount, "customer")' />
 
 <div class="table-responsive">
     <table class="table align-middle">
@@ -17,7 +22,7 @@
             </tr>
         </thead>
         <tbody>
-            @foreach (var item in Model)
+            @foreach (var item in Model.Items)
             {
                 <tr>
                     <td>@item.Email</td>
@@ -31,3 +36,4 @@
         </tbody>
     </table>
 </div>
+<partial name="_Pager" model="Pager.For(Model, filters)" />

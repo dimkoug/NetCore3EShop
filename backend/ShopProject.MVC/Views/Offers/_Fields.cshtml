@@ -102,7 +102,7 @@
 <div class="row mb-3">
     <div class="col">
         <label asp-for="RequiredProducts" class="form-label"></label>
-        <partial name="_ProductPicker" model='new ProductPicker("RequiredProducts", Model.RequiredProducts, (IReadOnlyDictionary<int, string>)ViewBag.ProductTitles, Multiple: true)' />
+        <partial name="_Picker" model='new Picker("RequiredProducts", Model.RequiredProducts, (IReadOnlyDictionary<int, string>)ViewBag.ProductTitles, Multiple: true)' />
         <span asp-validation-for="RequiredProducts" class="text-danger"></span>
     </div>
 </div>
@@ -134,7 +134,7 @@
 <div class="row mb-3">
     <div class="col">
         <label asp-for="RewardedProducts" class="form-label"></label>
-        <partial name="_ProductPicker" model='new ProductPicker("RewardedProducts", Model.RewardedProducts, (IReadOnlyDictionary<int, string>)ViewBag.ProductTitles, Multiple: true)' />
+        <partial name="_Picker" model='new Picker("RewardedProducts", Model.RewardedProducts, (IReadOnlyDictionary<int, string>)ViewBag.ProductTitles, Multiple: true)' />
         <span asp-validation-for="RewardedProducts" class="text-danger"></span>
     </div>
 </div>
@@ -217,8 +217,7 @@
 <div class="row mb-3" data-when="Activation=AssignedCustomer">
     <div class="col">
         <label asp-for="CustomerIds" class="form-label"></label>
-        <select asp-for="CustomerIds" asp-items="@ViewBag.Customers" class="form-select"></select>
-        <div class="form-text">Hold Ctrl to choose more.</div>
+        <partial name="_Picker" model='new Picker("CustomerIds", Model.CustomerIds, (IReadOnlyDictionary<int, string>)ViewBag.CustomerEmails, Multiple: true, "Customers", "customer", "email")' />
         <span asp-validation-for="CustomerIds" class="text-danger"></span>
     </div>
 </div>

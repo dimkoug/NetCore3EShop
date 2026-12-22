@@ -5,6 +5,7 @@ using ShopProject.Application.Catalog;
 using ShopProject.Application.Common;
 using ShopProject.Application.Models;
 using ShopProject.Domain.Common;
+using ShopProject.MVC.ViewModels;
 
 namespace ShopProject.MVC.Controllers;
 
@@ -72,15 +73,13 @@ public class ProductsController(
     ICrudService<FeatureAttributeModel> attributes,
     IFileStorage storage) : CrudController<ProductModel>(service)
 {
-    private const int RowsPerPage = 50;
-
     /// <summary>There can be too many products for one page, so owners get pages and a search.</summary>
     public override async Task<IActionResult> Index()
     {
         if (!IsOwner) return await base.Index();
         string q = Request.Query["q"];
         ViewBag.q = q;
-        return View("Manage", await catalog.ListAllAsync(q, PageNumber, RowsPerPage));
+        return View("Manage", await catalog.ListAllAsync(q, PageNumber, Pager.OwnerRows));
     }
 
     public override async Task<IActionResult> Details(int id)
@@ -89,10 +88,10 @@ public class ProductsController(
         return await catalog.FindVisibleAsync(id) is { } product ? View("Detail", product) : NotFound();
     }
 
-    /// <summary>The products that a form offers while the owner types a title (product-picker.js).</summary>
+    /// <summary>The products that a form offers while the owner types a title (picker.js).</summary>
     [HttpGet, Authorize(Roles = Roles.Owner)]
     public async Task<IActionResult> Options(string q) =>
-        Json((await catalog.ListAllAsync(q, 1, 20)).Items.Select(p => new { p.Id, p.Title }));
+        Json((await catalog.ListAllAsync(q, 1, Picker.Results)).Items.Select(p => new { p.Id, p.Title }));
 
     protected override async Task PrepareFormAsync(ProductModel model)
     {

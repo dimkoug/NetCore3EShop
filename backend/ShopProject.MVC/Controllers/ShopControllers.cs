@@ -10,6 +10,7 @@ using ShopProject.Application.Ordering;
 using ShopProject.Domain.Common;
 using ShopProject.Domain.Ordering;
 using ShopProject.MVC.Services;
+using ShopProject.MVC.ViewModels;
 
 namespace ShopProject.MVC.Controllers;
 
@@ -38,7 +39,15 @@ public class CmsController : Controller
 
 /// <summary>Orders hold customers' personal details, so unlike other content even the list is for owners only.</summary>
 [Authorize(Roles = Roles.Owner)]
-public class OrdersController(ICrudService<OrderModel> service) : CrudController<OrderModel>(service);
+public class OrdersController(ICrudService<OrderModel> service, IOwnerList<OrderModel> orders) : CrudController<OrderModel>(service)
+{
+    public override async Task<IActionResult> Index()
+    {
+        string q = Request.Query["q"];
+        ViewBag.q = q;
+        return View("Manage", await orders.SearchAsync(q, PageNumber, Pager.OwnerRows));
+    }
+}
 
 /// <summary>The cart of the current browser session. No account is needed until checkout.</summary>
 public class ShoppingCartController(IShoppingCartService cart, CartSession session) : Controller

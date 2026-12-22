@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { choose, summary } from "../../ShopProject.MVC/wwwroot/js/product-picker.js";
+import { choose, summary } from "../../ShopProject.MVC/wwwroot/js/picker.js";
 
 const phone = { id: 1, title: "Phone" }, cover = { id: 2, title: "Case" };
 
@@ -14,8 +14,8 @@ test("a field for one product replaces it", () => {
 });
 
 test("the number of results is told, and that there may be more", () => {
-    assert.equal(summary(0), "No product has this title.");
-    assert.equal(summary(1), "1 product found.");
-    assert.equal(summary(7), "7 products found.");
-    assert.equal(summary(20), "The first 20 products. Type more to narrow them down.");
+    assert.equal(summary(0, "product"), "No product found.");
+    assert.equal(summary(1, "product"), "1 product found.");
+    assert.equal(summary(7, "customer"), "7 customers found.");
+    assert.equal(summary(20, "product"), "The first 20 products. Type more to narrow them down.");
 });

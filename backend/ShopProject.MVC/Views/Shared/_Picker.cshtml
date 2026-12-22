@@ -1,6 +1,6 @@
-@model ProductPicker
+@model Picker
 
-<div data-product-picker="@Model.Name" data-multiple="@(Model.Multiple ? "true" : "false")" data-url="@Url.Action("Options", "Products")">
+<div data-picker="@Model.Name" data-noun="@Model.Noun" data-multiple="@(Model.Multiple ? "true" : "false")" data-url="@Url.Action("Options", Model.Controller)">
     <ul class="list-unstyled mb-2">
         @foreach (var id in Model.Chosen.Where(Model.Titles.ContainsKey))
         {
@@ -11,7 +11,7 @@
             </li>
         }
     </ul>
-    <input type="search" id="@Model.Name" class="form-control" placeholder="Search by title" autocomplete="off" />
+    <input type="search" id="@Model.Name" class="form-control" placeholder="Search by @Model.SearchBy" autocomplete="off" />
     <p role="status" class="form-text mb-1"></p>
     <div class="list-group"></div>
 </div>
