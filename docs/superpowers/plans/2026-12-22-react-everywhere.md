@@ -67,7 +67,7 @@
 
 **Files:** Copy `OrderBroadcaster` and `OrdersHub` from `ShopProject.MVC/Notifications` to `ShopProject.Api/Notifications` and `wwwroot/images` to `ShopProject.Api/wwwroot/images` (MVC keeps its own until Task 10 deletes them); move `EmailWorker` to the API; modify both `Program.cs`, `docker-compose.yml`, `frontend/nginx.conf`. Test: `OrderNotificationTests.cs`, `EmailTests.cs`, `ApiAndSeedTests.cs`.
 
-**Interfaces (Produces):** hub `/api/hubs/orders`, owners only; accepts the bearer token as `access_token` in the query for this path only. nginx forwards it with WebSocket upgrade and takes `/images/` and `/uploaded_files/` from `api`. MVC pages still show pictures and live messages during the transition: `web` runs its own broadcaster, but only `api` sends emails.
+**Interfaces (Produces):** hub `/api/hubs/orders`, owners only; accepts the bearer token as `access_token` in the query for this path only. nginx forwards it with WebSocket upgrade and takes `/images/` and `/uploaded_files/` from `api`. It accepts bodies up to 11 MB below `/api/`, so that a 10 MB picture gets through and a larger one gets the API's own text where possible. MVC pages still show pictures and live messages during the transition: `web` runs its own broadcaster, but only `api` sends emails.
 
 - [ ] Failing tests: an owner connected to the API hub hears of an order placed in either shop, also after the database connection broke (as the existing tests do); a client and an ended session cannot connect; emails are sent by the API exactly once with both apps running; `/images/placeholder.svg` and an uploaded file come from the API with `nosniff`.
 - [ ] Implement, `scripts/check.sh`, `docker compose config -q`, commit.
