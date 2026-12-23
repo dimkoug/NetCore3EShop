@@ -39,7 +39,7 @@ One React app for shop and management, with the API as the only backend. Details
 - [x] Orders: "Your orders", order status, cancelling and returns
 - [x] Stock: counted per product, taken by orders and put back when they are cancelled or returned
 - [x] Saved addresses: kept at checkout, chosen for the next order, deleted on the account page
-- [ ] Reviews with stars from buyers, approved by the owner
+- [x] Reviews with stars from buyers, approved by the owner
 - [ ] Wish list, save for later, recently viewed, "bought together"
 - [ ] Variants: one product page with a choice of colour and size
 - [ ] Card payments (see above): needs a contract with a payment provider first
@@ -63,7 +63,7 @@ The complete wish list, checked against the code on 2026-12-23. ✅ done, 🟡 p
 
 | | Area | ✅ Done | 🟡 Partly | ⬜ Open |
 |---|---|---|---|---|
-| 1 | [Core e-commerce features](#1-core-e-commerce-features) | 1 | 7 | 5 |
+| 1 | [Core e-commerce features](#1-core-e-commerce-features) | 1 | 8 | 4 |
 | 2 | [Pricing and promotions](#2-pricing-and-promotions) | 22 | 6 | 5 |
 | 3 | [Search and product discovery](#3-search-and-product-discovery) | 0 | 3 | 9 |
 | 4 | [Shopping cart and checkout](#4-shopping-cart-and-checkout) | 4 | 6 | 4 |
@@ -81,7 +81,7 @@ The complete wish list, checked against the code on 2026-12-23. ✅ done, 🟡 p
 | 16 | [MLOps platform](#16-mlops-platform) | 0 | 0 | 22 |
 | 17 | [Administration and security](#17-administration-and-security) | 0 | 5 | 12 |
 | 18 | [External integrations](#18-external-integrations) | 0 | 0 | 14 |
-| | **All 383** | **31** | **40** | **312** |
+| | **All 383** | **31** | **41** | **311** |
 
 ## 1. Core e-commerce features
 
@@ -96,7 +96,7 @@ The complete wish list, checked against the code on 2026-12-23. ✅ done, 🟡 p
 | 🟡 | Product relationships | Related products, accessories, alternatives, cross-selling, up-selling | One kind: "goes well with" |
 | ⬜ | Product comparison | Dynamic specification comparison |  |
 | 🟡 | Product collections | Manual and rule-based collections | By hand, with tags and featured products |
-| ⬜ | Product reviews | Ratings, verified purchases, images, moderation |  |
+| 🟡 | Product reviews | Ratings, verified purchases, images, moderation | All but images |
 | ⬜ | Product imports | CSV, Excel, XML, JSON and API imports |  |
 | ⬜ | Digital products | Downloads, software licenses, activation keys |  |
 | 🟡 | Product lifecycle | Draft, published, discontinued, archived, scheduled publication | Published, hidden, deleted |

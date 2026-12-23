@@ -6,8 +6,10 @@ import { Page } from "../components/Page";
 import { Path } from "../components/Path";
 import { Discount, Price } from "../components/Price";
 import { ProductRow } from "../components/ProductRow";
+import { Reviews } from "../components/Reviews";
 import { useShop } from "../shop";
 import { Button, TextLink } from "../ui/Button";
+import { Stars } from "../ui/Stars";
 import { NotFoundPage } from "./NotFoundPage";
 
 export function ProductPage({ id }: { id: number }) {
@@ -17,7 +19,7 @@ export function ProductPage({ id }: { id: number }) {
     if (error) return <LoadError retry={retry} />;
     if (!product) return <Page white>{null}</Page>;
 
-    const { title, brand, description, features, price, offerPrice } = product;
+    const { title, brand, description, features, price, offerPrice, rating } = product;
     return (
         <Page white>
             <title>{`${title} - Asp Core E-shop`}</title>
@@ -27,6 +29,13 @@ export function ProductPage({ id }: { id: number }) {
                 <div className="min-w-0">
                     <h1>{title}</h1>
                     {brand && <p className="mt-1">Brand: <TextLink alone to={`/products?${new URLSearchParams({ q: brand })}`}>{brand}</TextLink></p>}
+                    {rating && (
+                        <p className="mt-1">
+                            <a href="#reviews" aria-label={`${rating.average} of 5 stars, ${reviewCount(rating.count)}`} className="inline-flex items-center gap-2 hover:underline">
+                                <Stars value={rating.average} /> <span>{rating.average} ({reviewCount(rating.count)})</span>
+                            </a>
+                        </p>
+                    )}
                     <div className="mt-3.5 border-y border-line py-3.5">
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><Discount product={product} className="text-lg!" /><Price product={product} large /></div>
                         {offerPrice !== null && <p className="mt-1 font-semibold text-good">{`You save ${money(price - offerPrice)}`}</p>}
@@ -45,9 +54,12 @@ export function ProductPage({ id }: { id: number }) {
                 <BuyBox product={product} />
             </div>
             {product.related.length > 0 && <ProductRow title="Goes well with it" products={product.related} className="mt-5 px-0! sm:mt-9" />}
+            <Reviews key={id} productId={id} />
         </Page>
     );
 }
+
+const reviewCount = (count: number) => count === 1 ? "1 review" : `${count} reviews`;
 
 function Pictures({ pictures, title }: { pictures: string[]; title: string }) {
     const [shown, setShown] = useState(0);

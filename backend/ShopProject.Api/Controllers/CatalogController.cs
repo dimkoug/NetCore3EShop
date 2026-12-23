@@ -27,11 +27,12 @@ public sealed record ProductFeature(string Name, string Value);
 
 /// <param name="CategoryId">One of its categories, for the path to it.</param>
 /// <param name="DeliveryOptions">What delivery costs without offers.</param>
+/// <param name="Rating">Null while there are no reviews.</param>
 /// <param name="Left">How many there are, if they are few. Otherwise null: competitors need not know.</param>
 public sealed record ProductPage(
     int Id, string Title, string Brand, string? Description, decimal Price, decimal? OfferPrice, IReadOnlyList<string> Pictures,
     IReadOnlyList<ProductFeature> Features, IReadOnlyList<ProductSummary> Related, int? CategoryId,
-    IReadOnlyList<DeliveryOptionModel> DeliveryOptions, bool SoldOut, int? Left);
+    IReadOnlyList<DeliveryOptionModel> DeliveryOptions, bool SoldOut, int? Left, Rating? Rating);
 
 public sealed record HomePage(
     IReadOnlyList<Department> Departments, IReadOnlyList<ProductSummary> Offers, IReadOnlyList<ProductSummary> Featured);
@@ -85,7 +86,7 @@ public class CatalogController(
     }
 
     [HttpGet("products/{id:int}")]
-    public async Task<ActionResult<ProductPage>> Get(int id)
+    public async Task<ActionResult<ProductPage>> Get(int id, [FromServices] IProductReviews reviews)
     {
         if (await catalog.FindVisibleAsync(id) is not { } p) return NotFound();
 
@@ -96,7 +97,7 @@ public class CatalogController(
             [.. p.Children.Select(ProductSummary.From)],
             p.SelectedCategories.Count > 0 ? p.SelectedCategories.Min() : null,
             [.. Enum.GetValues<DeliveryMethod>().Select(m => new DeliveryOptionModel(m, settings.DeliveryCost(m)))],
-            p.Stock == 0, p.Stock is > 0 and <= Few ? p.Stock : null);
+            p.Stock == 0, p.Stock is > 0 and <= Few ? p.Stock : null, await reviews.RateAsync(id));
     }
 
     [HttpGet("categories")]

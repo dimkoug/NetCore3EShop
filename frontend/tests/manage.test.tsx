@@ -191,8 +191,9 @@ describe("lists", () => {
         await user.click(screen.getByRole("button", { name: "Delete Tag 2" }));
         await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
 
+        // First, because the open dialog hides the links behind it as well.
+        expect(await screen.findByText("“Tag 2” is deleted.")).toBeVisible();
         await waitFor(() => expect(screen.queryByRole("link", { name: "Tag 2" })).toBeNull());
-        expect(screen.getByText("“Tag 2” is deleted.")).toBeVisible();
         expect(screen.getByRole("link", { name: "Tag 3" })).toBeVisible();
     });
 

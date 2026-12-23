@@ -126,6 +126,9 @@ an owner.
 | `GET /api/account/orders?page=`, `GET .../{id}` | The orders of the account, 10 per page; one with its products, address and what the customer can do |
 | `POST /api/account/orders/{id}/cancel`, `POST .../{id}/return` `{"reason"}` | Cancel an order that was not sent; ask to return one until 14 days after delivery |
 | `GET /api/account/addresses`, `DELETE .../{id}` | The addresses kept with `"saveAddress": true` in an order, the last one first; delete one |
+| `GET /api/products/{id}/reviews?page=` | Approved reviews, 10 per page, the last one first. The average is in `GET /api/products/{id}` |
+| `GET`, `PUT`, `DELETE /api/account/reviews/{productId}` `{"stars", "name", "text"}` | The customer's own review and whether they can write one; write or change it; delete it |
+| `GET /api/manage/reviews?q=&page=`, `GET`, `PUT .../{id}` | Reviews for the owner, waiting ones first. `PUT` sends the review back as it was read, with a new `status` |
 | `GET /api/account/security` | Whether two-step sign-in is on, and how many recovery codes are left |
 | `PUT /api/account/security/password` `{"currentPassword", "newPassword"}` | New password. Answers with new tokens, as all others stop working |
 | `POST /api/account/security/email` `{"newEmail", "password"}`, `POST .../email/confirm` `{"userId", "email", "code"}` | Email a link to the new address; change it with the values in the link, without a token |

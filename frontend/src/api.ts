@@ -9,6 +9,7 @@ export interface ProductDetails extends Priced {
     id: number; title: string; brand: string; description: string | null; pictures: string[];
     features: { name: string; value: string }[]; related: ProductSummary[]; categoryId: number | null; deliveryOptions: DeliveryOption[];
     soldOut?: boolean;
+    rating?: { average: number; count: number } | null;
     /** Only when they are few. */
     left?: number | null;
 }
@@ -65,6 +66,9 @@ export interface Address {
     firstName: string; lastName: string; addressLine1: string; addressLine2: string | null; zipCode: string; city: string; state: string | null;
     country: string; email: string; phoneNumber: string | null;
 }
+export interface Review { id: number; name: string; stars: number; text: string | null; writtenAt: string }
+export type ReviewStatus = "Waiting" | "Approved" | "Refused";
+export interface MyReview { canReview: boolean; review: (Omit<Review, "writtenAt"> & { status: ReviewStatus }) | null }
 export type SavedAddress = Address & { id: number };
 export interface MyOrder {
     id: number; placedAt: string; total: number; status: OrderStatus; deliveredAt: string | null; canCancel: boolean; canReturn: boolean;

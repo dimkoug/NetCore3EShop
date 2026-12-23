@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using ShopProject.Application.Catalog;
 using ShopProject.Application.Abstractions;
 using ShopProject.Application.Common;
 using ShopProject.Application.Customers;
@@ -163,7 +164,8 @@ public class AccountSecurityController(
 
     /// <summary>What the account holds about its owner, for downloading. Without keys, which a stolen token could then read.</summary>
     [HttpGet("personal-data")]
-    public async Task<Dictionary<string, string>> PersonalData([FromServices] IAccountService accounts)
+    public async Task<Dictionary<string, string>> PersonalData(
+        [FromServices] IAccountService accounts, [FromServices] IProductReviews reviews)
     {
         var user = await UserAsync();
         var data = typeof(IdentityUser).GetProperties()
@@ -179,6 +181,8 @@ public class AccountSecurityController(
                 address.State, address.Country, address.Email, address.PhoneNumber
             }.Where(part => !string.IsNullOrWhiteSpace(part))));
         }
+        foreach (var review in await reviews.ListMineAsync(user.Id))
+            data.Add($"Review of {review.Product!.Title} ({review.ProductId})", $"{review.Stars} stars, {review.Name}: {review.Text}");
         return data;
     }
 

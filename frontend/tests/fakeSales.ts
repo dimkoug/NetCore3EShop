@@ -33,6 +33,9 @@ export const sales = (): Record<string, Item[]> => ({
         { id: 1, email: "ada@example.com", groups: "Gold", birthday: "1990-05-01", points: 120, credit: 8.5, pointsChange: 0, creditChange: 0, orderCount: 3 },
         { id: 2, email: "bob@example.com", groups: "", birthday: null, points: 0, credit: 0, pointsChange: 0, creditChange: 0, orderCount: 0 },
     ],
+    reviews: [
+        { id: 1, productId: 1, productTitle: "Aurora One", name: "Eleni <b>", stars: 1, text: "It broke <i>", writtenAt: "2026-12-22T09:00:00Z", status: "Waiting" },
+    ],
     offers: [
         offer(1, { title: "Tech weeks", type: "SpecialPrices", summary: "Special prices for 2 products", value: 0 }),
         offer(2, { title: "Welcome", type: "Basket", audience: "FirstOrder", activation: "CouponCode", code: "WELCOME10" }),
@@ -142,7 +145,7 @@ const templates = [
 export function salesAnswer(stored: Record<string, Item[]>, vouchers: { code: string; usedAt: string | null }[],
     method: string, [section = "", id, part]: string[], url: URL, body: any): Reply | undefined {
     const items = stored[section]!, item = items.find(i => i.id === Number(id));
-    if (section === "customers" && (method === "POST" || method === "DELETE")) return [405];
+    if (["customers", "reviews"].includes(section) && (method === "POST" || method === "DELETE")) return [405];
     if (section === "offers" && id === "templates" && method === "GET") return [200, templates];
     if (section === "offers" && part === "vouchers") {
         if (!item) return [404, { status: 404 }];
@@ -162,7 +165,7 @@ export function salesAnswer(stored: Record<string, Item[]>, vouchers: { code: st
         [item.status, item.steps] = next[body.step]!;
         return [204];
     }
-    const by = { orders: ["id", "firstName", "lastName", "email"], customers: ["email"] }[section];
+    const by = { orders: ["id", "firstName", "lastName", "email"], customers: ["email"], reviews: ["productTitle"] }[section];
     if (by && method === "GET" && (id === undefined || id === "options")) {
         const q = url.searchParams.get("q")?.toLowerCase() ?? "", ids = url.searchParams.getAll("ids").map(Number);
         const found = ids.length ? items.filter(i => ids.includes(i.id)) : items.filter(i => by.some(name => String(i[name]).toLowerCase().includes(q)));
@@ -172,6 +175,11 @@ export function salesAnswer(stored: Record<string, Item[]>, vouchers: { code: st
     if (method !== "POST" && method !== "PUT") return undefined;
 
     if (method === "PUT" && !item) return [404, { status: 404 }];
+    if (section === "reviews") {
+        if (["stars", "name", "text"].some(name => body[name] !== item![name])) return refused("The customer has changed this review. Load the page again and look at it.");
+        item!.status = body.status;
+        return [204];
+    }
     const required = { orders: ["firstName", "lastName", "addressLine1", "zipCode", "city", "email", "country"], offers: ["title", "description"] }[section] ?? [];
     const errors = { ...unreadable(body), ...missing(body, required) };
     if (Object.keys(errors).length) return invalid(errors);

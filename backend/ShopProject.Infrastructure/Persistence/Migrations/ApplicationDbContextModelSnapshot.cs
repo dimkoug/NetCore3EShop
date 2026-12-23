@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223123043_SavedAddresses";
+    public override string LastMigrationId => "20261223124327_Reviews";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -548,6 +548,69 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Products", t =>
                     {
                         t.HasCheckConstraint("CK_Products_Stock", "\"Stock\" >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("ShopProject.Domain.Catalog.Review", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("CustomerId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<int>("ProductId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Stars")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Text")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<DateTime>("WrittenAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CustomerId", "ProductId")
+                    .IsUnique();
+
+                var index = b.HasIndex("ProductId", "Id")
+                    .HasFilter("\"Status\" = 1");
+
+                NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "Stars" });
+
+                b.HasIndex("Status", "Id")
+                    .IsDescending(false, true);
+
+                b.ToTable("Reviews", t =>
+                    {
+                        t.HasCheckConstraint("CK_Reviews_Stars", "\"Stars\" BETWEEN 1 AND 5");
                     });
             });
 
@@ -1799,6 +1862,23 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Brand");
 
                 b.Navigation("Parent");
+            });
+
+        modelBuilder.Entity("ShopProject.Domain.Catalog.Review", b =>
+            {
+                b.HasOne("ShopProject.Domain.Customers.Customer", null)
+                    .WithMany()
+                    .HasForeignKey("CustomerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("ShopProject.Domain.Catalog.Product", "Product")
+                    .WithMany()
+                    .HasForeignKey("ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Product");
             });
 
         modelBuilder.Entity("ShopProject.Domain.Catalog.ShopCategory", b =>

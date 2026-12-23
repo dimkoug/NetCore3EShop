@@ -197,6 +197,8 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
             Object.assign(order, { status: step === "cancel" ? "Cancelled" : "ReturnRequested", canCancel: false, canReturn: false });
             return [204];
         }
+        if (/^\/products\/\d+\/reviews$/.test(path)) return list([]);
+        if (path.startsWith("/account/reviews/")) return token ? [200, { canReview: false, review: null }] : [401];
         if (path === "/account/addresses") return token ? [200, []] : [401];
         if (path === "/account") return token ? [200, account()] : [401];
         if (path === "/account/birthday") {

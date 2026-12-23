@@ -144,6 +144,17 @@ export const sections: Section[] = [
         defaults: () => ({ orderPlaced: new Date().toISOString().slice(0, 19) }),
     },
     {
+        path: "reviews", title: "Reviews", singular: "review", group: "Sales", search: "product", canAdd: false,
+        columns: [
+            { name: "productTitle", label: "Product" }, { name: "stars", label: "Stars", kind: "number" }, { name: "name", label: "Customer" },
+            { name: "writtenAt", label: "Written at (UTC)", kind: "datetime" }, { name: "status", label: "Decision" },
+        ],
+        fields: [{
+            name: "status", label: "Decision", kind: "select", required: true, help: "The public only sees approved reviews.",
+            options: choices({ Waiting: "Waiting", Approved: "Approved", Refused: "Refused" }),
+        }],
+    },
+    {
         path: "customers", title: "Customers", singular: "customer", group: "Sales", search: "email", canAdd: false,
         columns: [
             { name: "email", label: "Email" }, { name: "groups", label: "Groups" }, { name: "orderCount", label: "Orders", kind: "number" },

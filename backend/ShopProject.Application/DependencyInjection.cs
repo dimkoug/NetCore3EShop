@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.AddCrud<ShopCategory, ShopCategoryModel, ShopCategoryMapper>();
         services.AddCrud<Feature, FeatureModel, FeatureMapper>();
         services.AddCrud<FeatureAttribute, FeatureAttributeModel, FeatureAttributeMapper>();
+        services.AddCrud<Review, ReviewModel, ReviewMapper>();
         services.AddCrud<Order, OrderModel, OrderMapper>();
         services.AddScoped<ICrudService<OrderModel>, OrderAdministration>();
         services.AddCrud<Offer, OfferModel, OfferMapper>();
@@ -46,6 +47,8 @@ public static class DependencyInjection
 
         services.AddScoped<IOwnerList<OrderModel>, OwnerList<Order, OrderModel>>();
         services.AddScoped<IOwnerList<CustomerModel>, OwnerList<Customer, CustomerModel>>();
+        services.AddScoped<IOwnerList<ReviewModel>, OwnerList<Review, ReviewModel>>();
+        services.AddScoped<IProductReviews, ProductReviews>();
         services.AddScoped<IProductCatalog, ProductCatalog>();
         services.AddScoped<IStockService, StockService>();
         services.AddScoped<IProductAttributeService, ProductAttributeService>();

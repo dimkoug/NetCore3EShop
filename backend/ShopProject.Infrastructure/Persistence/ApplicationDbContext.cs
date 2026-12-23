@@ -32,6 +32,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<Voucher> Vouchers => Set<Voucher>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Review> Reviews => Set<Review>();
     public DbSet<SavedAddress> SavedAddresses => Set<SavedAddress>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<Banner> Banners => Set<Banner>();
@@ -175,6 +176,20 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             customer.HasOne<IdentityUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
             customer.HasOne<Customer>().WithMany().HasForeignKey(c => c.ReferredById).OnDelete(DeleteBehavior.SetNull);
             RowVersion(customer);
+        });
+        builder.Entity<Review>(review =>
+        {
+            review.ToTable(table => table.HasCheckConstraint("CK_Reviews_Stars", "\"Stars\" BETWEEN 1 AND 5"));
+            review.Property(r => r.Name).HasMaxLength(Review.LongestName);
+            review.Property(r => r.Text).HasMaxLength(Review.LongestText);
+            review.HasOne(r => r.Product).WithMany().HasForeignKey(r => r.ProductId).OnDelete(DeleteBehavior.Cascade);
+            review.HasOne<Customer>().WithMany().HasForeignKey(r => r.CustomerId).OnDelete(DeleteBehavior.Cascade);
+            review.HasIndex(r => new { r.CustomerId, r.ProductId }).IsUnique();
+            // The page of a product, its average included.
+            review.HasIndex(r => new { r.ProductId, r.Id }).HasFilter("\"Status\" = 1").IncludeProperties(r => r.Stars);
+            // The owner's list.
+            review.HasIndex(r => new { r.Status, r.Id }).IsDescending(false, true);
+            RowVersion(review); // the owner approves it while the customer changes it
         });
         builder.Entity<SavedAddress>(address =>
         {

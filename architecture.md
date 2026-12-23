@@ -196,6 +196,13 @@ A customer who ticks "Save this address" at checkout gets a copy of it in `Saved
 same address again moves to the front, and only the last ten are kept. Orders keep their own copy, so deleting an address changes
 no order. The addresses are part of the personal data download and go with the account.
 
+### Reviews
+
+A customer can write one review per product, once an order with it was delivered and not taken back. Everybody sees it when the owner
+has approved it. A changed review waits again. The owner's request repeats the text they saw, and is refused if the customer has
+changed it since; a row version covers the same moment. The public gets the name that the customer chose, never the account.
+Reviews are part of the personal data download and go with the account.
+
 ### Stock
 
 `Product.Stock` is the number of pieces that can be sold, or null if the product is not counted. `Order.Place` takes the
@@ -464,6 +471,7 @@ already show the message.
 - The payment method is recorded, but nothing is charged.
 - An order that was placed before a product was counted still puts its goods back when it is cancelled.
 - The owner gets no warning when stock runs low; the list of products shows it.
+- Lists of products show no stars, and nothing tells the owner that a review waits except the list of reviews.
 - Only a whole order can be returned, and money is paid back outside the shop.
 - The owner is not told about a request to return an order; it shows in the list of orders.
 - An order placed as a guest is not in the account that is made later with the same email address.
