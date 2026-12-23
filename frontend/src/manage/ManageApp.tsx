@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useBlocker, useLocation, useParams } from "react-router";
 import { ApiError, request, type Options } from "../api";
 import { Page } from "../components/Page";
@@ -10,10 +10,16 @@ import { MenuIcon } from "../ui/icons";
 import { PageHeader } from "../ui/PageHeader";
 import { Panel } from "../ui/Panel";
 import { useMenu } from "../ui/useMenu";
+import { CategoryTree } from "./CategoryTree";
 import { EditPage, NewPage } from "./FormPage";
 import { ListPage } from "./ListPage";
 import { ManageContext } from "./manageApi";
+import { ProductExtras } from "./ProductExtras";
 import { groups, sections, type Section } from "./sections";
+
+// What differs from the lists and forms that all sections share.
+const lists: Record<string, ComponentType<{ section: Section }>> = { "shop-categories": CategoryTree };
+const extras: Record<string, ComponentType<{ id: number }>> = { products: ProductExtras };
 
 /** The area of the owner. Lets nobody else in, although it is the server that protects the data. */
 export default function ManageApp() {
@@ -90,10 +96,17 @@ export default function ManageApp() {
                     <Done />
                     <Routes>
                         <Route index element={<StartPage />} />
-                        <Route path=":section" element={<InSection page={section => <ListPage key={section.path} section={section} />} />} />
-                        <Route path=":section/:id" element={<InSection page={(section, id, visit) => id === "new"
-                            ? <NewPage key={visit} section={section} />
-                            : /^\d{1,9}$/.test(id) ? <EditPage key={visit} section={section} id={Number(id)} /> : <NotFound />} />} />
+                        <Route path=":section" element={<InSection page={section => {
+                            const List = lists[section.path] ?? ListPage;
+                            return <List key={section.path} section={section} />;
+                        }} />} />
+                        <Route path=":section/:id" element={<InSection page={(section, id, visit) => {
+                            if (id === "new") return <NewPage key={visit} section={section} />;
+                            const Extras = extras[section.path];
+                            return /^\d{1,9}$/.test(id)
+                                ? <EditPage key={visit} section={section} id={Number(id)}>{Extras && <Extras id={Number(id)} />}</EditPage>
+                                : <NotFound />;
+                        }} />} />
                         <Route path="*" element={<NotFound />} />
                     </Routes>
                 </main>

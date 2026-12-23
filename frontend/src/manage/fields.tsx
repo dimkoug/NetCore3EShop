@@ -7,10 +7,10 @@ import { pictureAddress, useManage, useManageApi, type Option, type Upload } fro
 
 export type Values = Record<string, unknown>;
 
-/** One field of a form. `options` is a list, or the section whose items can be chosen. */
+/** One field of a form. `options` is a list, or the section whose items can be chosen, with `lowest` only categories for products. */
 export type Field = { name: string; label: string; help?: string; required?: boolean; showWhen?: (values: Values) => boolean } & (
     | { kind: "text" | "textarea" | "number" | "money" | "checkbox" | "datetime" | "picture" | "pictures" }
-    | { kind: "select"; options: string | { value: string; label: string }[]; multiple?: boolean }
+    | { kind: "select"; options: string | { value: string; label: string }[]; multiple?: boolean; lowest?: boolean }
     | { kind: "picker"; source: "products" | "customers"; multiple?: boolean });
 
 const isMany = (field: Field) => field.kind === "pictures" || ("multiple" in field && field.multiple === true);
@@ -51,7 +51,7 @@ export function FieldInput(props: InputProps) {
             return <Input {...text} as="textarea" value={String(value ?? "")} onChange={e => onChange(e.target.value)} />;
         case "number":
         case "money":
-            return <Input {...text} type="number" step={field.kind === "money" ? 0.01 : 1} value={String(value ?? "")} onChange={e => onChange(e.target.value)} />;
+            return <Input {...text} type="number" step={field.kind === "money" ? 0.01 : 1} min={field.kind === "money" ? 0 : undefined} value={String(value ?? "")} onChange={e => onChange(e.target.value)} />;
         case "datetime":
             // The input knows no seconds. A stored time keeps them until it is changed.
             return <Input {...text} type="datetime-local" value={String(value ?? "").slice(0, 16)} onChange={e => onChange(e.target.value && `${e.target.value}:00`)} />;
@@ -73,9 +73,13 @@ type Choices = { id: string | number; title: string }[];
 
 function OptionsOfSection({ section, without, ...props }: InputProps & { section: string; without?: number }) {
     const { data, error, retry } = useManageApi<Option[]>(`/${section}/options`);
+    const { field, value } = props;
+    // One that was chosen before others came below it stays in the list, or nobody could take it away.
+    const [atStart] = useState(value);
+    const fits = (o: Option) => !("lowest" in field && field.lowest) || o.lowest || (Array.isArray(atStart) && atStart.includes(o.id));
     return (
         <div>
-            <Select {...props} options={data?.filter(o => o.id !== without)} />
+            <Select {...props} options={data?.filter(o => o.id !== without && fits(o))} />
             {error && <p role="alert" className="mt-1">The choices could not be loaded. <Button type="button" variant="quiet" onClick={retry}>Try again</Button></p>}
         </div>
     );

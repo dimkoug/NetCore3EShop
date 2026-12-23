@@ -76,7 +76,7 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
             query = query.Where(p => EF.Functions.ILike(p.Title, pattern, "\\"));
         }
 
-        return PageWithTotalAsync(query, query.Include(p => p.Parent).OrderBy(p => p.Id), page, pageSize, ct);
+        return PageWithTotalAsync(query, query.Include(p => p.Brand).Include(p => p.Parent).OrderBy(p => p.Id), page, pageSize, ct);
     }
 
     public Task<List<ProductScope>> ListScopesAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default) =>

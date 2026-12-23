@@ -360,8 +360,12 @@ section: its columns, fields and place in the menu. `ListPage` and `FormPage` ma
 - **Pictures** are uploaded as soon as they are chosen; the form then saves their names. A picture whose form is never saved
   stays in the volume.
 
-Still to come here: products, shop categories, features, orders, offers and customers. Until then owners manage those in
-the MVC shop.
+- **Category tree** (`CategoryTree`, SortableJS): SortableJS moves elements that belong to React. So after a drop the element is put
+  back first, and then React moves it by changing the tree. A refused move restores the tree from before.
+- **Pictures and features of a product** (`ProductExtras`) are saved at once and load the product on their own, so that the form
+  above keeps what was typed.
+
+Still to come here: orders, offers and customers. Until then owners manage those in the MVC shop.
 
 ## MVC front end
 

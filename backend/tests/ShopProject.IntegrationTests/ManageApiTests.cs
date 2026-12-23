@@ -215,6 +215,16 @@ public class ManageApiTests(ShopFixture shop)
     }
 
     [Fact]
+    public async Task A_list_of_products_names_their_brands()
+    {
+        var owner = await OwnerAsync();
+
+        var found = await GetAsync(owner, "products?q=Aurora One Case");
+
+        Assert.Equal("Aurora", found.GetProperty("items")[0].GetProperty("brandTitle").GetString());
+    }
+
+    [Fact]
     public async Task Products_and_orders_can_be_searched_and_far_pages_are_empty()
     {
         var owner = await OwnerAsync();

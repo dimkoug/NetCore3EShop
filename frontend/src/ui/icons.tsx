@@ -13,6 +13,8 @@ export const SearchIcon = (props: IconProps) => <Icon {...props}><circle cx="11"
 export const CartIcon = (props: IconProps) =>
     <Icon {...props}><path d="M3 4h3l2.4 11h10l2.1-8H7" /><circle cx="10" cy="19.5" r="1.3" /><circle cx="17" cy="19.5" r="1.3" /></Icon>;
 export const MenuIcon = (props: IconProps) => <Icon {...props}><path d="M4 7h16M4 12h16M4 17h16" /></Icon>;
+export const UpIcon = (props: IconProps) => <Icon {...props}><path d="m7 14 5-5 5 5" /></Icon>;
+export const GripIcon = (props: IconProps) => <Icon {...props}><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" /></Icon>;
 export const DownIcon = (props: IconProps) => <Icon {...props}><path d="m7 10 5 5 5-5" /></Icon>;
 export const BackIcon = (props: IconProps) => <Icon {...props}><path d="m14.5 6-6 6 6 6" /></Icon>;
 export const OnIcon = (props: IconProps) => <Icon {...props}><path d="m9.5 6 6 6-6 6" /></Icon>;

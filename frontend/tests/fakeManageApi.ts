@@ -3,6 +3,7 @@ import { fakeApi } from "./fakeApi";
 
 type Reply = [status: number, body?: unknown];
 type Item = Record<string, unknown> & { id: number };
+interface Node { id: number; title: string; published: boolean; deleted: boolean; children: Node[] }
 
 const pageSize = 50;
 const named = (count: number, name: string, more: object = {}): Item[] =>
@@ -46,13 +47,40 @@ export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = fal
             description: text, eventLocationId: 2, eventLocationTitle: "Hall 2", startDate: "2026-12-24T20:00:00",
             endDate: "2026-12-24T23:00:00", selectedTags: [], newMedia: [],
         }),
-        products: named(30, "Product"),
+        products: named(30, "Product", {
+            description: null, parentId: null, parentTitle: null, brandId: 1, brandTitle: "Brand 1", hero: "/images/demo/tee.svg", price: 1299.5,
+            offerPrice: null, order: 3, featured: true, selectedCategories: [2], selectedTags: [1], newMedia: [],
+            media: [{ id: 1, mediaPath: "photo.png" }], attributes: [], children: [],
+        }),
+        "shop-categories": ["Clothing", "Shoes", "Shirts", "Hats", "Home", "Coffee", "Old"].map((title, i) => ({
+            id: i + 1, title, parentId: null, parentTitle: null, hero: null, order: 0, published: true, deleted: false, features: [],
+        })),
+        features: named(1, "", { title: "Colour", selectedCategories: [2], attributes: [{ id: 1, title: "Black" }, { id: 2, title: "Red" }] }),
+        "feature-attributes": ["Black", "Red"].map((title, i) => ({
+            id: i + 1, title, featureId: 1, featureTitle: "Colour", published: true, deleted: false,
+        })),
     };
+    const node = (id: number, children: Node[] = [], more = {}): Node =>
+        ({ id, title: String(stored["shop-categories"]![id - 1]!.title), published: true, deleted: false, children, ...more });
+    const tree = [node(1, [node(2), node(3), node(4, [], { published: false })]), node(5, [node(6)]), node(7, [], { deleted: true })];
+    const inOrder = (nodes: Node[]): Node[] => nodes.flatMap(n => [n, ...inOrder(n.children)]);
 
     function answer(method: string, url: URL, body: any): Reply {
         const [section = "", id, ...rest] = url.pathname.replace("/api/manage/", "").split("/");
         if (section === "uploads") return [200, { name: "stored.png", url: "/uploaded_files/stored.png" }];
         const items = stored[section];
+        if (section === "shop-categories" && id === "tree") return [200, tree];
+        if (section === "shop-categories" && id === "options")
+            return [200, inOrder(tree).map(({ id, title, children }) => ({ id, title, lowest: children.length === 0 }))];
+        if (section === "shop-categories" && rest[0] === "move") return [204];
+        if (section === "products" && rest[0] === "attributes") {
+            const product = items!.find(i => i.id === Number(id))! as Item & { attributes: { featureAttributeId: number }[] };
+            const value = stored["feature-attributes"]!.find(a => a.id === body?.featureAttributeId);
+            product.attributes = value
+                ? [...product.attributes, { featureAttributeId: value.id, featureTitle: value.featureTitle, title: value.title } as never]
+                : product.attributes.filter(a => a.featureAttributeId !== Number(rest[1]));
+            return [204];
+        }
         if (!items || rest.length) return [404, { status: 404 }];
 
         if (id === "options") {
@@ -61,9 +89,10 @@ export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = fal
             return [200, found.slice(0, section === "products" ? 20 : undefined).map(i => ({ id: i.id, title: i.title }))];
         }
         if (id === undefined && method === "GET") {
-            const page = Number(url.searchParams.get("page") ?? 1);
+            const page = Number(url.searchParams.get("page") ?? 1), q = url.searchParams.get("q")?.toLowerCase() ?? "";
+            const found = q ? items.filter(i => String(i.title).toLowerCase().includes(q)) : items;
             return [200, {
-                items: items.slice((page - 1) * pageSize, page * pageSize), totalCount: items.length, page, totalPages: Math.ceil(items.length / pageSize),
+                items: found.slice((page - 1) * pageSize, page * pageSize), totalCount: found.length, page, totalPages: Math.ceil(found.length / pageSize),
             }];
         }
         if (id === undefined) {
@@ -110,7 +139,7 @@ export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = fal
     });
 
     return {
-        requests, stored, shop,
+        requests, stored, shop, tree,
         calls: () => requests.map(r => r.call),
         /** What was sent, for example by "PUT /api/manage/brands/1". */
         sent: (call: string) => requests.filter(r => r.call === call).map(r => r.body),

@@ -1,4 +1,5 @@
 // What can be managed: the menu, lists and forms are all made from these descriptions.
+import { money } from "../api";
 import type { Field, Values } from "./fields";
 
 export interface Section {
@@ -25,8 +26,55 @@ const visibility: Field[] = [
 ];
 const titleColumn = { name: "title", label: "Title" };
 
+const order: Field = { name: "order", label: "Order", kind: "number", required: true, help: "Lower numbers come first." };
+
 export const sections: Section[] = [
+    {
+        path: "products", title: "Products", singular: "product", group: "Catalogue", search: true,
+        columns: [titleColumn, { name: "brandTitle", label: "Brand" }, { name: "price", label: "Price" }, { name: "parentTitle", label: "Goes well with" }],
+        fields: [
+            title, { name: "brandId", label: "Brand", kind: "select", options: "brands", required: true },
+            { name: "price", label: "Price in euros", kind: "money", required: true }, order, { ...description, required: false },
+            {
+                name: "selectedCategories", label: "Categories", kind: "select", options: "shop-categories", multiple: true, lowest: true,
+                help: "At least one. Only categories without others below them can have products.",
+            },
+            tags,
+            {
+                name: "parentId", label: "Goes well with", kind: "picker", source: "products",
+                help: "This product is then shown on the page of the chosen one.",
+            },
+            { name: "hero", label: "Main picture", kind: "picture" }, { ...newPictures, label: "More pictures" }, ...visibility,
+            { name: "featured", label: "Featured", kind: "checkbox", help: "Shown on the front page." },
+        ],
+        defaults: { order: 0 },
+    },
+    {
+        path: "shop-categories", title: "Shop categories", singular: "shop category", group: "Catalogue", columns: [titleColumn],
+        fields: [
+            title, { name: "parentId", label: "Parent", kind: "select", options: "shop-categories" },
+            { ...order, help: "Lower numbers come first among the categories with the same parent." },
+            { name: "hero", label: "Picture", kind: "picture", help: "Shown on the front page." }, ...visibility,
+        ],
+        defaults: { order: 0 },
+    },
     { path: "brands", title: "Brands", singular: "brand", group: "Catalogue", columns: [titleColumn], fields: [title, ...visibility] },
+    {
+        path: "features", title: "Product features", singular: "product feature", group: "Catalogue", columns: [titleColumn],
+        fields: [
+            title,
+            {
+                name: "selectedCategories", label: "Categories", kind: "select", options: "shop-categories", multiple: true,
+                help: "At least one. Customers can filter by the feature there.",
+            },
+            ...visibility,
+        ],
+    },
+    {
+        path: "feature-attributes", title: "Feature values", singular: "feature value", group: "Catalogue",
+        columns: [titleColumn, { name: "featureTitle", label: "Feature" }],
+        fields: [title, { name: "featureId", label: "Feature", kind: "select", options: "features", required: true }, ...visibility],
+    },
     { path: "tags", title: "Tags", singular: "tag", group: "Catalogue", columns: [titleColumn], fields: [title, ...visibility] },
     {
         path: "blog-posts", title: "Blog posts", singular: "blog post", group: "Content", columns: [titleColumn],
@@ -95,6 +143,7 @@ const dateAndTime = new Intl.DateTimeFormat("en-IE", { dateStyle: "medium", time
 export function textOf(section: Section, name: string, item: Values) {
     const field = section.fields.find(f => f.name === name), value = item[name];
     if (value === null || value === undefined || value === "") return "";
+    if (field?.kind === "money") return money(Number(value));
     if (field?.kind === "datetime") return dateAndTime.format(new Date(String(value)));
     if (field?.kind === "select" && typeof field.options !== "string") return field.options.find(o => o.value === value)?.label ?? String(value);
     return String(value);

@@ -1,20 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { UserEvent as User } from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
-import { routes } from "../src/routes";
 import { fakeManageApi, rememberOwner } from "./fakeManageApi";
-
-function open(address: string) {
-    const router = createMemoryRouter(routes, { initialEntries: [address] });
-    render(<RouterProvider router={router} />);
-    return { user: userEvent.setup(), address: () => router.state.location.pathname + router.state.location.search, router };
-}
-function openAsOwner(address: string) {
-    rememberOwner();
-    return open(address);
-}
-type User = ReturnType<typeof userEvent.setup>;
+import { open, openAsOwner } from "./openManage";
 
 const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
 const save = { name: "Save" };
@@ -392,7 +380,6 @@ describe("forms", () => {
 
         await user.selectOptions(screen.getByLabelText("Location"), await screen.findByRole("option", { name: "Hall 2" }));
         await user.type(screen.getByLabelText("Description"), "Come!");
-        const { fireEvent } = await import("@testing-library/react");
         fireEvent.change(screen.getByLabelText("Starts at"), { target: { value: "2027-01-02T10:00" } });
         fireEvent.change(screen.getByLabelText("Ends at"), { target: { value: "2027-01-02T12:00" } });
         await user.click(screen.getByRole("checkbox", { name: "Tag 2" }));

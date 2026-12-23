@@ -29,7 +29,7 @@ export function ListPage({ section }: { section: Section }) {
         const show = (item: Item): ReactNode => kind === "picture" && item[name]
             ? <img src={pictureAddress(String(item[name]))} alt="" loading="lazy" className="inline-block size-10 rounded-sm bg-picture object-contain" />
             : textOf(section, name, item);
-        if (i > 0) return { title: label, cell: show, nowrap: kind === "datetime" };
+        if (i > 0) return { title: label, cell: show, nowrap: kind === "datetime", numeric: kind === "money" };
         return {
             title: label,
             cell: item => (
@@ -40,7 +40,7 @@ export function ListPage({ section }: { section: Section }) {
             ),
         };
     });
-    if (section.fields.some(f => f.name === "published")) columns.push({ title: "State", nowrap: true, cell: item => <State item={item} /> });
+    if (section.fields.some(f => f.name === "published")) columns.push({ title: "State", nowrap: true, cell: item => <State published={item.published} deleted={item.deleted} /> });
     columns.push({
         title: "Actions", nowrap: true,
         cell: item => <Button type="button" variant="quiet" aria-label={`Delete ${nameOf(section, item)}`} onClick={() => setDeleting(item)}>Delete</Button>,
@@ -74,9 +74,9 @@ export function ListPage({ section }: { section: Section }) {
 }
 
 /** What the public sees of it. */
-function State({ item }: { item: Item }) {
-    if (item.deleted) return <Badge tone="bad">Deleted</Badge>;
-    return item.published ? <Badge tone="good">Published</Badge> : <Badge>Hidden</Badge>;
+export function State({ published, deleted }: { published: unknown; deleted: unknown }) {
+    if (deleted) return <Badge tone="bad">Deleted</Badge>;
+    return published ? <Badge tone="good">Published</Badge> : <Badge>Hidden</Badge>;
 }
 
 function Search({ text, section }: { text: string; section: Section }) {

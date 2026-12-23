@@ -4,7 +4,8 @@ import { useLoaded, type Options } from "../api";
 
 export interface Item { id: number; [name: string]: unknown }
 export interface ItemList { items: Item[]; totalCount: number; page: number; totalPages: number }
-export interface Option { id: number; title: string }
+/** `lowest` is only there for shop categories: no other is below it, so it can have products. */
+export interface Option { id: number; title: string; lowest?: boolean }
 export interface Upload { name: string; url: string }
 
 interface Manage {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "../api";
 import { messageOf } from "../shop";
@@ -20,12 +20,14 @@ export function NewPage({ section }: { section: Section }) {
     return <Form section={section} title={`New ${section.singular}`} start={start} />;
 }
 
-export function EditPage({ section, id }: { section: Section; id: number }) {
+/** `children` come below the form, once it is there. */
+export function EditPage({ section, id, children }: { section: Section; id: number; children?: ReactNode }) {
     const { data: item, error, retry } = useManageApi<Item>(`/${section.path}/${id}`);
     const title = `Edit ${section.singular}`;
-    if (item) return (
+    if (item) return <>
         <Form section={section} title={title} item={item} start={Object.fromEntries(section.fields.map(f => [f.name, item[f.name] ?? emptyValue(f)]))} />
-    );
+        {children}
+    </>;
     return <>
         <PageHeader title={title} />
         {error?.status === 404
