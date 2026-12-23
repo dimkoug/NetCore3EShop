@@ -316,7 +316,7 @@ public class HomeApiTests(ShopFixture shop)
     /// <summary>Leaves the shop of the other tests as it was.</summary>
     private async Task InTransactionAsync(Func<ApplicationDbContext, IHomePageService, Task> test)
     {
-        await using var scope = shop.Mvc.Services.CreateAsyncScope();
+        await using var scope = shop.Api.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync();
         await test(db, scope.ServiceProvider.GetRequiredService<IHomePageService>());

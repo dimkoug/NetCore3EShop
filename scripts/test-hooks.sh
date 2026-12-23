@@ -23,7 +23,7 @@ expect 2 'dotnet.exe --info'
 expect 0 'scripts/check.sh'
 expect 0 'docker compose run --rm tests dotnet test --no-build'
 expect 0 'docker compose run --rm tests sh -c "cd x && dotnet test"'
-expect 0 "docker compose exec web sh -c 'ls; dotnet --info'"
+expect 0 "docker compose exec api sh -c 'ls; dotnet --info'"
 expect 0 'git commit -m "Stop calling; npm is gone"'
 expect 0 'grep -rn dotnet README.md'
 expect 0 $'cat > notes.md <<\'E\'\nnpm test\nE'

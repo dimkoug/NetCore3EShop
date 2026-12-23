@@ -1,10 +1,10 @@
-using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using ShopProject.Domain.Catalog;
@@ -16,52 +16,70 @@ using ShopProject.Domain.Promotions;
 namespace ShopProject.IntegrationTests;
 
 /// <summary>
-/// Guards against N+1 queries: a page may not need more queries when the shop holds more data.
+/// Guards against N+1 queries: a request may not need more queries when the shop holds more data.
 /// </summary>
 public class QueryCountTests(ShopFixture shop, ITestOutputHelper output)
 {
     [Fact]
-    public async Task Pages_need_the_same_number_of_queries_however_much_data_there_is()
+    public async Task Requests_need_the_same_number_of_queries_however_much_data_there_is()
     {
         var counter = new QueryCounter();
-        await using var mvc = shop.Mvc.WithWebHostBuilder(web =>
+        await using var api = shop.Api.WithWebHostBuilder(web =>
             web.ConfigureTestServices(services => services.AddSingleton<IInterceptor>(counter)));
-        var browser = mvc.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
-        await browser.SubmitAsync("/Identity/Account/Login", new()
-        {
-            ["Input.Email"] = ShopFixture.Owner, ["Input.Password"] = ShopFixture.Password
-        });
-        var visitor = mvc.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
-        await visitor.GetAsync("/ShoppingCart/AddToShoppingCart?productId=1");
+        var visitor = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var owner = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var login = await owner.PostAsJsonAsync("/api/auth/login", new { email = ShopFixture.Owner, password = ShopFixture.Password });
+        owner.DefaultRequestHeaders.Authorization = new("Bearer",
+            (await login.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString());
+        var cart = await ShopApiTests.NewCartAsync(visitor);
+        await visitor.PostAsJsonAsync($"{cart}/items", new { productId = 1 });
 
-        (HttpClient Client, string Url)[] pages =
+        (HttpClient Client, string Url)[] requests =
         [
-            (visitor, "/"), (visitor, "/?q=a"), (visitor, "/ShoppingCart"), (visitor, "/Products/Details/1"),
-            (visitor, "/ShopCategories/Details/3"), (visitor, "/Brands/Details/1"),
-            (browser, "/Customers"), (browser, "/Benefits"),
-            .. AdministrationTests.Sections.SelectMany(s =>
-                new[] { "", "/Create", "/Edit/1" }.Select(p => (browser, $"/{s.Data}{p}")))
+            .. new[] { "products", "products?q=a", "products?categoryId=3", "products/1", "categories", "filters", "filters?categoryId=3" }
+                .Select(url => (visitor, $"/api/{url}")),
+            (visitor, cart), (owner, "/api/account"),
+            .. new[] { "customers", "customers/options?q=query", "products/options?q=query", "shop-categories/options", "shop-categories/tree", "offers/templates" }
+                .Select(url => (owner, $"/api/manage/{url}")),
+            // The demo shop has no media of its own.
+            .. ManageApiTests.Sections.Select(s => s.Data).Where(s => s != "media")
+                .SelectMany(s => new[] { $"/api/manage/{s}", $"/api/manage/{s}/1" }).Select(url => (owner, url))
         ];
 
-        // Some data first: a page without any products skips whole queries.
-        await AddDataAsync("first");
-        var before = await MeasureAsync();
-        await AddDataAsync("second");
-        var after = await MeasureAsync();
+        try
+        {
+            // Some data first: a list without any products skips whole queries.
+            await AddDataAsync("first");
+            var before = await MeasureAsync();
+            await AddDataAsync("second");
+            var after = await MeasureAsync();
 
-        foreach (var (url, count) in before) output.WriteLine($"{count,3} -> {after[url],3}  {url}");
-        Assert.InRange(before["/"], 1, 9);
-        Assert.InRange(before["/Products/Create"], 1, 4);
-        Assert.InRange(before["/Products/Edit/1"], 1, 12);
-        Assert.Empty(before.Where(p => after[p.Key] > p.Value).Select(p => $"{p.Key}: {p.Value} -> {after[p.Key]}"));
+            foreach (var (url, count) in before) output.WriteLine($"{count,3} -> {after[url],3}  {url}");
+            Assert.InRange(before["/api/products"], 1, 6);
+            Assert.InRange(before["/api/manage/products/1"], 1, 12);
+            Assert.Empty(before.Where(p => after[p.Key] > p.Value).Select(p => $"{p.Key}: {p.Value} -> {after[p.Key]}"));
+        }
+        finally
+        {
+            await shop.QueryAsync(async db =>
+            {
+                await db.Offers.Where(o => o.Title.StartsWith("Query count")).ExecuteDeleteAsync();
+                await db.Products.Where(p => p.Title.StartsWith("Query count")).ExecuteDeleteAsync();
+                await db.BlogPosts.Where(p => p.Title.StartsWith("Query count")).ExecuteDeleteAsync();
+                await db.Tags.Where(t => t.Title.StartsWith("Query count")).ExecuteDeleteAsync();
+                await db.ShopCategories.Where(c => c.Title.StartsWith("Query count")).ExecuteDeleteAsync();
+                return await db.Users.Where(u => u.UserName!.StartsWith("query-count")).ExecuteDeleteAsync();
+            });
+        }
 
         async Task<Dictionary<string, int>> MeasureAsync()
         {
             var counts = new Dictionary<string, int>();
-            foreach (var (client, url) in pages)
+            foreach (var (client, url) in requests)
             {
                 counter.Count = 0;
-                (await client.GetAsync(url)).EnsureSuccessStatusCode();
+                var response = await client.GetAsync(url);
+                Assert.True(response.IsSuccessStatusCode, $"{url}: {response.StatusCode}");
                 counts[url] = counter.Count;
             }
             return counts;
@@ -229,18 +247,6 @@ public class QueryCountTests(ShopFixture shop, ITestOutputHelper output)
         });
     }
 
-    [Fact]
-    public async Task The_empty_public_product_page_does_not_load_the_products()
-    {
-        var counter = new QueryCounter();
-        await using var mvc = shop.Mvc.WithWebHostBuilder(web =>
-            web.ConfigureTestServices(services => services.AddSingleton<IInterceptor>(counter)));
-
-        (await mvc.CreateClient().GetAsync("/Products")).EnsureSuccessStatusCode();
-
-        Assert.DoesNotContain(counter.Commands, sql => sql.Contains("FROM \"Products\""));
-    }
-
     /// <summary>Whether the token still counts is looked up for every request, so it may not cost more.</summary>
     [Fact]
     public async Task A_token_costs_the_api_one_query_and_no_token_none()
@@ -267,14 +273,12 @@ public class QueryCountTests(ShopFixture shop, ITestOutputHelper output)
     private sealed class QueryCounter : DbCommandInterceptor
     {
         public int Count;
-        public readonly ConcurrentBag<string> Commands = [];
 
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
             CancellationToken cancellationToken = default)
         {
             if (!command.CommandText.Contains("OutgoingEmails")) Interlocked.Increment(ref Count); // the mail worker, not the page
-            Commands.Add(command.CommandText);
             return ValueTask.FromResult(result);
         }
 

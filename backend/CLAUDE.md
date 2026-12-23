@@ -1,6 +1,6 @@
 # Backend
 
-Dependencies point inwards: `MVC`, `Api`, `DbMigrator` → `Infrastructure` → `Application` → `Domain`.
+Dependencies point inwards: `Api`, `DbMigrator` → `Infrastructure` → `Application` → `Domain`.
 
 | What | Where |
 |---|---|
@@ -9,10 +9,9 @@ Dependencies point inwards: `MVC`, `Api`, `DbMigrator` → `Infrastructure` → 
 | Queries, mapping, migrations | `Infrastructure/Persistence`; controllers never query the database |
 | Conflicts that PostgreSQL finds | `EfUnitOfWork` turns them into a `DomainException`; `RepeatOnConflictAsync` reads again and repeats, for carts and orders |
 
-- Most content needs no service of its own: `CrudService`, `CrudController`, `ManageController` (API), one `AddCrud` line.
+- Most content needs no service of its own: `CrudService`, `ManageController`, one `AddCrud` line.
 - Category tree: write `ParentId`, read `ShopCategoryClosure`. Triggers keep it up to date and also refuse circles and
   products outside the lowest categories (migration `CategoryClosure`).
 - PgBouncer runs in transaction mode: nothing may depend on a database session outside a transaction.
-- The shop's content policy forbids inline scripts, styles and event handlers in views. Scripts go in `wwwroot/js`.
 - Lists can have a million rows: page them, and check that an index serves the query.
 - Changed entities need a migration: use the skill `add-migration`.

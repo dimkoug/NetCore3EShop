@@ -35,13 +35,12 @@ public class Program
         services.AddControllers(options =>
         {
             options.ReturnHttpNotAcceptable = true;
-            // Models state what is required with [Required], as in the MVC shop; only null lists are refused too.
+            // Models state what is required with [Required]; only null lists are refused too.
             options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
             options.ModelMetadataDetailsProviders.Add(new RequiredLists());
             options.OutputFormatters.Add(new XmlDataContractSerializerOutputFormatter());
         }).AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
-        // Same accounts as the shop, but signed in with a bearer token instead of a cookie.
         services.AddIdentityCore<IdentityUser>(IdentityRules.Apply)
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
@@ -59,7 +58,7 @@ public class Program
         services.AddAuthorization();
         services.AddScoped<EndedSessions>();
 
-        // The visitor's own address, for RequestLimits, and whether they use HTTPS, for the cookies. Every proxy adds the address it sees at the end. Only internal proxies
+        // The visitor's own address, for RequestLimits. Every proxy adds the address it sees at the end. Only internal proxies
         // are believed, so what a visitor sends along is never used.
         services.Configure<ForwardedHeadersOptions>(options =>
         {

@@ -41,23 +41,6 @@ public class LockoutTests(ShopFixture shop)
             SendAsync(api, HttpMethod.Post, "/two-factor", token, new { code = WrongCode, password = Password }));
 
     [Fact]
-    public async Task Simultaneous_passwords_in_the_mvc_shop()
-    {
-        await RegisterAsync(shop.ApiClient());
-        await using var mvc = _hooks.Host(shop.Mvc);
-        var browser = AccountHooks.Client(mvc);
-        var form = new Dictionary<string, string>
-        {
-            ["Input.Email"] = _email, ["Input.Password"] = Wrong,
-            ["__RequestVerificationToken"] = await browser.TokenAsync("/Identity/Account/Login")
-        };
-
-        await GuessAsync(h => h.Passwords, () => browser.PostAsync("/Identity/Account/Login", new FormUrlEncodedContent(form)));
-
-        Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(shop.ApiClient())).StatusCode);
-    }
-
-    [Fact]
     public async Task The_right_password_works_while_a_few_wrong_ones_arrive()
     {
         var api = shop.ApiClient();

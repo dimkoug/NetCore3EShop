@@ -9,7 +9,8 @@ Customers look for products, fill a cart and order, with an account or as a gues
 delivery; the shop only records the choice. Offers lower prices, and customers earn points and credit. Owners manage
 products, orders, customers, offers and content, and hear of a new order at once.
 
-It began as a .NET 5 shop with server-rendered pages and is now .NET 11 with a REST API and a React shop.
+It began as a .NET 5 shop with server-rendered pages and is now .NET 11 with a REST API and one React app for customers and
+owners.
 
 ## Who uses it
 
@@ -40,9 +41,8 @@ It began as a .NET 5 shop with server-rendered pages and is now .NET 11 with a R
 
 ## What is going on now
 
-Shop and management move to one React app behind nginx, with `ShopProject.Api` as the only backend; the MVC project is
-then removed. The plan is `docs/superpowers/plans/2026-12-22-react-everywhere.md`, the branch `react-cms`. Until that is
-finished both front ends work side by side on one database, and a change to one must not break the other.
+Shop and management have moved to one React app behind nginx, with `ShopProject.Api` as the only backend. The server-rendered
+MVC project is gone. The plan was `docs/superpowers/plans/2026-12-22-react-everywhere.md`, the branch is `react-cms`.
 
 | Part | State on 2026-12-23 |
 |---|---|
@@ -51,7 +51,7 @@ finished both front ends work side by side on one database, and a change to one 
 | Management area in React (`/manage`) | Done |
 | Public pages for blog, events, press releases and offers | Done |
 | Account pages in React | Done |
-| Removal of the MVC project | Next |
+| Removal of the MVC project | Done |
 | Merge to `master`, push, rebuild of the user's shop | At the very end, when everything is checked |
 
 New features after that are in `TODO.md`, with a list of what is done, partly done and open.

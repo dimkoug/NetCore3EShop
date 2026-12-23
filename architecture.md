@@ -4,35 +4,26 @@ An e-shop with a React front end, a REST API and a management area, on .NET 11 a
 is divided, how a request travels through it, and why it is built this way. How to run it is in the
 [README](README.md), the words of the shop are in [CONTEXT](CONTEXT.md).
 
-**Where this is going:** shop and management move to one React app, with `ShopProject.Api` as the only backend. After
-that `ShopProject.MVC` and its container `web` are removed. What is new belongs in the API and in React; until the
-end both shops work on one database, and parts marked "MVC" below still exist.
-
 ## Running system
 
 ```mermaid
 flowchart LR
-    customer([Customer]) --> frontend[frontend<br/>React on nginx]
-    owner([Owner or customer]) --> web[web<br/>ShopProject.MVC]
+    customer([Customer or owner]) --> frontend[frontend<br/>React on nginx]
     frontend -->|/api and pictures| api[api<br/>ShopProject.Api]
-    web --> pgbouncer[pgbouncer]
-    api --> pgbouncer
+    api --> pgbouncer[pgbouncer]
     pgbouncer --> db[(db<br/>PostgreSQL 19)]
-    db -.->|new orders| web
     db -.->|new orders| api
     migrator[migrator<br/>ShopProject.DbMigrator] --> db
-    web --- uploads[/uploads volume/]
-    api --- uploads
+    api --- uploads[/uploads volume/]
 ```
 
 | Container | Task |
 |---|---|
-| `frontend` | The React shop: static files on nginx, which forwards `/api` and the pictures to `api`. One address for the browser, so no CORS. |
-| `web` | The MVC shop and the management area, rendered on the server. Stores uploaded files in a volume. |
-| `api` | REST API for the shop and its management, pictures, live messages about new orders. Sends all emails. |
+| `frontend` | The React app for customers and owners: static files on nginx, which forwards `/api` and the pictures to `api`. One address for the browser, so no CORS. |
+| `api` | REST API for the shop and its management, pictures, live messages about new orders. Stores uploaded files in a volume. Sends all emails. |
 | `pgbouncer` | Shares a small number of database connections between all requests. |
 | `db` | PostgreSQL. |
-| `migrator` | Updates the schema, creates roles, the owner account and demo data, then exits. `web` and `api` wait for it. |
+| `migrator` | Updates the schema, creates roles, the owner account and demo data, then exits. `api` waits for it. |
 | `tests`, `frontend-tests` | Run the tests. Only started on request. |
 
 **PgBouncer runs in transaction mode**: a connection belongs to a request only for the length of one transaction.
@@ -46,7 +37,6 @@ The .NET projects are in `backend/`. Dependencies point inwards only; the domain
 
 ```mermaid
 flowchart TD
-    MVC[ShopProject.MVC] --> Infrastructure
     Api[ShopProject.Api] --> Infrastructure
     DbMigrator[ShopProject.DbMigrator] --> Infrastructure
     Infrastructure[ShopProject.Infrastructure] --> Application[ShopProject.Application]
@@ -58,7 +48,7 @@ flowchart TD
 | Domain | Entities and business rules | References to any other project or package |
 | Application | Use cases, the models the outside world sees, and the interfaces it needs (`Abstractions/`) | EF Core, HTTP |
 | Infrastructure | EF Core mapping, repositories, migrations, file storage, seeding | Business rules |
-| MVC, Api | Controllers, views, sign-in | Business rules, direct database queries |
+| Api | Controllers, sign-in | Business rules, direct database queries |
 | DbMigrator | Start-up code for `DatabaseInitializer` | |
 
 The application layer defines interfaces such as `IRepository<T>` and `IFileStorage`; the infrastructure layer
@@ -110,7 +100,7 @@ erDiagram
 ## Prices and offers
 
 `OfferEngine.Price` (Domain) is the only place where offers are applied. It is a pure function: cart, customer, codes and
-time in, a `Quote` out. `CartPricing` (Application) collects what it needs. Lists, cart and checkout of both shops use it,
+time in, a `Quote` out. `CartPricing` (Application) collects what it needs. Lists, cart and checkout use it,
 so a price cannot differ between them.
 
 An offer has a type (what it does) and, independently, conditions, an audience and a way of activation. They are stored
@@ -143,10 +133,9 @@ Product lists show an offer price only where everyone gets it for a single piece
 
 All kinds of items share one implementation:
 
-`CrudController<TModel>` → `ICrudService<TModel>` → `IRepository<TEntity>` and `IEntityMapper<TEntity, TModel>`
+`ManageController<TModel>` → `ICrudService<TModel>` → `IRepository<TEntity>` and `IEntityMapper<TEntity, TModel>`
 
-- The **controller** handles forms, uploads and redirects. Subclasses only add select lists and files.
-  The API has the same for owners in `ManageController<TModel>`, with JSON instead of forms.
+- The **controller** takes and answers JSON, for owners only. Subclasses only add searches, choices and pictures.
 - The **service** loads, changes and saves.
 - The **mapper** translates between entity and model, and calls the entity's methods where it has rules.
 - The **repository** knows which related data belongs to an entity (`Aggregate`).
@@ -158,7 +147,7 @@ Mapping is written by hand: it is short, checked by the compiler, and needs no e
 ```mermaid
 sequenceDiagram
     actor Customer
-    participant C as CheckoutController (MVC)<br/>or OrdersController (API)
+    participant C as OrdersController
     participant S as CheckoutService
     participant O as Order
     participant U as IUnitOfWork
@@ -176,22 +165,22 @@ sequenceDiagram
     C-->>Customer: confirmation
 ```
 
-Before that, both shops lead through the same steps: guest or account (skipped when signed in), address, delivery and
-payment, review. The MVC shop keeps the address in an encrypted cookie, the React shop in the open page. A guest's order has no
+Before that, the React app leads through these steps: guest or account (skipped when signed in), address, delivery and
+payment, review. The address is only kept in the open page. A guest's order has no
 `CustomerId` and earns nothing.
 
-The React shop takes the same path through `POST /api/orders`, with the cart's id in the request. A request with an
+`POST /api/orders` has the cart's id in the request. A request with an
 expired token is refused instead of becoming a guest's order.
 
 ### Carts and accounts
 
-A browser finds its cart by a random id: a cookie in the MVC shop, `localStorage` in the React shop. Every account has one
+A browser finds its cart by a random id in its `localStorage`. Every account has one
 saved cart (`ShoppingCart.UserId`). `ShoppingCartService.SignInAsync` runs after every sign-in, also the one after
 registering: it adds the visitor's cart to the saved one, deletes it and gives the browser the id of the saved cart. So a
-signed-in customer has the same cart in both shops and on every device. Quantities add up, and delivery and payment are
+signed-in customer has the same cart on every device. Quantities add up, and delivery and payment are
 those of the visitor's cart. Signing out takes the id away from the browser; the cart stays with the account.
 
-The MVC shop calls it from the cookie events in `Program.cs`, the React shop through `POST /api/carts/mine`.
+The React app calls it through `POST /api/carts/mine`.
 
 Two requests can change one cart at the same moment, for example a click in one tab and a sign-in in another. The cart has
 a version, and `RepeatOnConflictAsync` does the later one again. If the cart has moved to the account by then, a request of
@@ -203,22 +192,22 @@ the first attempt, or it is refused.
 
 ```mermaid
 sequenceDiagram
-    participant S as CheckoutService<br/>(api or web)
+    participant S as CheckoutService
     participant D as PostgreSQL
-    participant B as OrderBroadcaster<br/>(web and api)
+    participant B as OrderBroadcaster
     actor O as Owners in the<br/>management area
     S->>D: NOTIFY order_placed, through PgBouncer
     D-->>B: LISTEN, over a direct connection
-    B-->>O: SignalR, /hubs/orders (web) or /api/hubs/orders (api)
+    B-->>O: SignalR, /api/hubs/orders
 ```
 
-Orders arrive in two programs, and owners are connected to either. PostgreSQL passes the message on to both, so no
+Several copies of `api` could run, with owners connected to any of them. PostgreSQL passes the message on to all, so no
 separate message server is needed. Three consequences:
 
-- `web` and `api` need a second connection string, `Notifications`, straight to PostgreSQL. Listening holds a connection
+- `api` needs a second connection string, `Notifications`, straight to PostgreSQL. Listening holds a connection
   open, which transaction mode does not allow.
 - The order is saved first. If announcing it fails, that is logged and the customer notices nothing.
-- A notification is a convenience, not a record. Orders placed while `web`, `api` or an owner is disconnected are not announced
+- A notification is a convenience, not a record. Orders placed while `api` or an owner is disconnected are not announced
   later; the order list has them all. The connections are restored by themselves within seconds.
 
 The hub of the API sends `OrderPlaced` with `{"orderId", "customerName", "total"}`. A browser cannot send headers with a
@@ -231,7 +220,7 @@ for up to an hour on a connection that was already open.
 
 ### Searching products
 
-`HomeController`, category and brand pages use `IProductCatalog`, which reads through `IProductSearch`. It loads only
+`CatalogController` uses `IProductCatalog`, which reads through `IProductSearch`. It loads only
 what a product list shows, so lists do not pay for the related data that an edit form needs.
 
 Every product list has pages. An index on the order of the lists, limited to visible products, keeps the first pages fast
@@ -241,7 +230,7 @@ Text search uses trigram indexes (`pg_trgm`) on title and description. Brands an
 first, because the indexes cannot help a condition that spans several tables. Texts of one or two letters are too short
 for the indexes and read all products. The management forms look products up by title with the same indexes.
 
-The front page of the React shop (`HomePageService`, `HomePageProducts`) takes a fixed number of queries, each with a limit. For
+The front page (`HomePageService`, `HomePageProducts`) takes a fixed number of queries, each with a limit. For
 the best offers it collects candidates, works out all their prices and takes the 12 with the largest saving in percent:
 
 | Offers on | Candidates |
@@ -269,7 +258,7 @@ The owner's lists of orders and customers have pages, newest first, and a search
   every category with each one above it and the distance, so "everything below Electronics" is one lookup. The
   menus, category pages and offers use it. It also has the `Order` of the lower category, by which every list of
   categories is sorted. Triggers on `ShopCategories` keep it up to date; code only reads it.
-  Owners change the tree on the page "Shop categories" by dragging or with buttons (`category-tree.js`, SortableJS);
+  Owners change the tree on the page "Shop categories" by dragging or with buttons (`CategoryTree`, SortableJS);
   `CategoryArranger` refuses a move when somebody else has changed the same categories in the meantime.
 - **Lowest categories:** products go only in categories without others below them. The database refuses anything else,
   and the product form offers no others.
@@ -287,28 +276,26 @@ The owner's lists of orders and customers have pages, newest first, and a search
 ## Emails
 
 `IEmailOutbox` stores an email in the same transaction as the change it belongs to, so there is no order without its
-confirmation and no confirmation without an order. `EmailWorker` in the API sends the messages of both apps over SMTP
+confirmation and no confirmation without an order. `EmailWorker` in the API sends the messages over SMTP
 and deletes them afterwards; while the API is not running they wait. When sending fails it tries again for more than a
 day. An email can arrive twice if the API stops at the wrong moment, but is not lost.
 
 ## Security
 
-- **Accounts** are ASP.NET Identity users, shared by both apps: a cookie in the shop, a bearer token in the API.
+- **Accounts** are ASP.NET Identity users, signed in with a bearer token.
 - **Roles:** `Owner` manages the shop, `Client` buys. Registering always gives `Client`; the owner account is created
   by the migrator from `.env`.
 - **Access:** every create, edit and delete is for owners only, as are all order pages, because orders hold personal
-  details. This is set once in `CrudController` and once in `ManageController`.
+  details. This is set once in `ManageController`.
 - **Uploads** get a generated name, and only picture, PDF and office files are accepted, because the web server
   publishes that folder. Through the API only pictures whose content fits their type are accepted, and a picture field
   only takes the name of a stored file. The API serves them without a sign-in (`PublicFiles`), only with the content type
   of a file that can be uploaded and with `nosniff`; SVG only for the shop's own pictures.
-- **Forms** carry an antiforgery token. Known exception: adding to and removing from the cart are plain links.
 - **Notifications** name customers, so only owners can connect to the hub.
 - **Carts in the API** are protected by their random id alone; whoever has it can see and change that cart.
   A saved cart always gets a new id, never that of the visitor's cart, which somebody else could know.
-- **Cookies** are only sent over HTTPS once the shop is opened over HTTPS. A proxy that handles HTTPS has to send
-  `X-Forwarded-Proto` and `X-Forwarded-For`.
-- **React shop:** the tokens are kept for one browser tab. The access token expires after an hour and is renewed with the
+- **Behind a proxy** that handles HTTPS, `X-Forwarded-Proto` and `X-Forwarded-For` have to be sent.
+- **React app:** the tokens are kept for one browser tab. The access token expires after an hour and is renewed with the
   refresh token. nginx sends a content security policy that only allows scripts from the site itself.
 - **Changes to the way in:** `ShopUserManager` emails the customer after a new password, and the old address after a new one.
 - **Signing out of the API** (`POST /api/auth/logout`) ends that sign-in: all its tokens carry one id, and `EndedSessions`
@@ -325,8 +312,7 @@ day. An email can arrive twice if the API stops at the wrong moment, but is not 
 - **Lockout:** `ShopUserManager` counts an attempt before it looks at the password or code, with one statement, and takes it
   back if it was right. So simultaneous guesses cannot get past the limit. Only it writes the count and the end of the
   lockout; EF leaves both out when it saves an account.
-- **Scripts in the MVC shop** only run from its own files (`ContentPolicy`), so views must not contain any.
-- **Passwords:** new ones need 10 characters. Five wrong ones lock the account for five minutes in both apps. `RequestLimits` also stops a connection
+- **Passwords:** new ones need 10 characters. Five wrong ones lock the account for five minutes. `RequestLimits` also stops a connection
   that fails too often, whichever accounts it tries. Changing the email address needs the current password.
 - **One account per email address** (`IdentityRules`), because a password reset has to find exactly one.
 - **Limits:** `RequestLimits` allows only so many password resets, guest orders and new accounts per hour, by email address
@@ -340,12 +326,11 @@ day. An email can arrive twice if the API stops at the wrong moment, but is not 
 
 | Situation | Result |
 |---|---|
-| A business rule is broken (`DomainException`) | The form or list is shown again with the message |
-| The same in the API | 400 with "problem details"; the React shop shows the text |
-| Page not found, or another 4xx | `Views/Error/Status.cshtml`, for page requests only; a missing picture gets no HTML |
-| Unexpected failure | `Views/Error/Error.cshtml`, which does not use the shop layout, because that needs the database |
+| A business rule is broken (`DomainException`) | 400 with "problem details"; the page shows the text beside what was typed |
+| Unknown address | The app shows its "not found" page; the API answers 404. A missing picture gets no HTML |
+| Unexpected failure | 500 with "problem details" that say nothing about the cause; the page offers to try again |
 
-## React shop
+## React app
 
 `frontend/` is a single-page app in TypeScript with React, React Router and Tailwind CSS. Vite only bundles it while the
 image is built.
@@ -410,26 +395,16 @@ section: its columns, fields and place in the menu. `ListPage` and `FormPage` ma
   30 seconds, with a renewed token if needed. A refused sign-in opens the same dialog as any other request. The numbers
   of announced orders are remembered, so none is announced twice.
 
-## MVC front end
-
-Razor views with Bootstrap 5.3, served from `ShopProject.MVC/wwwroot/lib` without a build step or CDN.
-
-- `wwwroot/css/site.css` is the theme of both the shop and the management area.
-- `_Layout.cshtml` is the shop, `_CmsLayout.cshtml` the management area, whose menu is defined in `CmsMenu.cs`.
-- `_ProductShelves.cshtml` shows products everywhere they are listed.
-- JavaScript is limited to form validation, the password meter, order notifications, the offer form and the dependent select boxes for product features.
-
 ## Tests
 
 | Suite | Checks | Needs |
 |---|---|---|
 | `ShopProject.Domain.Tests` | Business rules | Nothing |
 | `ShopProject.Application.Tests` | Use cases, on an in-memory store | Nothing |
-| `ShopProject.IntegrationTests` | Both apps over HTTP, permissions, seeding, error pages, query counts | Real PostgreSQL and PgBouncer, started by the tests |
-| `backend/tests/frontend` | Scripts of the MVC shop | Node |
+| `ShopProject.IntegrationTests` | The API over HTTP, permissions, seeding, failures, query counts | Real PostgreSQL and PgBouncer, started by the tests |
 | `frontend/tests` | The whole React app, clicked through against a fake API | Node |
 
-The first four run in the `tests` container, the last in `frontend-tests`. The `tests` container can control Docker, because it starts the databases itself; treat it
+The first three run in the `tests` container, the last in `frontend-tests`. The `tests` container can control Docker, because it starts the databases itself; treat it
 as a development tool and do not deploy it. New behaviour starts with a failing test.
 
 ## Adding things
@@ -450,9 +425,7 @@ already show the message.
 - Orders cannot be marked as cancelled, only deleted.
 - Email addresses are not confirmed, so referral rewards could be earned with made-up accounts.
 - An abandoned cart gets its offer when the visitor returns; no email invites them back.
-- The public pages for blog, events, press releases and offers are empty in the MVC shop; the React shop has them.
-- Banners are only shown on the front page of the React shop, those of the place "Top".
-- Without signing in, the two shops have separate carts.
+- Banners are only shown on the front page, those of the place "Top".
 - Carts of visitors who never come back are not deleted.
-- Customers who register in the React shop get no email to confirm their address.
-- `RequestLimits` counts in memory: `web` and `api` each count for themselves and start again after a restart.
+- Customers who register get no email to confirm their address.
+- `RequestLimits` counts in memory: it starts again after a restart, and several copies of `api` would each count for themselves.

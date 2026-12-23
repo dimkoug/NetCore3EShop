@@ -138,7 +138,7 @@ public class ApiFileTests(ShopFixture shop)
         }
     }
 
-    /// <summary>The MVC shop also takes documents. Nothing may be shown as a page or script of the site.</summary>
+    /// <summary>Older uploads can be documents. Nothing may be shown as a page or script of the site.</summary>
     [Theory]
     [InlineData(".pdf", "application/pdf")]
     [InlineData(".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")]

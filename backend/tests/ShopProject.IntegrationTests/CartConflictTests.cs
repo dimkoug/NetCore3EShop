@@ -191,23 +191,6 @@ public sealed class CartConflictTests : IAsyncDisposable
         Assert.Equal(add ? [(Phone, 2), (Tee, 1)] : [(Phone, 1)], await LinesAsync(saved));
     }
 
-    [Fact]
-    public async Task The_mvc_shop_goes_on_with_the_saved_cart_too()
-    {
-        await RegisterAsync();
-        var browser = await _shop.SignedInBrowserAsync(_email);
-        // Another id than the one in the browser's cookie.
-        var saved = Guid.NewGuid().ToString();
-        Assert.Equal(1, await _shop.QueryAsync(db => db.ShoppingCarts.Where(c => db.Users.Any(u => u.Email == _email && u.Id == c.UserId))
-            .ExecuteUpdateAsync(set => set.SetProperty(c => c.SessionId, saved))));
-
-        var page = await browser.GetStringAsync($"/ShoppingCart/AddToShoppingCart?productId={Tee}");
-
-        Assert.Equal([(Tee, 1)], await LinesAsync($"/api/carts/{saved}"));
-        // The page after it shows the saved cart, so the browser has its id.
-        Assert.Contains("Aurora One Case", page);
-    }
-
     /// <summary>The total is the same as before, but the credit is gone.</summary>
     [Theory]
     [InlineData(true)]
@@ -356,36 +339,11 @@ public sealed class CartConflictTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task The_mvc_shop_tells_it_too_also_when_removing()
-    {
-        await using var mvc = _shop.Mvc.WithWebHostBuilder(web =>
-            web.ConfigureTestServices(services => services.AddSingleton<IInterceptor>(_beforeSave)));
-        var browser = mvc.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
-        var added = await browser.GetAsync($"/ShoppingCart/AddToShoppingCart?productId={Phone}");
-        added.EnsureSuccessStatusCode();
-        var id = await _shop.QueryAsync(db => db.ShoppingCarts.OrderByDescending(c => c.Id).Select(c => c.SessionId).FirstAsync());
-        _beforeSave.Always(() => AddAsync(_rival, $"/api/carts/{id}", Tee));
-
-        var response = await browser.GetAsync($"/ShoppingCart/RemoveFromShoppingCart?productId={Phone}");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains(Conflict, await response.Content.ReadAsStringAsync());
-        Assert.Contains((Phone, 1), await LinesAsync($"/api/carts/{id}"));
-    }
-
-    [Fact]
-    public async Task Many_quick_clicks_all_count_in_both_shops()
+    public async Task Many_quick_clicks_all_count()
     {
         var cart = await CartWithAsync();
         await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => AddAsync(_rival, cart, Phone)));
         Assert.Equal([(Phone, 8)], await LinesAsync(cart));
-
-        var browser = _shop.Browser();
-        await browser.GetAsync($"/ShoppingCart/AddToShoppingCart?productId={Tee}");
-        await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ =>
-            (await browser.GetAsync($"/ShoppingCart/AddToShoppingCart?productId={Tee}")).EnsureSuccessStatusCode()));
-        var id = await _shop.QueryAsync(db => db.ShoppingCarts.OrderByDescending(c => c.Id).Select(c => c.SessionId).FirstAsync());
-        Assert.Equal([(Tee, 9)], await LinesAsync($"/api/carts/{id}"));
     }
 
     [Fact]
@@ -430,7 +388,7 @@ public sealed class CartConflictTests : IAsyncDisposable
     private static Task RemoveAsync(HttpClient client, string cart, int productId) =>
         OkAsync(client.DeleteAsync($"{cart}/items/{productId}"));
 
-    /// <summary>What both shops do after signing in. Answers with the address of the saved cart.</summary>
+    /// <summary>What the shop does after signing in. Answers with the address of the saved cart.</summary>
     private static async Task<string> MergeAsync(HttpClient client, string cart)
     {
         var response = await OkAsync(client.PostAsJsonAsync("/api/carts/mine", new { cartId = Guid.Parse(cart.Split('/')[^1]) }));

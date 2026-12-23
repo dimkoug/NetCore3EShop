@@ -349,6 +349,26 @@ test("a message does not cover the button that caused it", async () => {
     Reflect.deleteProperty(Element.prototype, "scrollIntoView");
 });
 
+describe("content policy", () => {
+    const files = import.meta.glob<string>(["../nginx.conf", "../index.html", "../src/**/*.tsx"], { query: "?raw", import: "default", eager: true });
+    const nginx = files["../nginx.conf"]!;
+
+    test("nginx only allows what comes from the shop itself, with every answer", () => {
+        const policies = nginx.match(/^.*Content-Security-Policy.*$/gm)!;
+        expect(policies).toHaveLength(1);
+        expect(policies[0]).toMatch(/^ {4}add_header .*default-src 'self'.*frame-ancestors 'none'" always;$/);
+        expect(policies[0]).not.toMatch(/unsafe|\*/);
+        // A header of its own in a location would drop those of the server.
+        expect(nginx).not.toMatch(/^ {8,}add_header/m);
+    });
+
+    test("no page brings a script or style of its own, which the browser would ignore", () => {
+        expect(files["../index.html"]).not.toMatch(/<script(?![^>]*\ssrc=)|<style|\son[a-z]+=|\sstyle=/);
+        const inHtml = Object.entries(files).filter(([, source]) => /dangerouslySetInnerHTML|<style\b/.test(source)).map(([file]) => file);
+        expect(inHtml).toEqual([]);
+    });
+});
+
 test("only colours of the design are used, because Tailwind silently leaves out all others", () => {
     const sources = import.meta.glob<string>("../src/**/*.tsx", { query: "?raw", import: "default", eager: true });
     expect(Object.keys(sources).length).toBeGreaterThan(20);

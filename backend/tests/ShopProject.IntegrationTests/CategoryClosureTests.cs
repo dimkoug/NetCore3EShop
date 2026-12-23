@@ -70,7 +70,7 @@ public class CategoryClosureTests(ShopFixture shop)
     [InlineData("Electronics", "Electronics")]
     public async Task A_category_cannot_be_moved_below_itself(string title, string below)
     {
-        await using var scope = shop.Mvc.Services.CreateAsyncScope();
+        await using var scope = shop.Api.Services.CreateAsyncScope();
         var categories = scope.ServiceProvider.GetRequiredService<ICrudService<ShopCategoryModel>>();
         var all = await categories.GetAllPlainAsync();
         var model = all.Single(c => c.Title == title);
@@ -281,41 +281,39 @@ public class CategoryClosureTests(ShopFixture shop)
     [Fact]
     public async Task Owners_choose_the_order_and_see_it_everywhere()
     {
-        var owner = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+        var owner = await shop.SignedInApiClientAsync(ShopFixture.Owner);
         var home = await shop.QueryAsync(db => db.ShopCategories.Where(c => c.Title == "Home").Select(c => c.Id).SingleAsync());
         try
         {
             // Without an order of its own "Zebra" would come first; the ids and titles would put it last.
-            foreach (var (title, order) in new[] { ("Order Zebra", "-2"), ("Order Apple", "-1") })
-                await owner.SubmitAsync("/ShopCategories/Create", new() { ["Title"] = title, ["Order"] = order, ["ParentId"] = $"{home}", ["Published"] = "true" });
+            foreach (var (title, order) in new[] { ("Order Zebra", -2), ("Order Apple", -1) })
+                (await owner.PostAsJsonAsync("/api/manage/shop-categories", new { title, order, parentId = home, published = true })).EnsureSuccessStatusCode();
 
-            foreach (var url in new[] { "/ShopCategories", "/ShopCategories/Create", "/Products/Create", "/Features/Create", "/Offers/Create" })
-                AssertInOrder(await owner.GetStringAsync(url), url, "Order Zebra", "Order Apple", "Coffee");
+            await AssertInOrderAsync("/api/manage/shop-categories/tree", "Order Zebra", "Order Apple", "Kitchen");
             // Each category is followed by those below it.
-            AssertInOrder(await owner.GetStringAsync("/ShopCategories/Create"), "tree",
-                "Electronics", "Phones &amp; Tablets", "Smartphones", "Tablets", "Computers", "Fashion", "Home", "Order Zebra");
-            AssertInOrder(await shop.ApiClient().GetStringAsync("/api/categories"), "api", "Order Zebra", "Order Apple", "Kitchen");
+            await AssertInOrderAsync("/api/manage/shop-categories/options",
+                "Electronics", "Phones & Tablets", "Smartphones", "Tablets", "Computers", "Fashion", "Home", "Order Zebra", "Order Apple");
+            await AssertInOrderAsync("/api/categories", "Order Zebra", "Order Apple", "Kitchen");
 
             var id = await shop.QueryAsync(db => db.ShopCategories.Where(c => c.Title == "Order Zebra").Select(c => c.Id).SingleAsync());
-            Assert.Matches("<input[^>]*type=\"number\"[^>]*name=\"Order\"[^>]*value=\"-2\"", await owner.GetStringAsync($"/ShopCategories/Edit/{id}"));
-            await owner.SubmitAsync($"/ShopCategories/Edit/{id}", new() { ["Title"] = "Order Zebra", ["Order"] = "99", ["ParentId"] = $"{home}", ["Published"] = "true" });
-            AssertInOrder(await shop.ApiClient().GetStringAsync("/api/categories"), "api", "Order Apple", "Kitchen", "Order Zebra");
+            (await owner.PutAsJsonAsync($"/api/manage/shop-categories/{id}",
+                new { title = "Order Zebra", order = 99, parentId = home, published = true })).EnsureSuccessStatusCode();
+            await AssertInOrderAsync("/api/categories", "Order Apple", "Kitchen", "Order Zebra");
         }
         finally
         {
             await shop.QueryAsync(db => db.ShopCategories.Where(c => c.Title.StartsWith("Order ")).ExecuteDeleteAsync());
         }
 
-        static void AssertInOrder(string text, string where, params string[] titles)
+        async Task AssertInOrderAsync(string address, params string[] titles)
         {
-            var at = 0;
-            foreach (var title in titles)
-            {
-                var next = System.Text.RegularExpressions.Regex.Match(text[at..], $"[>\"]\\s*{System.Text.RegularExpressions.Regex.Escape(title)}\\s*[<\"]");
-                Assert.True(next.Success, $"{where}: {title} is not where it belongs");
-                at += next.Index + 1;
-            }
+            var all = Titles(await owner.GetFromJsonAsync<JsonElement>(address)).ToList();
+            Assert.Equal(titles, all.Where(titles.Contains));
         }
+
+        static IEnumerable<string> Titles(JsonElement categories) => categories.EnumerateArray().SelectMany(c =>
+            Titles(c.TryGetProperty("children", out var children) ? children : JsonSerializer.SerializeToElement(Array.Empty<int>()))
+                .Prepend(c.GetProperty("title").GetString()!));
     }
 
     [Fact]
@@ -327,11 +325,6 @@ public class CategoryClosureTests(ShopFixture shop)
         Assert.Equal(HttpStatusCode.NoContent, (await MoveAsync(owner, ids["a"], ids["b"], ids["a"])).StatusCode);
         Assert.Equal(["c", "b"], await BelowAsync(ids["top"]));
         Assert.Equal(["a"], await BelowAsync(ids["b"]));
-
-        // The page shows the same tree
-        var html = await owner.GetStringAsync("/ShopCategories");
-        Assert.Matches($"(?s)<ul[^>]*data-parent=\"{ids["b"]}\"[^>]*>\\s*<li[^>]*data-id=\"{ids["a"]}\"", html);
-        Assert.Matches("(?s)<ul[^>]*data-parent=\"\"[^>]*>\\s*<li[^>]*data-id=\"1\"", html);
 
         // To the top level and back
         var roots = await shop.QueryAsync(db => db.ShopCategories.Where(c => c.ParentId == null).OrderBy(c => c.Order).ThenBy(c => c.Title).Select(c => c.Id).ToListAsync());
@@ -358,29 +351,13 @@ public class CategoryClosureTests(ShopFixture shop)
         {
             var response = await MoveAsync(owner, id, parent, siblings);
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-            Assert.Equal(message, (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
+            Assert.Equal(message, (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString());
             Assert.Equal(["a", "b", "c"], await BelowAsync(ids["top"]));
         }
     });
 
-    [Fact]
-    public Task Only_owners_move_categories() => WithBranchAsync(async (owner, ids) =>
-    {
-        var client = await shop.SignedInBrowserAsync(ShopFixture.Client);
-        await MoveAsync(client, ids["c"], ids["top"], ids["c"], ids["a"], ids["b"]);
-        // Without the token of the page, as from another site
-        var forged = await owner.PostAsync("/ShopCategories/Move", new FormUrlEncodedContent([new("id", $"{ids["c"]}"), new("siblings", $"{ids["c"]}")]));
-
-        Assert.Equal(HttpStatusCode.BadRequest, forged.StatusCode);
-        Assert.Equal(["a", "b", "c"], await BelowAsync(ids["top"]));
-    });
-
-    private static async Task<HttpResponseMessage> MoveAsync(HttpClient browser, int id, int? parent, params int[] siblings) =>
-        await browser.PostAsync("/ShopCategories/Move", new FormUrlEncodedContent(
-        [
-            new("__RequestVerificationToken", await browser.TokenAsync("/Identity/Account/Manage")),
-            new("id", $"{id}"), new("parentId", $"{parent}"), .. siblings.Select(s => new KeyValuePair<string, string>("siblings", $"{s}"))
-        ]));
+    private static Task<HttpResponseMessage> MoveAsync(HttpClient owner, int id, int? parentId, params int[] siblings) =>
+        owner.PostAsJsonAsync($"/api/manage/shop-categories/{id}/move", new { parentId, siblings });
 
     private Task<List<string>> BelowAsync(int id) => shop.QueryAsync(db =>
         db.ShopCategories.Where(c => c.ParentId == id).OrderBy(c => c.Order).Select(c => c.Title).ToListAsync());
@@ -398,7 +375,7 @@ public class CategoryClosureTests(ShopFixture shop)
         });
         try
         {
-            await test(await shop.SignedInBrowserAsync(ShopFixture.Owner), ids);
+            await test(await shop.SignedInApiClientAsync(ShopFixture.Owner), ids);
         }
         finally
         {
@@ -407,20 +384,6 @@ public class CategoryClosureTests(ShopFixture shop)
                 await db.ShopCategories.Where(c => ids.Values.Contains(c.Id)).ExecuteUpdateAsync(s => s.SetProperty(c => c.ParentId, (int?)null));
                 return await db.ShopCategories.Where(c => ids.Values.Contains(c.Id)).ExecuteDeleteAsync();
             });
-        }
-    }
-
-    [Fact]
-    public async Task The_product_form_offers_only_the_lowest_categories()
-    {
-        var owner = await shop.SignedInBrowserAsync(ShopFixture.Owner);
-        foreach (var url in new[] { "/Products/Create", "/Products/Edit/1" })
-        {
-            var html = await owner.GetStringAsync(url);
-            Assert.Contains(">Smartphones</option>", html);
-            Assert.Contains(">Coffee</option>", html);
-            Assert.DoesNotContain(">Electronics</option>", html);
-            Assert.DoesNotContain(">Computers</option>", html);
         }
     }
 
@@ -439,8 +402,6 @@ public class CategoryClosureTests(ShopFixture shop)
         var found = await shop.ApiClient().GetFromJsonAsync<JsonElement>($"/api/products?categoryId={fashion}&pageSize=50");
 
         Assert.Equal(expected.Count, found.GetProperty("totalCount").GetInt32());
-        var html = await shop.Browser().GetStringAsync($"/ShopCategories/Details/{fashion}");
-        Assert.Contains("Pelagos Logo Tee", html);
     }
 
     [Fact]
@@ -501,7 +462,7 @@ public class CategoryClosureTests(ShopFixture shop)
     /// <summary>Leaves the catalogue of the other tests as it was.</summary>
     private async Task InTransactionAsync(Func<IServiceProvider, ApplicationDbContext, Task> test)
     {
-        await using var scope = shop.Mvc.Services.CreateAsyncScope();
+        await using var scope = shop.Api.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync();
         await test(scope.ServiceProvider, db);

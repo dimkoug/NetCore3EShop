@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using ShopProject.Application.Abstractions;
 using ShopProject.Domain.Messaging;
 
 namespace ShopProject.IntegrationTests;
@@ -39,58 +38,15 @@ public class EmailTests(ShopFixture shop)
     }
 
     [Fact]
-    public async Task The_api_sends_the_emails_of_both_shops_once()
-    {
-        // Only one program may send: the MVC shop just puts its messages in the outbox.
-        await using (var scope = shop.Mvc.Services.CreateAsyncScope())
-            Assert.Null(scope.ServiceProvider.GetService<IEmailDelivery>());
-
-        var email = NewEmail();
-        await shop.Browser().SubmitAsync("/Identity/Account/Register", new()
-        {
-            ["Input.Email"] = email, ["Input.Password"] = ShopFixture.Password, ["Input.ConfirmPassword"] = ShopFixture.Password
-        });
-
-        await Eventually(async () => !await shop.QueryAsync(db => db.OutgoingEmails.AnyAsync(e => e.To == email)));
-        Assert.Single(await shop.EmailsAsync(email));
-    }
-
-    /// <summary>Accounts from the React shop are not confirmed, and the address in the request can be forged.</summary>
-    [Fact]
     public async Task A_forgotten_password_can_be_replaced_through_the_link_in_the_email()
     {
         var email = await RegisteredAsync();
-        var browser = shop.Browser();
-        var form = new Dictionary<string, string>
-        {
-            ["Input.Email"] = email, ["__RequestVerificationToken"] = await browser.TokenAsync("/Identity/Account/ForgotPassword")
-        };
-        var request = new HttpRequestMessage(HttpMethod.Post, "/Identity/Account/ForgotPassword") { Content = new FormUrlEncodedContent(form) };
-        request.Headers.Host = "attacker.example";
-        await browser.SendAsync(request);
-
-        var link = Link(Assert.Single(await shop.EmailsAsync(email)).Html);
-        Assert.StartsWith("https://shop.example/Identity/Account/ResetPassword?code=", link);
-
-        var page = new Uri(link).PathAndQuery;
-        var html = await browser.GetStringAsync(page);
-        var code = WebUtility.HtmlDecode(Regex.Match(html, "name=\"Input.Code\" value=\"([^\"]+)\"").Groups[1].Value);
-        await browser.SubmitAsync("/Identity/Account/ResetPassword", new()
-        {
-            ["Input.Email"] = email, ["Input.Password"] = NewPassword, ["Input.ConfirmPassword"] = NewPassword, ["Input.Code"] = code
-        }, formPage: page);
-
-        Assert.Equal(HttpStatusCode.OK, await LoginAsync(email, NewPassword));
-        Assert.Equal(HttpStatusCode.Unauthorized, await LoginAsync(email, ShopFixture.Password));
-    }
-
-    [Fact]
-    public async Task A_forgotten_password_can_be_replaced_in_the_react_shop()
-    {
-        var email = await RegisteredAsync();
         var visitor = shop.ApiClient();
+        // The address in a request can be forged, so the link may not use it.
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/forgot-password") { Content = JsonContent.Create(new { email }) };
+        request.Headers.Host = "attacker.example";
 
-        Assert.Equal(HttpStatusCode.NoContent, (await visitor.PostAsJsonAsync("/api/auth/forgot-password", new { email })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await visitor.SendAsync(request)).StatusCode);
 
         // After the #, so that the code does not end up in the logs of a web server.
         var link = Link(Assert.Single(await shop.EmailsAsync(email)).Html);
@@ -121,25 +77,6 @@ public class EmailTests(ShopFixture shop)
         Assert.Equal(HttpStatusCode.BadRequest, reset.StatusCode);
         Assert.Contains("Invalid token", await reset.Content.ReadAsStringAsync());
         Assert.False(await shop.QueryAsync(db => db.OutgoingEmails.AnyAsync(e => e.To == email)));
-    }
-
-    /// <summary>It used to be shown on this page to anyone who typed an address.</summary>
-    [Fact]
-    public async Task The_confirmation_link_is_only_in_the_email()
-    {
-        var email = NewEmail();
-        await shop.Browser().SubmitAsync("/Identity/Account/Register", new()
-        {
-            ["Input.Email"] = email, ["Input.Password"] = ShopFixture.Password, ["Input.ConfirmPassword"] = ShopFixture.Password
-        });
-
-        var page = await shop.Browser().GetStringAsync($"/Identity/Account/RegisterConfirmation?email={email}");
-        Assert.DoesNotContain("ConfirmEmail", page);
-
-        var link = Link(Assert.Single(await shop.EmailsAsync(email)).Html);
-        Assert.StartsWith("https://shop.example/Identity/Account/ConfirmEmail?", link);
-        await shop.Browser().GetAsync(new Uri(link).PathAndQuery);
-        Assert.True(await shop.QueryAsync(db => db.Users.Where(u => u.Email == email).Select(u => u.EmailConfirmed).SingleAsync()));
     }
 
     [Fact]

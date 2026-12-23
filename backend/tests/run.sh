@@ -13,14 +13,13 @@ start() {
 
 start domain dotnet test --no-build --project tests/ShopProject.Domain.Tests
 start application dotnet test --no-build --project tests/ShopProject.Application.Tests
-start frontend node --test tests/frontend/*.test.mjs
 # One process, so that all of them share one database: see ShopFixture.
 start integration dotnet test --no-build --project tests/ShopProject.IntegrationTests
 
 failed=0
-for name in domain application frontend integration; do
+for name in domain application integration; do
     if wait "${jobs[$name]}"; then
-        echo "passed  $name ($(grep -E '^ +total:|^(#|ℹ) tests ' "$logs/$name" | grep -oE '[0-9]+' | tail -1) tests)"
+        echo "passed  $name ($(grep -E '^ +total:' "$logs/$name" | grep -oE '[0-9]+' | tail -1) tests)"
     else
         failed=1
         echo "FAILED  $name"

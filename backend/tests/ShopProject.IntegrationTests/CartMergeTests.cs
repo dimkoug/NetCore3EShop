@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ShopProject.IntegrationTests;
 
-/// <summary>Every account has one saved cart. What a visitor collected is added to it when signing in, in both shops.</summary>
+/// <summary>Every account has one saved cart. What a visitor collected is added to it when signing in.</summary>
 public class CartMergeTests(ShopFixture shop)
 {
     private const int Phone = 1;
@@ -13,116 +13,75 @@ public class CartMergeTests(ShopFixture shop)
     private readonly string _email = $"{Guid.NewGuid():N}@example.com";
 
     [Fact]
-    public async Task Signing_in_to_the_mvc_shop_adds_the_visitors_cart_to_the_saved_one()
+    public async Task Signing_in_adds_the_visitors_cart_to_the_saved_one_on_every_device()
     {
-        var first = shop.Browser();
-        await AddAsync(first, Phone);
-        await RegisterAsync(first);
+        await RegisterAsync();
+        var first = await shop.SignedInApiClientAsync(_email);
+        var saved = await ClaimAsync(first, await VisitorCartAsync(Phone));
         Assert.Equal([(Phone, 1)], await SavedAsync());
 
-        var second = shop.Browser();
-        await AddAsync(second, Phone);
-        await AddAsync(second, Tee);
-        await SignInAsync(second);
+        var second = await shop.SignedInApiClientAsync(_email);
+        var merged = await ClaimAsync(second, await VisitorCartAsync(Phone, Tee));
 
+        Assert.Equal([(Phone, 2), (Tee, 1)], Lines(merged));
         Assert.Equal([(Phone, 2), (Tee, 1)], await SavedAsync());
-        var title = await shop.QueryAsync(db => db.Products.Where(p => p.Id == Tee).Select(p => p.Title).SingleAsync());
-        Assert.Contains(title, await second.GetStringAsync("/ShoppingCart"));
-        // The first browser is signed in to the same account and sees the same cart.
-        Assert.Contains(title, await first.GetStringAsync("/ShoppingCart"));
+        // The first device has the same cart.
+        Assert.Equal([(Phone, 2), (Tee, 1)], Lines(await first.GetFromJsonAsync<JsonElement>($"/api/carts/{Id(saved)}")));
+        Assert.Equal([(Phone, 2), (Tee, 1)], Lines(await ClaimAsync(await shop.SignedInApiClientAsync(_email), null)));
     }
 
     [Fact]
-    public async Task Signing_in_again_adds_nothing_twice_and_an_empty_browser_gets_the_saved_cart()
+    public async Task Signing_in_again_adds_nothing_twice()
     {
-        var browser = shop.Browser();
-        await AddAsync(browser, Phone);
-        await RegisterAsync(browser);
-        await SignInAsync(browser);
-        Assert.Equal([(Phone, 1)], await SavedAsync());
-
-        var other = shop.Browser();
-        await SignInAsync(other);
-
-        Assert.Contains("Aurora One", await other.GetStringAsync("/ShoppingCart"));
-    }
-
-    /// <summary>For example two tabs, or a double click. Neither cart may get lost, whichever comes first.</summary>
-    [Fact]
-    public async Task Signing_in_twice_at_the_same_moment_keeps_both_carts()
-    {
-        (await shop.ApiClient().PostAsJsonAsync("/api/auth/register", new { email = _email, password = ShopFixture.Password })).EnsureSuccessStatusCode();
-        var browsers = Enumerable.Range(0, 3).Select(_ => shop.Browser()).ToList();
-        foreach (var browser in browsers) await AddAsync(browser, Phone);
-
-        await Task.WhenAll(browsers.Select(SignInAsync));
-
-        Assert.Equal([(Phone, 3)], await SavedAsync());
-    }
-
-    [Fact]
-    public async Task Signing_out_leaves_the_cart_with_the_account()
-    {
-        var browser = shop.Browser();
-        await RegisterAsync(browser);
-        await AddAsync(browser, Phone);
-
-        await browser.SubmitAsync("/Identity/Account/Logout", new(), formPage: "/");
-
-        Assert.Contains("Your cart is empty.", await browser.GetStringAsync("/ShoppingCart"));
-        Assert.Equal([(Phone, 1)], await SavedAsync());
-    }
-
-    [Fact]
-    public async Task The_mvc_checkout_continues_with_the_merged_cart()
-    {
-        var browser = shop.Browser();
-        await RegisterAsync(browser);
-        await AddAsync(browser, Tee);
-        await browser.SubmitAsync("/Identity/Account/Logout", new(), formPage: "/");
-        await AddAsync(browser, Phone);
-        await SignInAsync(browser);
-
-        var html = await browser.CheckOutAsync(new()
-        {
-            ["FirstName"] = "Ada", ["LastName"] = "Lovelace", ["AddressLine1"] = "1 Main St", ["ZipCode"] = "12345",
-            ["City"] = "Athens", ["Email"] = _email, ["Country"] = "Greece"
-        });
-
-        Assert.Contains("Your order number is", html);
-        var order = await shop.QueryAsync(db => db.Orders.Include(o => o.Lines).SingleAsync(o => o.Customer.Email == _email));
-        Assert.Equal([Phone, Tee], order.Lines.Select(l => l.ProductId).Order());
-        Assert.Empty(await SavedAsync());
-    }
-
-    [Fact]
-    public async Task The_api_merges_into_the_same_saved_cart()
-    {
-        var browser = shop.Browser();
-        await RegisterAsync(browser);
-        await AddAsync(browser, Phone);
-
-        var visitor = await VisitorCartAsync(shop.ApiClient(), Tee);
+        await RegisterAsync();
+        var visitor = await VisitorCartAsync(Phone, Tee);
         var api = await shop.SignedInApiClientAsync(_email);
         var merged = await ClaimAsync(api, visitor);
 
-        Assert.Equal([(Phone, 1), (Tee, 1)], Lines(merged));
         Assert.Empty(Lines(await api.GetFromJsonAsync<JsonElement>($"/api/carts/{visitor}")));
         // Once more, also with the saved cart itself or with none.
-        var id = merged.GetProperty("id").GetGuid();
-        foreach (var again in new Guid?[] { visitor, id, null })
+        foreach (var again in new Guid?[] { visitor, Id(merged), null })
         {
             var cart = await ClaimAsync(api, again);
-            Assert.Equal(id, cart.GetProperty("id").GetGuid());
+            Assert.Equal(Id(merged), Id(cart));
             Assert.Equal([(Phone, 1), (Tee, 1)], Lines(cart));
         }
     }
 
     [Fact]
+    public async Task Signing_out_leaves_the_cart_with_the_account()
+    {
+        await RegisterAsync();
+        var api = await shop.SignedInApiClientAsync(_email);
+        await ClaimAsync(api, await VisitorCartAsync(Phone));
+
+        (await api.PostAsync("/api/auth/logout", null)).EnsureSuccessStatusCode();
+
+        Assert.Equal([(Phone, 1)], await SavedAsync());
+    }
+
+    [Fact]
+    public async Task The_merged_cart_can_be_ordered()
+    {
+        await RegisterAsync();
+        await ClaimAsync(await shop.SignedInApiClientAsync(_email), await VisitorCartAsync(Tee));
+        var api = await shop.SignedInApiClientAsync(_email);
+        var cart = await ClaimAsync(api, await VisitorCartAsync(Phone));
+
+        var response = await api.PostAsJsonAsync("/api/orders", ShopApiTests.Order(Id(cart)));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var id = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        var order = await shop.QueryAsync(db => db.Orders.Include(o => o.Lines).SingleAsync(o => o.Id == id));
+        Assert.Equal([Phone, Tee], order.Lines.Select(l => l.ProductId).Order());
+        Assert.Empty(await SavedAsync());
+    }
+
+    [Fact]
     public async Task The_cart_of_another_account_is_left_alone()
     {
-        await RegisterAsync(shop.Browser());
-        var visitor = await VisitorCartAsync(shop.ApiClient(), Phone);
+        await RegisterAsync();
+        var visitor = await VisitorCartAsync(Phone);
         var api = await shop.SignedInApiClientAsync(_email);
         var first = (await ClaimAsync(api, visitor)).GetProperty("id").GetGuid();
 
@@ -141,33 +100,18 @@ public class CartMergeTests(ShopFixture shop)
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    private static async Task AddAsync(HttpClient browser, int product) =>
-        (await browser.GetAsync($"/ShoppingCart/AddToShoppingCart?productId={product}")).EnsureSuccessStatusCode();
+    private async Task RegisterAsync() =>
+        (await shop.ApiClient().PostAsJsonAsync("/api/auth/register", new { email = _email, password = ShopFixture.Password })).EnsureSuccessStatusCode();
 
-    private async Task RegisterAsync(HttpClient browser)
+    private async Task<Guid> VisitorCartAsync(params int[] products)
     {
-        var response = await browser.SubmitAsync("/Identity/Account/Register", new()
-        {
-            ["Input.Email"] = _email, ["Input.Password"] = ShopFixture.Password, ["Input.ConfirmPassword"] = ShopFixture.Password
-        });
-        Assert.Contains("id=\"logout\"", await response.Content.ReadAsStringAsync());
-    }
-
-    private async Task SignInAsync(HttpClient browser)
-    {
-        var response = await browser.SubmitAsync("/Identity/Account/Login", new()
-        {
-            ["Input.Email"] = _email, ["Input.Password"] = ShopFixture.Password
-        });
-        Assert.Contains("id=\"logout\"", await response.Content.ReadAsStringAsync());
-    }
-
-    private static async Task<Guid> VisitorCartAsync(HttpClient api, int product)
-    {
-        var cart = await ShopApiTests.NewCartAsync(api);
-        (await api.PostAsJsonAsync($"{cart}/items", new { productId = product })).EnsureSuccessStatusCode();
+        var visitor = shop.ApiClient();
+        var cart = await ShopApiTests.NewCartAsync(visitor);
+        foreach (var productId in products) (await visitor.PostAsJsonAsync($"{cart}/items", new { productId })).EnsureSuccessStatusCode();
         return Guid.Parse(cart.Split('/')[^1]);
     }
+
+    private static Guid Id(JsonElement cart) => cart.GetProperty("id").GetGuid();
 
     private static async Task<JsonElement> ClaimAsync(HttpClient api, Guid? cart)
     {

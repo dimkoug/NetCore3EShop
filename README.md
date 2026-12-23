@@ -1,7 +1,7 @@
 # .NET E-Shop
 
-An e-shop with a content management area: a React and Tailwind CSS shop on a REST API, and an ASP.NET Core MVC shop with
-the management area. Built on .NET 11, PostgreSQL 19 and PgBouncer.
+An e-shop with a management area for its owner: a React and Tailwind CSS app on a REST API. Built on .NET 11,
+PostgreSQL 19 and PgBouncer.
 
 ## Run it
 
@@ -14,14 +14,14 @@ docker compose up -d --build
 
 | What | Where |
 |---|---|
-| React shop | http://localhost:5082 |
-| MVC shop and management area | http://localhost:5080 |
+| Shop | http://localhost:5082 |
+| Management area, for owners | http://localhost:5082/manage |
 | API | http://localhost:5081/api/products |
-| Emails that the shops send | http://localhost:5083 |
+| Emails that the shop sends | http://localhost:5083 |
 | PostgreSQL through PgBouncer | localhost:6432 |
 
-Sign in with the owner account from `.env` to manage the shop, in the MVC shop or at `/manage` of the React shop. While the management area is open, a
-message appears the moment a customer places an order in either shop. Visitors who register become clients; owner accounts
+Sign in with the owner account from `.env` to manage the shop. While the management area is open, a
+message appears the moment a customer places an order. Visitors who register become clients; owner accounts
 are only created by the migrator.
 
 With `SEED_DEMO_DATA=true` the database starts with a demo catalogue, content, offers and orders. Demo data is only added
@@ -53,31 +53,30 @@ Delivery prices and the time zone in which offers start and end are in `.env`.
 
 ## Email
 
-Customers get an email when they order, register in the MVC shop, or forget their password. Until you set a mail server,
-nothing leaves your machine: all messages appear at http://localhost:5083. The API sends the emails of both shops; while
+Customers get an email when they order, forget their password, or change their password or address. Until you set a mail server,
+nothing leaves your machine: all messages appear at http://localhost:5083. The API sends the emails; while
 it is not running they wait. To send real emails, set `SMTP_HOST` and the
-settings next to it in `.env`; every provider that offers SMTP works. Set `WEB_ADDRESS` and `FRONTEND_ADDRESS` too, or
+settings next to it in `.env`; every provider that offers SMTP works. Set `FRONTEND_ADDRESS` too, or
 the links lead to `localhost`.
 
 ## After a crash
 
-If .NET itself crashes (exit code 139), `web` and `api` leave a dump and a readable `.crashreport.json`:
+If .NET itself crashes (exit code 139), `api` leaves a dump and a readable `.crashreport.json`:
 
 ```
-docker compose cp web:/dumps ./dumps
+docker compose cp api:/dumps ./dumps
 ```
 
 Dumps can contain customers' details and passwords, so do not share or commit them.
 
 ## Structure
 
-`backend/` holds the .NET solution and its tests, `frontend/` the React shop and its tests. `docker-compose.yml` and
+`backend/` holds the .NET solution and its tests, `frontend/` the React app and its tests. `docker-compose.yml` and
 `.env` are in the root.
 
 [architecture.md](architecture.md) explains the projects, how they depend on each other, and why.
 
-A new simple kind of content needs an entity, a model, a mapper, one `AddCrud` line in
-`ShopProject.Application/DependencyInjection.cs`, a one-line controller and its views.
+How to add a simple kind of content is under "Adding things" there.
 
 ## Develop
 
@@ -86,10 +85,10 @@ Everything runs in containers; you need Docker and an editor, no .NET SDK or Nod
 Rebuild and restart what you changed after every save:
 
 ```
-docker compose watch web frontend
+docker compose watch api frontend
 ```
 
-Run all tests, the .NET solution and the React shop side by side (`scripts/check.sh`), or one after the other. The integration tests start their own PostgreSQL and
+Run all tests, the .NET solution and the React app side by side (`scripts/check.sh`), or one after the other. The integration tests start their own PostgreSQL and
 PgBouncer, for which the test container gets access to Docker:
 
 ```
@@ -138,7 +137,7 @@ an owner.
 | `/api/tags` | Read, and for owners create, change and delete |
 | SignalR hub `/api/hubs/orders` | For owners: `OrderPlaced` `{"orderId", "customerName", "total"}` for every new order. A WebSocket takes the token as `?access_token=`; the connection closes when the token expires |
 | `GET /images/...`, `GET /uploaded_files/...` | Pictures and documents, without a token |
-| `GET`, `POST /api/manage/{section}`, `GET`, `PUT`, `DELETE /api/manage/{section}/{id}` | What the management area of the MVC shop edits, 50 per page (`?page=`; `?q=` searches products, orders and customers). Sections such as `products`, `shop-categories` or `blog-posts`; further actions are next to them in `Controllers/Manage`. Customers can only be read and changed. `offers/templates` has the ready-made offers |
+| `GET`, `POST /api/manage/{section}`, `GET`, `PUT`, `DELETE /api/manage/{section}/{id}` | What the management area edits, 50 per page (`?page=`; `?q=` searches products, orders and customers). Sections such as `products`, `shop-categories` or `blog-posts`; further actions are next to them in `Controllers/Manage`. Customers can only be read and changed. `offers/templates` has the ready-made offers |
 | `POST /api/manage/uploads` (form field `file`) | A picture (JPG, PNG, GIF, WebP, AVIF, at most 10 MB) for those items; answers with its `name` and `url`. In a picture field null keeps the stored one and an empty text takes it away |
 
 Cart requests need no token, but with one they include the offers for that customer. Send the token as `Authorization: Bearer <accessToken>`. Refused requests answer with "problem details"; the text in
@@ -160,18 +159,18 @@ The repository tells the agent what it needs in small pieces, each loaded only w
 | `.claude/hooks/containers-only.sh` | Refuses a local `dotnet` or `node`; tested by `scripts/test-hooks.sh` |
 | `scripts/` | The same checks for people and agents, with short output |
 
-## Front ends
+## Front end
 
-**React shop** (`frontend/`): React, TypeScript and Tailwind CSS. Vite bundles it while the image is built; nginx serves the
+`frontend/`: React, TypeScript and Tailwind CSS. Vite bundles it while the image is built; nginx serves the
 files and forwards `/api` and pictures. How it looks and why is in `DESIGN.md`; colours and type sizes are in
 `src/styles.css`. The typeface Commissioner, with Greek letters, comes with the shop.
 
-**MVC shop** (`backend/ShopProject.MVC`): Bootstrap 5.3, Bootstrap Icons and the Commissioner typeface are served from `backend/ShopProject.MVC/wwwroot/lib`; there is no
-build step. The theme is `wwwroot/css/site.css`. jQuery is only loaded on pages that validate forms, and stays on 3.7
-because `jquery-validation-unobtrusive` does not work with jQuery 4 yet. Admin sections are listed in
-`Utilities/CmsMenu.cs`.
-
 `QueryCountTests` fails if a page starts to need more database queries as the shop grows (N+1).
+
+## Upgrading from the version with the MVC shop
+
+The container `web` is gone, and port 5080 with it. Start once with `docker compose up -d --build --remove-orphans`, or the old
+one keeps running. Customers and owners sign in again at http://localhost:5082. `WEB_PORT` and `WEB_ADDRESS` in `.env` are no longer used.
 
 ## Upgrading from the .NET 5 version
 

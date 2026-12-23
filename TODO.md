@@ -15,7 +15,7 @@ One React app for shop and management, with the API as the only backend. Details
 - [x] Management area: orders, offers, customers, live messages
 - [x] Public pages for blog, events, press releases and offers, with their API
 - [x] Account pages: password, email, two-step sign-in, personal data
-- [ ] Remove the MVC shop
+- [x] Remove the MVC shop
 - [ ] Final review, merge to `master`, push, rebuild the shop
 
 ## Offers
@@ -45,9 +45,6 @@ One React app for shop and management, with the API as the only backend. Details
 ## Security
 
 - [ ] Require two-step sign-in for owners; until then every owner should turn it on
-- [ ] End the sign-in on the server when a customer signs out of the MVC shop too; a stolen cookie keeps working until it
-      expires or the password changes
-- [ ] Remove the scripts in `wwwroot/js` that no page uses, such as the old CKEditor 4
 
 ## Operations
 
@@ -90,7 +87,7 @@ The complete wish list, checked against the code on 2026-12-23. ✅ done, 🟡 p
 |---|---|---|---|
 | 🟡 | Product management | Simple, configurable, bundled, digital and subscription products | Simple products only |
 | ✅ | Categories | Unlimited nested categories, closure table, multiple category assignments |  |
-| 🟡 | Brands | Brand pages, logos, descriptions, manufacturer information | Names, and brand pages in the MVC shop |
+| 🟡 | Brands | Brand pages, logos, descriptions, manufacturer information | Names only |
 | 🟡 | Attributes | Dynamic attributes, attribute groups, units of measurement | Features with values; no groups or units |
 | ⬜ | Variants | Size, color, material, SKU, variant-specific prices and stock |  |
 | 🟡 | Product media | Multiple images, videos, documents, 360° views | Several pictures |
@@ -298,7 +295,7 @@ Supported offer types:
 |---|---|---|---|
 | ⬜ | Page builder | Reusable content blocks |  |
 | ⬜ | Landing pages | Campaign-specific pages |  |
-| 🟡 | Blog | Articles, authors and categories | Articles and categories, with public pages in the React shop; no authors |
+| 🟡 | Blog | Articles, authors and categories | Articles and categories, with public pages; no authors |
 | ✅ | Navigation | Dynamic mega menus | Menu made from the category tree |
 | 🟡 | Banners | Scheduled and personalized banners | By place, but only "Top" is shown, on the front page; not scheduled |
 | ⬜ | SEO | Metadata, canonical URLs, redirects, structured data |  |

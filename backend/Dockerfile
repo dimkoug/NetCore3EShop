@@ -1,4 +1,4 @@
-# One file for all three programs: docker build --build-arg PROJECT=ShopProject.MVC .
+# One file for both programs: docker build --build-arg PROJECT=ShopProject.Api .
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG PROJECT
 WORKDIR /src

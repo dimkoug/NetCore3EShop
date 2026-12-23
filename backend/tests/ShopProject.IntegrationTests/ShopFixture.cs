@@ -1,6 +1,5 @@
 using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using DotNet.Testcontainers.Networks;
@@ -22,7 +21,7 @@ using Testcontainers.PostgreSql;
 
 namespace ShopProject.IntegrationTests;
 
-/// <summary>PostgreSQL and PgBouncer as in docker-compose.yml, a migrated and seeded database, and both apps.</summary>
+/// <summary>PostgreSQL and PgBouncer as in docker-compose.yml, a migrated and seeded database, and the API.</summary>
 public sealed class ShopFixture : IAsyncLifetime
 {
     public const string Owner = "owner@example.com";
@@ -43,7 +42,6 @@ public sealed class ShopFixture : IAsyncLifetime
         .Build();
 
     public string UploadPath { get; } = Path.Combine(Path.GetTempPath(), $"shop-uploads-{Guid.NewGuid():N}");
-    public WebApplicationFactory<MVC.Program> Mvc { get; private set; } = null!;
     public WebApplicationFactory<Api.Program> Api { get; private set; } = null!;
 
     public async ValueTask InitializeAsync()
@@ -71,14 +69,6 @@ public sealed class ShopFixture : IAsyncLifetime
 
         var pooled = $"Host={_pgBouncer.Hostname};Port={_pgBouncer.GetMappedPublicPort(6432)};" +
                      "Database=shop;Username=shop;Password=shop;No Reset On Close=true";
-        Mvc = new WebApplicationFactory<MVC.Program>().WithWebHostBuilder(web => web
-            .UseSetting("ConnectionStrings:DefaultContext", pooled)
-            .UseSetting("ConnectionStrings:Notifications", _postgres.GetConnectionString())
-            // As in docker-compose.yml: this shop writes emails and has no settings to send them.
-            .UseSetting("Email:Host", _mailpit.Hostname)
-            .UseSetting("Email:SiteAddress", "https://shop.example")
-            .UseSetting("Shop:GuestOrdersPerHour", "1000")
-            .ConfigureTestServices(services => services.AddLocalFileStorage(UploadPath)));
         Api = new WebApplicationFactory<Api.Program>().WithWebHostBuilder(web => web
             .UseSetting("ConnectionStrings:DefaultContext", pooled)
             .UseSetting("ConnectionStrings:Notifications", _postgres.GetConnectionString())
@@ -90,7 +80,7 @@ public sealed class ShopFixture : IAsyncLifetime
             .UseSetting("Email:Interval", "00:00:00.2")
             .UseSetting("Shop:GuestOrdersPerHour", "1000")
             .ConfigureTestServices(services => services.AddLocalFileStorage(UploadPath)));
-        // Both apps run, as in docker-compose.yml, also in tests that only use one of them.
+        // It sends emails and listens for orders from the start, not only after the first request.
         _ = Api.Server;
     }
 
@@ -118,7 +108,7 @@ public sealed class ShopFixture : IAsyncLifetime
 
     public async Task<T> QueryAsync<T>(Func<ApplicationDbContext, Task<T>> query)
     {
-        await using var scope = Mvc.Services.CreateAsyncScope();
+        await using var scope = Api.Services.CreateAsyncScope();
         return await query(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
     }
 
@@ -145,23 +135,6 @@ public sealed class ShopFixture : IAsyncLifetime
         throw new TimeoutException($"No {count} emails for {to}");
     }
 
-    public HttpClient Browser() =>
-        Mvc.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
-
-    public async Task<HttpClient> SignedInBrowserAsync(string email)
-    {
-        // The account's saved cart would bring along what other tests left in it.
-        await QueryAsync(db => db.ShoppingCarts
-            .Where(c => db.Users.Any(u => u.Id == c.UserId && u.Email == email)).ExecuteDeleteAsync());
-        var browser = Browser();
-        var response = await browser.SubmitAsync("/Identity/Account/Login", new()
-        {
-            ["Input.Email"] = email, ["Input.Password"] = Password
-        });
-        Assert.Contains("id=\"logout\"", await response.Content.ReadAsStringAsync());
-        return browser;
-    }
-
     public HttpClient ApiClient() =>
         Api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
 
@@ -177,7 +150,6 @@ public sealed class ShopFixture : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
-        if (Mvc is not null) await Mvc.DisposeAsync();
         if (Api is not null) await Api.DisposeAsync();
         if (_pgBouncer is not null) await _pgBouncer.DisposeAsync();
         if (_postgres is not null) await _postgres.DisposeAsync();
@@ -185,44 +157,4 @@ public sealed class ShopFixture : IAsyncLifetime
         await _network.DisposeAsync();
         if (Directory.Exists(UploadPath)) Directory.Delete(UploadPath, recursive: true);
     }
-}
-
-internal static partial class BrowserExtensions
-{
-    /// <summary>Opens a page with a form and posts the fields to the same address with its anti-forgery token.</summary>
-    public static async Task<HttpResponseMessage> SubmitAsync(
-        this HttpClient browser, string url, Dictionary<string, string> fields, string? formPage = null)
-    {
-        fields["__RequestVerificationToken"] = await browser.TokenAsync(formPage ?? url);
-        return await browser.PostAsync(url, new FormUrlEncodedContent(fields));
-    }
-
-    /// <summary>Goes through the steps of the MVC checkout. Answers with the page after "Place order".</summary>
-    public static async Task<string> CheckOutAsync(this HttpClient browser, Dictionary<string, string> address)
-    {
-        await browser.SubmitAsync("/Checkout/Address", address);
-        await browser.SubmitAsync("/Checkout/Delivery", new() { ["Delivery"] = "Standard", ["Payment"] = "BankTransfer" });
-        return await browser.PlaceOrderAsync();
-    }
-
-    /// <summary>The last step, with the total that the page shows.</summary>
-    public static async Task<string> PlaceOrderAsync(this HttpClient browser)
-    {
-        var html = await browser.GetStringAsync("/Checkout/Review");
-        var total = Regex.Match(html, "name=\"ExpectedTotal\" value=\"([^\"]+)\"");
-        Assert.True(total.Success, "The checkout did not reach its last step");
-        var response = await browser.SubmitAsync("/Checkout/Review", new() { ["ExpectedTotal"] = total.Groups[1].Value });
-        return await response.Content.ReadAsStringAsync();
-    }
-
-    public static async Task<string> TokenAsync(this HttpClient browser, string page)
-    {
-        var html = await browser.GetStringAsync(page);
-        var match = TokenPattern().Match(html);
-        Assert.True(match.Success, $"No form on {page}");
-        return match.Groups[1].Value;
-    }
-
-    [GeneratedRegex("name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"")]
-    private static partial Regex TokenPattern();
 }

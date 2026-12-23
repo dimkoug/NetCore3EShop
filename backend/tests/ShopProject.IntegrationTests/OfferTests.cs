@@ -69,8 +69,8 @@ public class OfferTests(ShopFixture shop)
         var phone = await shop.ApiClient().GetFromJsonAsync<JsonElement>("/api/products/1");
         Assert.Equal(JsonValueKind.Null, phone.GetProperty("offerPrice").ValueKind);
 
-        Assert.Contains("219.00", await shop.Browser().GetStringAsync("/?q=Helios+Lite"));
-        Assert.Contains("219.00", await shop.Browser().GetStringAsync($"/Products/Details/{lite.GetProperty("id").GetInt32()}"));
+        var page = await shop.ApiClient().GetFromJsonAsync<JsonElement>($"/api/products/{lite.GetProperty("id").GetInt32()}");
+        Assert.Equal((249m, 219m), (Number(page, "price"), Number(page, "offerPrice")));
     }
 
     [Fact]
@@ -108,8 +108,8 @@ public class OfferTests(ShopFixture shop)
         Assert.Contains(order.Offers, o => o.OfferId == offer && o.Amount == 69.90m);
         Assert.Empty((await customer.GetFromJsonAsync<JsonElement>(cart)).GetProperty("codes").EnumerateArray());
 
-        var owner = await shop.SignedInBrowserAsync(ShopFixture.Owner);
-        var page = await owner.GetStringAsync($"/Orders/Details/{id}");
+        var owner = await shop.SignedInApiClientAsync(ShopFixture.Owner);
+        var page = await owner.GetStringAsync($"/api/manage/orders/{id}");
         Assert.Contains($"Offer {code}", page);
         Assert.Contains("Aurora One", page);
     }
@@ -147,11 +147,11 @@ public class OfferTests(ShopFixture shop)
     public async Task A_voucher_made_by_the_owner_works_once()
     {
         var offer = await AddOfferAsync(Basket(10, OfferActivation.Voucher));
-        var owner = await shop.SignedInBrowserAsync(ShopFixture.Owner);
-        await owner.SubmitAsync($"/Offers/CreateVouchers/{offer}", new() { ["count"] = "2" }, formPage: $"/Offers/Details/{offer}");
+        var owner = await shop.SignedInApiClientAsync(ShopFixture.Owner);
+        (await owner.PostAsJsonAsync($"/api/manage/offers/{offer}/vouchers", new { count = 2 })).EnsureSuccessStatusCode();
         var codes = await shop.QueryAsync(db => db.Vouchers.Where(v => v.OfferId == offer).Select(v => v.Code).ToListAsync());
         Assert.Equal(2, codes.Count);
-        Assert.Contains(codes[0], await owner.GetStringAsync($"/Offers/Details/{offer}"));
+        Assert.Contains(codes[0], await owner.GetStringAsync($"/api/manage/offers/{offer}/vouchers"));
 
         var (customer, _) = await NewCustomerAsync();
         var first = await CartWithAsync(customer, Phone);
@@ -254,8 +254,8 @@ public class OfferTests(ShopFixture shop)
 
     private async Task DeleteOrderAsync(JsonElement order)
     {
-        var owner = await shop.SignedInBrowserAsync(ShopFixture.Owner);
-        var response = await owner.SubmitAsync($"/Orders/Delete/{order.GetProperty("id").GetInt32()}", []);
+        var owner = await shop.SignedInApiClientAsync(ShopFixture.Owner);
+        var response = await owner.DeleteAsync($"/api/manage/orders/{order.GetProperty("id").GetInt32()}");
         Assert.True(response.IsSuccessStatusCode);
     }
 
@@ -387,11 +387,8 @@ public class OfferTests(ShopFixture shop)
         var (customer, email) = await NewCustomerAsync();
         var id = await shop.QueryAsync(db => db.Customers.Where(c => c.Email == email).Select(c => c.Id).SingleAsync());
 
-        var owner = await shop.SignedInBrowserAsync(ShopFixture.Owner);
-        Assert.Contains(email, await owner.GetStringAsync("/Customers"));
-        var fields = HtmlForm.Fields(await owner.GetStringAsync($"/Customers/Edit/{id}"));
-        fields[fields.FindIndex(f => f.Key == "Groups")] = new("Groups", $"Gold, {group}");
-        await owner.PostAsync($"/Customers/Edit/{id}", new FormUrlEncodedContent(fields));
+        var owner = await shop.SignedInApiClientAsync(ShopFixture.Owner);
+        (await owner.PutAsJsonAsync($"/api/manage/customers/{id}", new { groups = $"Gold, {group}" })).EnsureSuccessStatusCode();
 
         Assert.Equal(594.15m, Number(await customer.GetFromJsonAsync<JsonElement>(await CartWithAsync(customer, Phone)), "total"));
     }
@@ -425,43 +422,6 @@ public class OfferTests(ShopFixture shop)
     }
 
     [Fact]
-    public async Task The_mvc_shop_has_the_same_offers()
-    {
-        var code = NewCode();
-        await AddOfferAsync(Basket(10), code);
-        var browser = await shop.SignedInBrowserAsync(ShopFixture.Client);
-        await browser.GetAsync($"/ShoppingCart/AddToShoppingCart?productId={Phone}");
-
-        var cart = await (await browser.SubmitAsync("/ShoppingCart/EnterCode", new() { ["code"] = code }, formPage: "/ShoppingCart")).Content.ReadAsStringAsync();
-        Assert.Contains("629.10", cart);
-        Assert.Contains($"Offer {code}", cart);
-        await browser.SubmitAsync("/Checkout/Address", new()
-        {
-            ["FirstName"] = "Ada", ["LastName"] = "Lovelace", ["AddressLine1"] = "1 Main St", ["ZipCode"] = "12345",
-            ["City"] = "Athens", ["Email"] = "ada@example.com", ["Country"] = "Greece"
-        });
-        await browser.SubmitAsync("/Checkout/Delivery", new() { ["Delivery"] = "Express", ["Payment"] = "BankTransfer" });
-
-        Assert.Contains("639.00", await browser.GetStringAsync("/Checkout/Review"));
-        Assert.Contains("Your order number is", await browser.PlaceOrderAsync());
-
-        Assert.Contains("Referral code", await browser.GetStringAsync("/Benefits"));
-    }
-
-    [Fact]
-    public async Task Every_kind_of_offer_has_a_template()
-    {
-        var owner = await shop.SignedInBrowserAsync(ShopFixture.Owner);
-
-        var page = await owner.GetStringAsync("/Offers/Templates");
-
-        var links = System.Text.RegularExpressions.Regex.Matches(page, "href=\"(/Offers/Create\\?[^\"]+)\"")
-            .Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)).ToList();
-        Assert.Equal(45, links.Count);
-        foreach (var link in links) Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync(link)).StatusCode);
-    }
-
-    [Fact]
     public async Task Saving_an_offer_keeps_its_rule()
     {
         var rule = new OfferRule
@@ -471,11 +431,11 @@ public class OfferTests(ShopFixture shop)
         };
         var id = await AddOfferAsync(rule, NewCode(), maxUses: 100);
         var before = await Load();
-        var owner = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+        var owner = await shop.SignedInApiClientAsync(ShopFixture.Owner);
 
-        var response = await owner.PostAsync($"/Offers/Edit/{id}", new FormUrlEncodedContent(HtmlForm.Fields(await owner.GetStringAsync($"/Offers/Edit/{id}"))));
+        var response = await owner.PutAsJsonAsync($"/api/manage/offers/{id}", await owner.GetFromJsonAsync<JsonElement>($"/api/manage/offers/{id}"));
 
-        Assert.EndsWith("/Offers", response.RequestMessage!.RequestUri!.AbsolutePath);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         var after = await Load();
         Assert.Equal(JsonSerializer.Serialize(before.Rule), JsonSerializer.Serialize(after.Rule));
         Assert.Equal((before.Code, before.MaxUses), (after.Code, after.MaxUses));

@@ -12,6 +12,6 @@ description: Try a change in a real browser against a separate shop with demo da
      mcr.microsoft.com/playwright:v1.55.0-noble sh -c "npm init -y >/dev/null; npm i playwright@1.55.0 >/dev/null; node check.js"
    ```
 
-   Inside that network the shops are `http://web:8080` and `http://frontend:8080`, emails `http://mailpit:8025`.
+   Inside that network the shop is `http://frontend:8080`, emails `http://mailpit:8025`.
 3. Wait for the element you need, not for a time. Collect console errors and failed requests too.
 4. `scripts/preview.sh down` when you are finished, also after a failure.

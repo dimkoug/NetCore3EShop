@@ -1,7 +1,0 @@
-﻿@if (TempData.ContainsKey("Key"))
-{
-    <div class="alert alert-@TempData["Key"] alert-dismissible" role="status">
-        @Html.Raw(TempData["Message"])
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-}

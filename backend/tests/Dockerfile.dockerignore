@@ -2,4 +2,4 @@
 **/obj
 **/.vs
 **/TestResults
-ShopProject.MVC/wwwroot/uploaded_files/*
+ShopProject.Api/wwwroot/uploaded_files/*

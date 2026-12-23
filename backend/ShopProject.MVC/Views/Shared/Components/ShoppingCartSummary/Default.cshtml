@@ -1,9 +1,0 @@
-﻿@model int
-
-<a class="nav-link text-white d-flex align-items-center gap-2" asp-area="" asp-controller="ShoppingCart" asp-action="Index">
-    <i class="bi bi-cart3" aria-hidden="true"></i> Cart
-    @if (Model > 0)
-    {
-        <span class="cart-count" id="cart-status">@Model</span>
-    }
-</a>

@@ -9,5 +9,4 @@
   <Project Path="ShopProject.DbMigrator/ShopProject.DbMigrator.csproj" />
   <Project Path="ShopProject.Domain/ShopProject.Domain.csproj" />
   <Project Path="ShopProject.Infrastructure/ShopProject.Infrastructure.csproj" />
-  <Project Path="ShopProject.MVC/ShopProject.MVC.csproj" />
 </Solution>

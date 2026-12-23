@@ -14,7 +14,7 @@ public sealed record ProductSummary(int Id, string Title, string Brand, decimal 
     public static ProductSummary From(ProductModel p) =>
         new(p.Id, p.Title, p.BrandTitle ?? "", p.Price, p.OfferPrice, Address(p.Hero));
 
-    /// <summary>Same rule as Url.Picture in the MVC shop, which serves the files.</summary>
+    /// <summary>Uploads are stored by name, the pictures of the demo shop by address.</summary>
     internal static string Address(string? path) => path switch
     {
         null or "" => "/images/placeholder.svg",

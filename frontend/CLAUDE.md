@@ -1,4 +1,4 @@
-# React shop
+# React app
 
 - `src/api.ts` is the only file that talks to the API; `src/shop.tsx` holds cart, sign-in and messages for all pages.
 - Search, filters and page number live in the address, not in state.

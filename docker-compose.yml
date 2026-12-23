@@ -13,7 +13,7 @@ x-app-connection: &app-connection
   Shop__RequestsPerVisitorPerHour: ${SHOP_REQUESTS_PER_VISITOR_PER_HOUR:-60}
 
 x-email: &email
-  # Messages are written by "web" and "api" and sent by "api". Without a mail server of your own they go to "mailpit".
+  # Without a mail server of your own they go to "mailpit".
   Email__Host: ${SMTP_HOST:-mailpit}
 
 x-runtime: &runtime
@@ -82,40 +82,11 @@ services:
       db:
         condition: service_healthy
 
-  web:
-    build:
-      context: ./backend
-      args: { PROJECT: ShopProject.MVC }
-    # Also names its crash dumps.
-    hostname: web
-    environment:
-      <<: [*app-connection, *email, *runtime, *crash-dumps]
-      Email__SiteAddress: ${WEB_ADDRESS:-http://localhost:${WEB_PORT:-5080}}
-      # Straight to PostgreSQL: waiting for new orders takes a connection of its own.
-      ConnectionStrings__Notifications: Host=db;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Keepalive=30
-    # "docker compose watch web" rebuilds and restarts the shop after every change.
-    develop:
-      watch:
-        - action: rebuild
-          path: ./backend
-          ignore: [tests/, "**/bin/", "**/obj/"]
-    ports:
-      - "127.0.0.1:${WEB_PORT:-5080}:8080"
-    volumes:
-      - uploads:/app/wwwroot/uploaded_files
-      - web-keys:/home/app/.aspnet/DataProtection-Keys
-      - crash-dumps:/dumps
-    depends_on:
-      migrator:
-        condition: service_completed_successfully
-      pgbouncer:
-        condition: service_started
-    restart: unless-stopped
-
   api:
     build:
       context: ./backend
       args: { PROJECT: ShopProject.Api }
+    # Also names its crash dumps.
     hostname: api
     environment:
       <<: [*app-connection, *email, *runtime, *crash-dumps]
@@ -124,10 +95,15 @@ services:
       Email__User: ${SMTP_USER:-}
       Email__Password: ${SMTP_PASSWORD:-}
       Email__From: ${EMAIL_FROM:-shop@example.com}
-      # Links in its emails lead to the React shop.
       Email__SiteAddress: ${FRONTEND_ADDRESS:-http://localhost:${FRONTEND_PORT:-5082}}
       # Straight to PostgreSQL: waiting for new orders takes a connection of its own.
       ConnectionStrings__Notifications: Host=db;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Keepalive=30
+    # "docker compose watch api" rebuilds and restarts it after every change.
+    develop:
+      watch:
+        - action: rebuild
+          path: ./backend
+          ignore: [tests/, "**/bin/", "**/obj/"]
     ports:
       - "127.0.0.1:${API_PORT:-5081}:8080"
     volumes:
@@ -188,6 +164,5 @@ services:
 volumes:
   db-data:
   uploads:
-  web-keys:
   api-keys:
   crash-dumps:

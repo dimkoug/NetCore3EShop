@@ -1,8 +1,7 @@
 # .NET E-Shop
 
-A shop with two front ends on one database: an MVC shop with the owner's management area, and a REST API with a React
-shop. .NET 11, PostgreSQL 19 behind PgBouncer. Both front ends are being replaced by one React app: see "What is going
-on now" in `CONTEXT.md`.
+A shop with a management area for its owner: one React app (`frontend/`) on a REST API (`backend/ShopProject.Api`). .NET 11,
+PostgreSQL 19 behind PgBouncer. What is going on now is in `CONTEXT.md`.
 
 ## Rules
 

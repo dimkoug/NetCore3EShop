@@ -21,13 +21,9 @@ public class RequestLimitTests(ShopFixture shop)
         foreach (var email in new[] { flooded, last })
             (await api.PostAsJsonAsync("/api/auth/register", new { email, password = ShopFixture.Password })).EnsureSuccessStatusCode();
 
-        for (var i = 0; i < 6; i++)
-            Assert.Equal(HttpStatusCode.NoContent, (await api.PostAsJsonAsync("/api/auth/forgot-password", new { email = flooded })).StatusCode);
-        for (var i = 0; i < 6; i++)
-        {
-            var response = await shop.Browser().SubmitAsync("/Identity/Account/ForgotPassword", new() { ["Input.Email"] = last });
-            Assert.EndsWith("/ForgotPasswordConfirmation", response.RequestMessage!.RequestUri!.AbsolutePath);
-        }
+        foreach (var email in new[] { flooded, last })
+            for (var i = 0; i < 6; i++)
+                Assert.Equal(HttpStatusCode.NoContent, (await api.PostAsJsonAsync("/api/auth/forgot-password", new { email })).StatusCode);
 
         // Emails go out in the order they were written, so nothing for the first address is still on its way.
         await shop.EmailsAsync(last, 3);
@@ -52,22 +48,6 @@ public class RequestLimitTests(ShopFixture shop)
         var token = (await login.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("accessToken").GetString();
         client.DefaultRequestHeaders.Authorization = new("Bearer", token);
         Assert.Equal(HttpStatusCode.Created, (await OrderAsync(client, email)).StatusCode);
-    }
-
-    [Fact]
-    public async Task The_mvc_shop_tells_a_guest_too()
-    {
-        await using var mvc = shop.Mvc.WithWebHostBuilder(web => web.UseSetting("Shop:GuestOrdersPerHour", "0"));
-        var browser = mvc.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
-        await browser.GetAsync("/ShoppingCart/AddToShoppingCart?productId=1");
-
-        var html = await browser.CheckOutAsync(new()
-        {
-            ["FirstName"] = "Ada", ["LastName"] = "Lovelace", ["AddressLine1"] = "1 Main St", ["ZipCode"] = "12345",
-            ["City"] = "Athens", ["Email"] = NewEmail(), ["Country"] = "Greece"
-        });
-
-        Assert.Contains("Try again in an hour, or sign in", html);
     }
 
     /// <summary>nginx adds the address it sees at the end; what the visitor writes before it is not to be believed.</summary>

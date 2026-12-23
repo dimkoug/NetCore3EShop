@@ -81,7 +81,7 @@ public static class DependencyInjection
         return services.AddSingleton<IOrderFeed>(new PostgresOrderFeed(connectionString));
     }
 
-    /// <summary>Separate from AddInfrastructure because only the web shop accepts uploads.</summary>
+    /// <summary>Separate from AddInfrastructure because the migrator takes no uploads.</summary>
     public static IServiceCollection AddLocalFileStorage(this IServiceCollection services, string rootPath) =>
         services.AddSingleton<IFileStorage>(new LocalFileStorage(rootPath));
 }

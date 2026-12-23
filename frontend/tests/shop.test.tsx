@@ -641,4 +641,17 @@ describe("account and checkout", () => {
         expect(await screen.findByText(/^Strong/)).toBeVisible();
         expect(screen.getByText("An upper-case letter")).toHaveAttribute("data-met", "true");
     });
+
+    test("a password made from the email address is rated lower", async () => {
+        fakeApi();
+        const user = open("/register");
+        await user.type(await screen.findByLabelText("Password"), "Kalliopi.Demou7");
+        const score = async () => ["Very weak", "Weak", "Fair", "Good", "Strong"]
+            .indexOf((await screen.findByText(/^(Very weak|Weak|Fair|Good|Strong)\./)).textContent!.split(".")[0]!);
+        const before = await score();
+
+        await user.type(screen.getByLabelText("Email"), "kalliopi.demou@example.com");
+
+        await waitFor(async () => expect(await score()).toBeLessThan(before));
+    });
 });

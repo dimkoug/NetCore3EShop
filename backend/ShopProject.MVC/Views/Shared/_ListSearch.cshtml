@@ -1,9 +1,0 @@
-@model ListSearch
-
-<form method="get" class="row g-2 mb-3" role="search">
-    <div class="col-sm-6 col-lg-4">
-        <input type="search" name="q" value="@Model.Text" class="form-control" placeholder="Search by @Model.SearchBy" aria-label="Search by @Model.SearchBy" />
-    </div>
-    <div class="col-auto"><button type="submit" class="btn btn-outline-primary">Search</button></div>
-    <div class="col-auto align-self-center text-body-secondary">@Model.Count @(Model.Count == 1 ? Model.Noun : Model.Noun + "s")</div>
-</form>
