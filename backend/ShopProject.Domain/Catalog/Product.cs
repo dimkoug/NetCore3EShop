@@ -26,6 +26,7 @@ public class Product : Entity
     private readonly List<Media> _media = [];
     private readonly List<FeatureAttribute> _attributes = [];
     private readonly List<Product> _children = [];
+    private readonly List<Product> _variants = [];
 
     // For EF Core, which fills the properties itself when it loads a product.
     private Product() { }
@@ -59,6 +60,11 @@ public class Product : Entity
 
     /// <summary>Products that name this one as their parent, shown as "Goes well with it".</summary>
     public IReadOnlyCollection<Product> Children => _children;
+
+    /// <summary>The main product, if this is the same thing in another colour or size. Lists only show the main product.</summary>
+    public int? VariantOfId { get; private set; }
+    public Product? VariantOf { get; private set; }
+    public IReadOnlyCollection<Product> Variants => _variants;
     public IReadOnlyCollection<ShopCategory> Categories => _categories;
     public IReadOnlyCollection<Tag> Tags => _tags;
     public IReadOnlyCollection<Media> Media => _media;
@@ -82,6 +88,20 @@ public class Product : Entity
         Published = details.Published;
         Deleted = details.Deleted;
         Featured = details.Featured;
+    }
+
+    /// <param name="main">Null to stand for itself again.</param>
+    public void BecomeVariantOf(Product? main)
+    {
+        if (main == this) throw new DomainException("A product cannot be a variant of itself.");
+        if (main is { VariantOfId: not null } or { VariantOf: not null })
+            throw new DomainException($"\"{main.Title}\" is a variant itself. Choose its main product.");
+        if (main is not null && _variants.Count > 0)
+            throw new DomainException("This product has variants, so it cannot be a variant of another one.");
+        VariantOf?._variants.Remove(this);
+        VariantOf = main;
+        VariantOfId = main?.Id;
+        main?._variants.Add(this);
     }
 
     /// <param name="expected">What the owner saw, so that an order of that moment is not undone.</param>

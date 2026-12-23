@@ -2,18 +2,20 @@ using ShopProject.Application.Abstractions;
 using ShopProject.Application.Common;
 using ShopProject.Application.Models;
 using ShopProject.Domain.Catalog;
+using ShopProject.Domain.Common;
 using ShopProject.Domain.Content;
 
 namespace ShopProject.Application.Catalog;
 
 /// <summary>Products have rules of their own, so this uses their methods instead of copying field by field.</summary>
-public sealed class ProductMapper(IRepository<ShopCategory> categories, IRepository<Tag> tags)
+public sealed class ProductMapper(IRepository<ShopCategory> categories, IRepository<Tag> tags, IRepository<Product> products)
     : IEntityMapper<Product, ProductModel>
 {
     public ProductModel ToModel(Product e) => new()
     {
         Id = e.Id, Title = e.Title, Description = e.Description,
         ParentId = e.ParentId, ParentTitle = e.Parent?.Title,
+        VariantOfId = e.VariantOfId, HasVariants = e.Variants.Any(v => v is { Published: true, Deleted: false }),
         BrandId = e.BrandId, BrandTitle = e.Brand?.Title, Hero = e.Hero, Price = e.Price, Order = e.Order,
         Stock = e.Stock, Published = e.Published, Deleted = e.Deleted, Featured = e.Featured,
         SelectedCategories = [.. e.Categories.Select(c => c.Id)],
@@ -46,6 +48,10 @@ public sealed class ProductMapper(IRepository<ShopCategory> categories, IReposit
     /// <summary>Links to other items and pictures.</summary>
     private async Task ApplyRelatedAsync(ProductModel m, Product e, CancellationToken ct)
     {
+        if (m.VariantOfId != e.VariantOfId)
+            e.BecomeVariantOf(m.VariantOfId is { } main
+                ? (await products.FindManyAsync([main], ct)).FirstOrDefault() ?? throw new DomainException("The main product no longer exists.")
+                : null);
         e.SetHero(PictureField.Change(e.Hero, m.Hero));
         e.ReplaceCategories(await categories.FindManyAsync(m.SelectedCategories, ct));
         e.ReplaceTags(await tags.FindManyAsync(m.SelectedTags, ct));

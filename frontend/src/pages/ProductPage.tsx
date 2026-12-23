@@ -8,6 +8,7 @@ import { Discount, Price } from "../components/Price";
 import { ProductRow } from "../components/ProductRow";
 import { RecentlyViewed } from "../components/RecentlyViewed";
 import { Reviews } from "../components/Reviews";
+import { VariantChoice } from "../components/VariantChoice";
 import { WishButton } from "../components/WishButton";
 import { useShop } from "../shop";
 import { Button, TextLink } from "../ui/Button";
@@ -42,6 +43,7 @@ export function ProductPage({ id }: { id: number }) {
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><Discount product={product} className="text-lg!" /><Price product={product} large /></div>
                         {offerPrice !== null && <p className="mt-1 font-semibold text-good">{`You save ${money(price - offerPrice)}`}</p>}
                     </div>
+                    {product.variants && <VariantChoice id={product.id} variants={product.variants} />}
                     {description && <p className="mt-3.5 max-w-prose wrap-break-word whitespace-pre-line">{description}</p>}
                     {features.length > 0 && (
                         <dl className="mt-3.5 grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-7 gap-y-2.5">

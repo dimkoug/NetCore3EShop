@@ -18,7 +18,7 @@ public class CrudTests
     private CrudService<Tag, TagModel> TagService() => new(_tags, _unitOfWork, new TagMapper());
 
     private CrudService<Product, ProductModel> ProductService() =>
-        new(_products, _unitOfWork, new ProductMapper(_categories, _tags));
+        new(_products, _unitOfWork, new ProductMapper(_categories, _tags, _products));
 
     [Fact]
     public async Task Add_returns_the_new_id_and_stores_the_values()

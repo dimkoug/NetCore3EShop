@@ -203,6 +203,13 @@ has approved it. A changed review waits again. The owner's request repeats the t
 changed it since; a row version covers the same moment. The public gets the name that the customer chose, never the account.
 Reviews are part of the personal data download and go with the account.
 
+### Variants
+
+Every colour or size is a product of its own, with its own price, stock, pictures and features, so carts, orders and offers need to know
+nothing about variants. `VariantOfId` names the main product; there is only one level. Lists, search and the front page show the main
+product, and a filter finds it by the features of its variants. The page of each of them offers the features in which they differ.
+Without the main product its variants stand for themselves again.
+
 ### Wish list and suggestions
 
 The wish list belongs to the account. "Save for later" in the cart puts the product on it first and then takes it out of the cart,
@@ -480,6 +487,7 @@ already show the message.
 - An order that was placed before a product was counted still puts its goods back when it is cancelled.
 - The owner gets no warning when stock runs low; the list of products shows it.
 - Lists of products show no stars, and nothing tells the owner that a review waits except the list of reviews.
+- Search by text and price only looks at the main product, not at its variants. Reviews belong to one variant.
 - Only a whole order can be returned, and money is paid back outside the shop.
 - The owner is not told about a request to return an order; it shows in the list of orders.
 - An order placed as a guest is not in the account that is made later with the same email address.

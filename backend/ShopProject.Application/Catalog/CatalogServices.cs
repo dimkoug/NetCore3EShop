@@ -35,6 +35,9 @@ public interface IProductCatalog
     /// <summary>Those of these products that the public may see, in the order of the ids.</summary>
     Task<IReadOnlyList<ProductModel>> ListVisibleAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default);
 
+    /// <summary>What the public can choose from on the page of this product, itself included. Empty if there is no choice.</summary>
+    Task<IReadOnlyList<ProductModel>> ListVariantsAsync(ProductModel product, CancellationToken ct = default);
+
     /// <summary>What others often ordered with this product.</summary>
     /// <param name="without">Not these, because the page shows them already.</param>
     Task<IReadOnlyList<ProductModel>> ListBoughtTogetherAsync(
@@ -84,6 +87,13 @@ public sealed class ProductCatalog(
         List<ProductModel> models = [.. ids.Distinct().Where(found.ContainsKey).Select(id => mapper.ToModel(found[id]))];
         await pricing.AddOfferPricesAsync(models, ct);
         return models;
+    }
+
+    public async Task<IReadOnlyList<ProductModel>> ListVariantsAsync(ProductModel product, CancellationToken ct = default)
+    {
+        if (product is { VariantOfId: null, HasVariants: false }) return [];
+        var family = await search.ListFamilyAsync(product.VariantOfId ?? product.Id, ct);
+        return family.Count > 1 ? family.ConvertAll(mapper.ToModel) : [];
     }
 
     public async Task<IReadOnlyList<ProductModel>> ListBoughtTogetherAsync(

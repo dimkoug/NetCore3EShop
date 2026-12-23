@@ -3,13 +3,15 @@ import { useCallback, useEffect, useState } from "react";
 
 /** The offer price is what everyone pays now, or null if that is the normal price. */
 export interface Priced { price: number; offerPrice: number | null }
-export interface ProductSummary extends Priced { id: number; title: string; brand: string; picture: string; soldOut?: boolean }
+export interface ProductSummary extends Priced { id: number; title: string; brand: string; picture: string; soldOut?: boolean; hasVariants?: boolean }
 export interface ProductList { items: ProductSummary[]; totalCount: number; page: number; totalPages: number }
 export interface ProductDetails extends Priced {
     id: number; title: string; brand: string; description: string | null; pictures: string[];
     features: { name: string; value: string }[]; related: ProductSummary[]; categoryId: number | null; deliveryOptions: DeliveryOption[];
     soldOut?: boolean;
     boughtTogether?: ProductSummary[];
+    /** What can be chosen instead, this product included. */
+    variants?: Variant[];
     rating?: { average: number; count: number } | null;
     /** Only when they are few. */
     left?: number | null;
@@ -67,6 +69,7 @@ export interface Address {
     firstName: string; lastName: string; addressLine1: string; addressLine2: string | null; zipCode: string; city: string; state: string | null;
     country: string; email: string; phoneNumber: string | null;
 }
+export interface Variant { id: number; title: string; soldOut: boolean; values: { name: string; value: string }[] }
 export interface Review { id: number; name: string; stars: number; text: string | null; writtenAt: string }
 export type ReviewStatus = "Waiting" | "Approved" | "Refused";
 export interface MyReview { canReview: boolean; review: (Omit<Review, "writtenAt"> & { status: ReviewStatus }) | null }

@@ -202,6 +202,10 @@ export const sections: Section[] = [
                 name: "parentId", label: "Goes well with", kind: "picker", source: "products",
                 help: "This product is then shown on the page of the chosen one.",
             },
+            {
+                name: "variantOfId", label: "Variant of", kind: "picker", source: "products",
+                help: "For the same product in another colour or size. Lists only show the chosen one, and its page offers the choice.",
+            },
             { name: "hero", label: "Main picture", kind: "picture" }, { ...newPictures, label: "More pictures" }, ...visibility,
             { name: "featured", label: "Featured", kind: "checkbox", help: "Shown on the front page." },
         ],

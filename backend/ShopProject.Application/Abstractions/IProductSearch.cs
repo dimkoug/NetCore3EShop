@@ -34,7 +34,7 @@ public sealed record ProductScope(
 /// </summary>
 public interface IProductSearch
 {
-    /// <summary>Only products that the public may see: published and not marked as deleted.</summary>
+    /// <summary>Only products that the public may see: published and not marked as deleted. Variants are found as their main product.</summary>
     Task<(List<Product> Items, int TotalCount)> SearchAsync(
         ProductFilter filter, int page, int pageSize, CancellationToken ct = default);
 
@@ -48,6 +48,9 @@ public interface IProductSearch
 
     /// <summary>Those of these products that the public may see, in any order.</summary>
     Task<List<Product>> ListVisibleAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default);
+
+    /// <summary>A main product and its variants, as far as the public may see them, with their feature values. The main one first.</summary>
+    Task<List<Product>> ListFamilyAsync(int mainId, CancellationToken ct = default);
 
     /// <summary>
     /// What is most often in the same orders as this product, hidden products included. At least two orders, because one would

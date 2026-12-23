@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223125607_Wishes";
+    public override string LastMigrationId => "20261223131013_ProductVariants";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -517,6 +517,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<int?>("VariantOfId")
+                    .HasColumnType("integer");
+
                 b.HasKey("Id");
 
                 b.HasIndex("BrandId");
@@ -532,6 +535,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlIndexBuilderExtensions.HasMethod(index0, "gin");
                 NpgsqlIndexBuilderExtensions.HasOperators(index0, new[] { "gin_trgm_ops" });
+
+                b.HasIndex("VariantOfId");
 
                 b.HasIndex("Order", "Id")
                     .HasFilter("\"Published\" AND NOT \"Deleted\"");
@@ -1889,9 +1894,16 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("ParentId")
                     .OnDelete(DeleteBehavior.Restrict);
 
+                b.HasOne("ShopProject.Domain.Catalog.Product", "VariantOf")
+                    .WithMany("Variants")
+                    .HasForeignKey("VariantOfId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.Navigation("Brand");
 
                 b.Navigation("Parent");
+
+                b.Navigation("VariantOf");
             });
 
         modelBuilder.Entity("ShopProject.Domain.Catalog.Review", b =>
@@ -2098,6 +2110,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("ShopProject.Domain.Catalog.Product", b =>
             {
                 b.Navigation("Children");
+
+                b.Navigation("Variants");
             });
 
         modelBuilder.Entity("ShopProject.Domain.Content.Banner", b =>

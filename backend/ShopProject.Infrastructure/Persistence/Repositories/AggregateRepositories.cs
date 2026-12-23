@@ -27,14 +27,21 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
         .Include(p => p.Media)
         .Include(p => p.Attributes).ThenInclude(a => a.Feature)
         .Include(p => p.Children).ThenInclude(c => c.Brand)
+        .Include(p => p.Children).ThenInclude(c => c.Variants)
+        .Include(p => p.VariantOf)
+        .Include(p => p.Variants)
         .AsSplitQuery();
 
     public async Task<(List<Product> Items, int TotalCount)> SearchAsync(
         ProductFilter filter, int page, int pageSize, CancellationToken ct = default)
     {
-        var query = Context.Products.AsNoTracking().Where(p => p.Published && !p.Deleted);
+        var visible = Context.Products.AsNoTracking().Where(p => p.Published && !p.Deleted);
+        var query = visible.Where(p => p.VariantOfId == null);
         if (filter.AttributeTitles.Count > 0)
-            query = query.Where(p => p.Attributes.Any(a => filter.AttributeTitles.Contains(a.Title)));
+        {
+            var matching = visible.Where(p => p.Attributes.Any(a => filter.AttributeTitles.Contains(a.Title))).Select(p => p.VariantOfId ?? p.Id);
+            query = query.Where(p => matching.Contains(p.Id));
+        }
         if (filter.CategoryId is { } categoryId)
         {
             // The category and all below it. Looked up first, for the same reason as below.
@@ -71,7 +78,7 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
     /// <summary>Always ends with the id, or products could change places between two pages.</summary>
     private static IQueryable<Product> Sorted(IQueryable<Product> query, ProductSort sort)
     {
-        var withBrand = query.Include(p => p.Brand);
+        var withBrand = query.Include(p => p.Brand).Include(p => p.Variants);
         return sort switch
         {
             ProductSort.PriceUp => withBrand.OrderBy(p => p.Price).ThenBy(p => p.Id),
@@ -105,7 +112,12 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
     public Task<List<Product>> ListVisibleAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default) =>
         ids.Count == 0
             ? Task.FromResult(new List<Product>())
-            : Context.Products.AsNoTracking().Include(p => p.Brand).Where(p => ids.Contains(p.Id) && p.Published && !p.Deleted).ToListAsync(ct);
+            : Context.Products.AsNoTracking().Include(p => p.Brand).Include(p => p.Variants).Where(p => ids.Contains(p.Id) && p.Published && !p.Deleted).ToListAsync(ct);
+
+    public Task<List<Product>> ListFamilyAsync(int mainId, CancellationToken ct = default) =>
+        Context.Products.AsNoTracking().Include(p => p.Attributes).ThenInclude(a => a.Feature).AsSplitQuery()
+            .Where(p => (p.Id == mainId || p.VariantOfId == mainId) && p.Published && !p.Deleted)
+            .OrderBy(p => p.VariantOfId != null).ThenBy(p => p.Order).ThenBy(p => p.Id).ToListAsync(ct);
 
     public Task<List<int>> ListBoughtTogetherAsync(int productId, int count, CancellationToken ct = default)
     {

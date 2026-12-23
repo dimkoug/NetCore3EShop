@@ -11,6 +11,10 @@ public class ProductModel : IModel
     public string? Description { get; set; }
     [DisplayName("Parent")] public int? ParentId { get; set; }
     [DisplayName("Parent")] public string? ParentTitle { get; set; }
+    public int? VariantOfId { get; set; }
+
+    /// <summary>Whether the public can choose between it and others.</summary>
+    public bool HasVariants { get; set; }
     [DisplayName("Brand"), Range(1, int.MaxValue, ErrorMessage = "Select a brand.")] public int BrandId { get; set; }
     public string? BrandTitle { get; set; }
     public string? Hero { get; set; }

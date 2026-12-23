@@ -73,6 +73,9 @@ internal sealed class InMemorySearch(InMemoryRepository<Product> products) : IPr
     public Task<List<Product>> ListVisibleAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default) =>
         Task.FromResult(products.Items.Where(p => ids.Contains(p.Id) && p.Published && !p.Deleted).ToList());
 
+    public Task<List<Product>> ListFamilyAsync(int mainId, CancellationToken ct = default) =>
+        Task.FromResult(products.Items.Where(p => p.Id == mainId || p.VariantOfId == mainId).ToList());
+
     public Task<List<int>> ListBoughtTogetherAsync(int productId, int count, CancellationToken ct = default) => Task.FromResult<List<int>>([]);
 
     public Task<List<Feature>?> ListFeaturesAsync(int categoryId, CancellationToken ct = default) => Task.FromResult<List<Feature>?>([]);

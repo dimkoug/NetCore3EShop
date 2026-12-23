@@ -51,7 +51,7 @@ export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = fal
         }),
         products: named(30, "Product", {
             description: null, parentId: null, parentTitle: null, brandId: 1, brandTitle: "Brand 1", hero: "/images/demo/tee.svg", price: 1299.5,
-            offerPrice: null, stock: null, order: 3, featured: true, selectedCategories: [2], selectedTags: [1], newMedia: [],
+            offerPrice: null, stock: null, variantOfId: null, order: 3, featured: true, selectedCategories: [2], selectedTags: [1], newMedia: [],
             media: [{ id: 1, mediaPath: "photo.png" }], attributes: [], children: [],
         }).map(p => p.id === 1 ? { ...p, children: [{ id: 30, title: "Product 30", parentId: 1, price: 5, published: true, deleted: false }] } : p),
         "shop-categories": ["Clothing", "Shoes", "Shirts", "Hats", "Home", "Coffee", "Old"].map((title, i) => ({

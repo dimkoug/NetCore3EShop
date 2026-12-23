@@ -10,10 +10,11 @@ namespace ShopProject.Api.Controllers;
 
 /// <param name="OfferPrice">What it costs with the offers that everyone gets. Null if that is the normal price.</param>
 /// <param name="Picture">Address of the picture, relative to the site.</param>
-public sealed record ProductSummary(int Id, string Title, string Brand, decimal Price, decimal? OfferPrice, string Picture, bool SoldOut)
+/// <param name="HasVariants">Its page has a choice, for example of sizes.</param>
+public sealed record ProductSummary(int Id, string Title, string Brand, decimal Price, decimal? OfferPrice, string Picture, bool SoldOut, bool HasVariants)
 {
     public static ProductSummary From(ProductModel p) =>
-        new(p.Id, p.Title, p.BrandTitle ?? "", p.Price, p.OfferPrice, Address(p.Hero), p.Stock == 0);
+        new(p.Id, p.Title, p.BrandTitle ?? "", p.Price, p.OfferPrice, Address(p.Hero), p.Stock == 0, p.HasVariants);
 
     /// <summary>Uploads are stored by name, the pictures of the demo shop by address.</summary>
     internal static string Address(string? path) => path switch
@@ -26,6 +27,8 @@ public sealed record ProductSummary(int Id, string Title, string Brand, decimal 
 
 public sealed record ProductFeature(string Name, string Value);
 
+public sealed record ProductVariant(int Id, string Title, bool SoldOut, IReadOnlyList<ProductFeature> Values);
+
 /// <param name="CategoryId">One of its categories, for the path to it.</param>
 /// <param name="DeliveryOptions">What delivery costs without offers.</param>
 /// <param name="Rating">Null while there are no reviews.</param>
@@ -34,7 +37,7 @@ public sealed record ProductPage(
     int Id, string Title, string Brand, string? Description, decimal Price, decimal? OfferPrice, IReadOnlyList<string> Pictures,
     IReadOnlyList<ProductFeature> Features, IReadOnlyList<ProductSummary> Related, int? CategoryId,
     IReadOnlyList<DeliveryOptionModel> DeliveryOptions, bool SoldOut, int? Left, Rating? Rating,
-    IReadOnlyList<ProductSummary> BoughtTogether);
+    IReadOnlyList<ProductSummary> BoughtTogether, IReadOnlyList<ProductVariant> Variants);
 
 public sealed record HomePage(
     IReadOnlyList<Department> Departments, IReadOnlyList<ProductSummary> Offers, IReadOnlyList<ProductSummary> Featured);
@@ -101,13 +104,17 @@ public class CatalogController(
         return new ProductPage(
             p.Id, p.Title, p.BrandTitle ?? "", p.Description, p.Price, p.OfferPrice,
             [ProductSummary.Address(p.Hero), .. p.Media.Select(m => ProductSummary.Address(m.MediaPath))],
-            [.. p.Attributes.Select(a => new ProductFeature(a.FeatureTitle ?? "", a.Title ?? ""))],
+            Features(p),
             [.. p.Children.Select(ProductSummary.From)],
             p.SelectedCategories.Count > 0 ? p.SelectedCategories.Min() : null,
             [.. Enum.GetValues<DeliveryMethod>().Select(m => new DeliveryOptionModel(m, settings.DeliveryCost(m)))],
             p.Stock == 0, p.Stock is > 0 and <= Few ? p.Stock : null, await reviews.RateAsync(id),
-            [.. (await catalog.ListBoughtTogetherAsync(id, Together, [.. p.Children.Select(c => c.Id)])).Select(ProductSummary.From)]);
+            [.. (await catalog.ListBoughtTogetherAsync(id, Together, [.. p.Children.Select(c => c.Id)])).Select(ProductSummary.From)],
+            [.. (await catalog.ListVariantsAsync(p)).Select(v => new ProductVariant(v.Id, v.Title, v.Stock == 0, Features(v)))]);
     }
+
+    private static List<ProductFeature> Features(ProductModel p) =>
+        [.. p.Attributes.Select(a => new ProductFeature(a.FeatureTitle ?? "", a.Title ?? ""))];
 
     [HttpGet("categories")]
     public Task<IReadOnlyList<CategoryMenuItem>> Categories() => menu.GetAsync();

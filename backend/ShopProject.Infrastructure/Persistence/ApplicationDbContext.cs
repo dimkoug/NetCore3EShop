@@ -73,6 +73,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             product.HasOne(p => p.Brand).WithMany().HasForeignKey(p => p.BrandId).OnDelete(DeleteBehavior.Restrict);
             product.HasOne(p => p.Parent).WithMany(p => p.Children).HasForeignKey(p => p.ParentId)
                 .OnDelete(DeleteBehavior.Restrict);
+            product.HasOne(p => p.VariantOf).WithMany(p => p.Variants).HasForeignKey(p => p.VariantOfId).OnDelete(DeleteBehavior.Restrict);
             // Two orders at the same moment must not sell the same piece.
             product.Property(p => p.Stock).IsConcurrencyToken();
             product.ToTable(table => table.HasCheckConstraint("CK_Products_Stock", "\"Stock\" >= 0"));

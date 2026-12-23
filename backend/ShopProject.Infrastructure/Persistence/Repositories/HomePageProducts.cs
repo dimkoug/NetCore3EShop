@@ -20,7 +20,7 @@ internal sealed class HomePageProducts(ApplicationDbContext context) : IHomePage
     /// <summary>How many products each brand, tag or category gets at least: one row of the page.</summary>
     private const int Row = 12;
 
-    private IQueryable<Product> Visible => context.Products.AsNoTracking().Where(p => p.Published && !p.Deleted);
+    private IQueryable<Product> Visible => context.Products.AsNoTracking().Where(p => p.Published && !p.Deleted && p.VariantOfId == null);
 
     /// <summary>The rows that put products in categories or give them tags.</summary>
     private IQueryable<ProductLink> Links(string table, string column) => context.Set<Dictionary<string, object>>(table)
@@ -55,7 +55,7 @@ internal sealed class HomePageProducts(ApplicationDbContext context) : IHomePage
             // In SQL for the same reason as LinkedTo.
             covered.Add(context.Database.SqlQuery<int>($"""
                 SELECT p."Id" AS "Value" FROM unnest({brands}) AS named(id) CROSS JOIN LATERAL (
-                    SELECT "Id" FROM "Products" WHERE "BrandId" = named.id AND "Published" AND NOT "Deleted"
+                    SELECT "Id" FROM "Products" WHERE "BrandId" = named.id AND "Published" AND NOT "Deleted" AND "VariantOfId" IS NULL
                     ORDER BY "Order", "Id" LIMIT {each}) p
                 """));
         }
@@ -91,7 +91,7 @@ internal sealed class HomePageProducts(ApplicationDbContext context) : IHomePage
             SELECT p."Id" AS "Value" FROM unnest({0}) AS named(id) CROSS JOIN LATERAL (
                 SELECT DISTINCT visible."Order", visible."Id" FROM ({{within}}) AS place(id)
                 CROSS JOIN LATERAL (SELECT "ProductId" FROM "{{table}}" WHERE "{{column}}" = place.id ORDER BY "ProductId" LIMIT {1}) link
-                JOIN "Products" visible ON visible."Id" = link."ProductId" AND visible."Published" AND NOT visible."Deleted"
+                JOIN "Products" visible ON visible."Id" = link."ProductId" AND visible."Published" AND NOT visible."Deleted" AND visible."VariantOfId" IS NULL
                 ORDER BY visible."Order", visible."Id" LIMIT {2}) p
             """, named, Math.Min(Share(LookedThroughInAll, places), LookedThrough), each);
 
@@ -121,7 +121,7 @@ internal sealed class HomePageProducts(ApplicationDbContext context) : IHomePage
         }).ToDictionaryAsync(c => c.Id, c => c.Picture, ct);
 
     private static IQueryable<Product> InOrder(IQueryable<Product> products) =>
-        products.Include(p => p.Brand).OrderBy(p => p.Order).ThenBy(p => p.Id);
+        products.Include(p => p.Brand).Include(p => p.Variants).OrderBy(p => p.Order).ThenBy(p => p.Id);
 
 
 
