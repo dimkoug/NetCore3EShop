@@ -6,7 +6,8 @@ using ShopProject.Domain.Customers;
 
 namespace ShopProject.Application.Customers;
 
-public sealed record AccountModel(int Points, decimal Credit, string ReferralCode, DateOnly? Birthday, IReadOnlyList<string> Groups);
+public sealed record AccountModel(
+    int Points, decimal Credit, string ReferralCode, DateOnly? Birthday, IReadOnlyList<string> Groups, bool WantsNews);
 
 /// <summary>The benefits that belong to an account of ASP.NET Identity.</summary>
 public interface IAccountService
@@ -15,9 +16,17 @@ public interface IAccountService
     /// <exception cref="DomainException">Nobody has this referral code, or the birthday is impossible.</exception>
     Task ValidateAsync(DateOnly? birthday, string? referralCode, CancellationToken ct = default);
 
-    Task RegisterAsync(string userId, string email, DateOnly? birthday, string? referralCode, CancellationToken ct = default);
+    Task RegisterAsync(
+        string userId, string email, DateOnly? birthday, string? referralCode, bool wantsNews = false, CancellationToken ct = default);
     Task<AccountModel> GetAsync(string userId, string email, CancellationToken ct = default);
     Task EnterBirthdayAsync(string userId, string email, DateOnly birthday, CancellationToken ct = default);
+
+    /// <summary>Whether to send emails about offers.</summary>
+    Task ChooseNewsAsync(string userId, string email, bool wanted, CancellationToken ct = default);
+
+    /// <summary>With the key from the link in such an email.</summary>
+    /// <exception cref="DomainException">Nobody has this key.</exception>
+    Task StopNewsAsync(string key, CancellationToken ct = default);
 
     /// <summary>To be called when the account gets another address.</summary>
     Task ChangeEmailAsync(string userId, string email, CancellationToken ct = default);
@@ -39,10 +48,11 @@ public sealed class AccountService(
     }
 
     public async Task RegisterAsync(
-        string userId, string email, DateOnly? birthday, string? referralCode, CancellationToken ct = default)
+        string userId, string email, DateOnly? birthday, string? referralCode, bool wantsNews = false, CancellationToken ct = default)
     {
         var customer = new Customer(userId, email, (await FindReferrerAsync(referralCode, ct))?.Id);
         customer.CorrectBirthday(birthday, settings.Today(clock));
+        customer.ChooseNews(wantsNews);
         customers.Add(customer);
         await unitOfWork.SaveChangesAsync(ct);
     }
@@ -51,7 +61,7 @@ public sealed class AccountService(
     {
         var c = await FindOrAddAsync(userId, email, ct);
         await unitOfWork.SaveChangesAsync(ct);
-        return new AccountModel(c.Points, c.Credit, c.ReferralCode, c.Birthday, c.Groups);
+        return new AccountModel(c.Points, c.Credit, c.ReferralCode, c.Birthday, c.Groups, c.WantsNews);
     }
 
     public async Task EnterBirthdayAsync(string userId, string email, DateOnly birthday, CancellationToken ct = default)
@@ -59,6 +69,24 @@ public sealed class AccountService(
         (await FindOrAddAsync(userId, email, ct)).EnterBirthday(birthday, settings.Today(clock));
         await unitOfWork.SaveChangesAsync(ct);
     }
+
+    public Task ChooseNewsAsync(string userId, string email, bool wanted, CancellationToken ct = default) =>
+        unitOfWork.RepeatOnConflictAsync(async () =>
+        {
+            (await FindOrAddAsync(userId, email, ct)).ChooseNews(wanted);
+            await unitOfWork.SaveChangesAsync(ct);
+            return wanted;
+        }, ct);
+
+    public Task StopNewsAsync(string key, CancellationToken ct = default) =>
+        unitOfWork.RepeatOnConflictAsync(async () =>
+        {
+            var customer = await customers.FindByNewsKeyAsync(key, ct)
+                           ?? throw new DomainException("This link does not work. Sign in and turn the emails off in your account.");
+            customer.ChooseNews(false);
+            await unitOfWork.SaveChangesAsync(ct);
+            return key;
+        }, ct);
 
     public async Task ChangeEmailAsync(string userId, string email, CancellationToken ct = default)
     {

@@ -104,6 +104,11 @@ internal sealed class InMemoryOffers : InMemoryRepository<Offer>, IOfferReposito
 
 internal sealed class InMemoryCustomers : InMemoryRepository<Customer>, ICustomerRepository
 {
+    public Task<List<NewsReader>> ListNewsReadersAsync(int offerId, string? group, int count, CancellationToken ct = default) =>
+        Task.FromResult(new List<NewsReader>());
+
+    public Task<Customer?> FindByNewsKeyAsync(string key, CancellationToken ct = default) => Task.FromResult<Customer?>(null);
+
     public Task<bool> IsEmailConfirmedAsync(string userId, CancellationToken ct = default) => Task.FromResult(true);
 
     public List<SavedAddress> Addresses { get; } = [];
@@ -152,6 +157,8 @@ internal sealed class CountingUnitOfWork : IUnitOfWork
 
 internal sealed class RecordingOutbox : IEmailOutbox
 {
+    public bool IsOn => true;
+    public string Link(string path) => "https://shop.example" + path;
     public List<EmailMessage> Messages { get; } = [];
 
     public void Add(EmailMessage message) => Messages.Add(message);

@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223131013_ProductVariants";
+    public override string LastMigrationId => "20261223140024_CustomerNews";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1016,6 +1016,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly?>("Birthday")
                     .HasColumnType("date");
 
+                b.Property<DateTime?>("BirthdayEmailAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -1030,6 +1033,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.PrimitiveCollection<List<string>>("Groups")
                     .IsRequired()
                     .HasColumnType("text[]");
+
+                b.Property<string>("NewsKey")
+                    .HasColumnType("text");
 
                 b.Property<int>("OrderCount")
                     .HasColumnType("integer");
@@ -1057,12 +1063,18 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
 
+                b.Property<bool>("WantsNews")
+                    .HasColumnType("boolean");
+
                 b.HasKey("Id");
 
                 var index = b.HasIndex("Email");
 
                 NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
                 NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "gin_trgm_ops" });
+
+                b.HasIndex("NewsKey")
+                    .IsUnique();
 
                 b.HasIndex("ReferralCode")
                     .IsUnique();
@@ -1463,6 +1475,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("integer[]");
 
+                b.Property<DateTime?>("RemindedAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<string>("SessionId")
                     .IsRequired()
                     .HasColumnType("text");
@@ -1483,6 +1498,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("xmin");
 
                 b.HasKey("Id");
+
+                b.HasIndex("LastChangedAt")
+                    .HasFilter("\"UserId\" IS NOT NULL");
 
                 b.HasIndex("SessionId")
                     .IsUnique();
@@ -1603,6 +1621,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<int?>("CustomerId")
+                    .HasColumnType("integer");
+
                 b.Property<int>("OfferId")
                     .HasColumnType("integer");
 
@@ -1623,7 +1644,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Code")
                     .IsUnique();
 
-                b.HasIndex("OfferId");
+                b.HasIndex("CustomerId");
+
+                b.HasIndex("OfferId", "CustomerId")
+                    .IsUnique();
 
                 b.ToTable("Vouchers");
             });
@@ -2080,6 +2104,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("ShopProject.Domain.Promotions.Voucher", b =>
             {
+                b.HasOne("ShopProject.Domain.Customers.Customer", null)
+                    .WithMany()
+                    .HasForeignKey("CustomerId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 b.HasOne("ShopProject.Domain.Promotions.Offer", null)
                     .WithMany()
                     .HasForeignKey("OfferId")

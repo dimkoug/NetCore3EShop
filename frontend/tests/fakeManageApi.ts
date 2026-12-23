@@ -28,7 +28,7 @@ export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = fal
     const requests: { call: string; body: any }[] = [];
     let ended = false;
     const shop = fakeApi({
-        "GET /account": () => [200, { points: 0, credit: 0, referralCode: "X", birthday: null, groups: [], email: "owner@example.com", roles }],
+        "GET /account": () => [200, { points: 0, credit: 0, referralCode: "X", birthday: null, wantsNews: false, groups: [], email: "owner@example.com", roles }],
     });
     const shopFetch = globalThis.fetch;
 

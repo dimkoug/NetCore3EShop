@@ -102,7 +102,7 @@ internal sealed class EfUnitOfWork(ApplicationDbContext context, ILogger<EfUnitO
         catch (DbUpdateException e) when (e.InnerException is PostgresException
         {
             SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_ShoppingCarts_SessionId" or "IX_Customers_UserId" or "IX_Reviews_CustomerId_ProductId"
-                or "IX_Wishes_CustomerId_ProductId"
+                or "IX_Wishes_CustomerId_ProductId" or "IX_Vouchers_OfferId_CustomerId"
         } or PostgresException
         {
             SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation, TableName: "ShoppingCartItems"

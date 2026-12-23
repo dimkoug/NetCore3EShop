@@ -118,6 +118,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         {
             cart.HasIndex(c => c.SessionId).IsUnique();
             cart.HasIndex(c => c.UserId).IsUnique();
+            cart.HasIndex(c => c.LastChangedAt).HasFilter("\"UserId\" IS NOT NULL");
             cart.HasOne<IdentityUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
             cart.HasMany(c => c.Items).WithOne().HasForeignKey("ShoppingCartId").IsRequired();
             RowVersion(cart); // counts for the items too, see EfUnitOfWork
@@ -166,6 +167,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         builder.Entity<Voucher>(voucher =>
         {
             voucher.HasIndex(v => v.Code).IsUnique();
+            voucher.HasIndex(v => new { v.OfferId, v.CustomerId }).IsUnique(); // sending twice gives nobody a second one
+            voucher.HasOne<Customer>().WithMany().HasForeignKey(v => v.CustomerId).OnDelete(DeleteBehavior.SetNull);
             voucher.HasOne<Offer>().WithMany().HasForeignKey(v => v.OfferId).OnDelete(DeleteBehavior.Cascade);
             RowVersion(voucher);
         });
@@ -174,6 +177,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         {
             customer.HasIndex(c => c.UserId).IsUnique();
             customer.HasIndex(c => c.ReferralCode).IsUnique();
+            customer.HasIndex(c => c.NewsKey).IsUnique();
             customer.HasIndex(c => c.Email).HasMethod("gin").HasOperators("gin_trgm_ops");
             customer.HasOne<IdentityUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
             customer.HasOne<Customer>().WithMany().HasForeignKey(c => c.ReferredById).OnDelete(DeleteBehavior.SetNull);

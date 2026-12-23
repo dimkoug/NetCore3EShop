@@ -143,7 +143,7 @@ const templates = [
 
 /** Answers for the three sections of sales, or not at all where every section does the same. */
 export function salesAnswer(stored: Record<string, Item[]>, vouchers: { code: string; usedAt: string | null }[],
-    method: string, [section = "", id, part]: string[], url: URL, body: any): Reply | undefined {
+    method: string, [section = "", id, part, more]: string[], url: URL, body: any): Reply | undefined {
     const items = stored[section]!, item = items.find(i => i.id === Number(id));
     if (["customers", "reviews"].includes(section) && (method === "POST" || method === "DELETE")) return [405];
     if (section === "offers" && id === "templates" && method === "GET") return [200, templates];
@@ -151,6 +151,7 @@ export function salesAnswer(stored: Record<string, Item[]>, vouchers: { code: st
         if (!item) return [404, { status: 404 }];
         if (method === "GET") return [200, vouchers];
         if (item.activation !== "Voucher") return refused("This offer is not activated with vouchers.");
+        if (more === "email") return [200, { sent: body.group === "Gold" ? 1 : 3 }];
         if (!Number.isInteger(body.count)) return invalid({ "$.count": ["The JSON value could not be converted."] });
         if (body.count < 1 || body.count > 500) return refused("Enter a number from 1 to 500.");
         for (let i = 0; i < body.count; i++) vouchers.push({ code: `NEW${vouchers.length + 1}`, usedAt: null });

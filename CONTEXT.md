@@ -35,6 +35,7 @@ owners.
 | Review | Stars and a text from a customer who received the product. Public only after the owner approved it |
 | Stock | Pieces that can be sold. Null means the product is not counted and can always be ordered |
 | Voucher | A code for one offer that works once |
+| News (`WantsNews`) | Emails about offers, vouchers, birthdays and left carts, which a customer has to choose |
 | Total, amount due | What the order costs; what is left of it after credit. An order needs both to be what the customer saw |
 | Visitor's cart, saved cart | The first is found by a random id in the browser; the second belongs to an account. Signing in adds the first to the second |
 | Points, credit | Points are earned and spent on offers; credit is money the shop owes the customer |

@@ -36,6 +36,21 @@ public class Customer : Entity
     public string ReferralCode { get; private set; } = "";
     public int? ReferredById { get; private set; }
 
+    /// <summary>Whether to send emails about offers, carts and birthdays. Only if the customer has said so.</summary>
+    public bool WantsNews { get; private set; }
+
+    /// <summary>In the link that ends these emails, which has to work without a sign-in.</summary>
+    public string? NewsKey { get; private set; }
+
+    /// <summary>UTC. When the last email for a birthday was written.</summary>
+    public DateTime? BirthdayEmailAt { get; private set; }
+
+    public void ChooseNews(bool wanted)
+    {
+        WantsNews = wanted;
+        if (wanted) NewsKey ??= RandomCode.Create(20); // links in older emails keep working
+    }
+
     /// <summary>After the account has got another address, so that both stay the same.</summary>
     public void ChangeEmail(string email) => Email = Guard.Required(email, "Email");
 

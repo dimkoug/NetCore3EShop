@@ -58,6 +58,7 @@ public class Program
         services.AddAuthorization();
         services.AddScoped<EndedSessions>();
         services.AddScoped<OldCarts>();
+        services.AddScoped<Reminders>();
 
         // The visitor's own address, for RequestLimits. Every proxy adds the address it sees at the end. Only internal proxies
         // are believed, so what a visitor sends along is never used.
@@ -73,6 +74,7 @@ public class Program
         services.AddHostedService<OrderBroadcaster>();
         services.AddHostedService<EmailWorker>();
         services.AddHostedService<OldCartWorker>();
+        services.AddHostedService<ReminderWorker>();
 
         services.AddProblemDetails();
         services.AddExceptionHandler<DomainExceptionHandler>();

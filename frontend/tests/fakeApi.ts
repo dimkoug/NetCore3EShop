@@ -70,9 +70,9 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
             points: token ? 120 : null, credit: token ? 8 : null,
         };
     };
-    let birthday: string | null = null;
+    let birthday: string | null = null, wantsNews = false;
     const orders = myOrders();
-    const account = () => ({ points: 120, credit: 8, referralCode: "FRIEND22", birthday, groups: ["Gold"], email: "ada@example.com", roles: ["Client"] });
+    const account = () => ({ points: 120, credit: 8, referralCode: "FRIEND22", birthday, wantsNews, groups: ["Gold"], email: "ada@example.com", roles: ["Client"] });
 
     // The way into the account. Its password is Passw0rd!, the code of the authenticator app 123456.
     let password = "Passw0rd!", twoFactor = false, issued = 0;
@@ -204,6 +204,11 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
         if (path === "/account/wishes") return token ? [200, []] : [401];
         if (path === "/account/addresses") return token ? [200, []] : [401];
         if (path === "/account") return token ? [200, account()] : [401];
+        if (path === "/account/news") {
+            wantsNews = body.wanted;
+            return [200, account()];
+        }
+        if (path === "/account/news/stop") return body.key === "RIGHT" ? [204] : [400, { status: 400, detail: "This link does not work." }];
         if (path === "/account/birthday") {
             birthday = body.birthday;
             return [200, account()];

@@ -41,6 +41,9 @@ public class ShoppingCart : Entity
     /// <summary>The longest time between two changes. Kept, so that coming back does not end the offer for it.</summary>
     public TimeSpan LongestPause { get; private set; }
 
+    /// <summary>UTC. When the customer was last emailed about this cart.</summary>
+    public DateTime? RemindedAt { get; private set; }
+
     /// <summary>A product that is already in the cart gets a higher quantity instead of a second line.</summary>
     public void Add(int productId, int quantity = 1)
     {

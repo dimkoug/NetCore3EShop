@@ -18,7 +18,7 @@ public class EmailConfirmationTests(ShopFixture shop)
         Assert.False(await IsConfirmedAsync(customer));
         Assert.Equal(HttpStatusCode.NoContent, (await ConfirmAsync(link)).StatusCode);
         Assert.True(await IsConfirmedAsync(customer));
-        Assert.Empty((await shop.EmailsAsync(email, 0)).Where(e => e.Subject == "Your email address was changed"));
+        Assert.DoesNotContain(await shop.EmailsAsync(email, 0), e => e.Subject == "Your email address was changed");
     }
 
     [Fact]

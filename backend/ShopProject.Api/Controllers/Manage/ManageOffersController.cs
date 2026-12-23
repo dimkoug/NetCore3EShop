@@ -8,6 +8,11 @@ namespace ShopProject.Api.Controllers.Manage;
 
 public sealed record VoucherRequest(int Count);
 
+/// <param name="Group">Only customers of this group. Everyone if it is empty.</param>
+public sealed record VoucherEmailRequest(string? Group);
+
+public sealed record VoucherEmailResult(int Sent);
+
 /// <param name="Values">What to fill in, by the name of the field of an offer.</param>
 /// <param name="ToDo">What the owner still has to choose, if anything.</param>
 public sealed record ReadyMadeOffer(string Title, string Example, string? ToDo, IReadOnlyDictionary<string, string> Values);
@@ -39,5 +44,13 @@ public class ManageOffersController(ICrudService<OfferModel> service, IVoucherSe
         if (await Service.GetAsync(id) is null) return NotFound();
         await vouchers.CreateAsync(id, request.Count);
         return NoContent();
+    }
+
+    /// <summary>Emails a code to each customer who wants emails about offers and has none for this offer yet.</summary>
+    [HttpPost("{id:int}/vouchers/email")]
+    public async Task<ActionResult<VoucherEmailResult>> EmailVouchers(int id, VoucherEmailRequest request)
+    {
+        if (await Service.GetAsync(id) is null) return NotFound();
+        return new VoucherEmailResult(await vouchers.EmailAsync(id, request.Group));
     }
 }

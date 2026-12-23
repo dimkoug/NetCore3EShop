@@ -79,7 +79,7 @@ export interface MyOrder {
     address: Address; content: OrderContent | null;
 }
 
-export interface Account { points: number; credit: number; referralCode: string; birthday: string | null; groups: string[]; email: string; roles: string[] }
+export interface Account { points: number; credit: number; referralCode: string; birthday: string | null; groups: string[]; wantsNews: boolean; email: string; roles: string[] }
 
 /** A refused or failed request. The message can be shown to the visitor. */
 export class ApiError extends Error {

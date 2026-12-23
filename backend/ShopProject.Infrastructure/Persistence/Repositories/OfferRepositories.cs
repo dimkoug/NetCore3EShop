@@ -44,6 +44,17 @@ internal sealed class CustomerRepository(ApplicationDbContext context) : Reposit
     public Task<Customer?> FindByUserAsync(string userId, CancellationToken ct = default) =>
         Context.Customers.FirstOrDefaultAsync(c => c.UserId == userId, ct);
 
+    public Task<List<NewsReader>> ListNewsReadersAsync(int offerId, string? group, int count, CancellationToken ct = default)
+    {
+        var customers = Context.Customers.Where(c => c.WantsNews && !Context.Vouchers.Any(v => v.OfferId == offerId && v.CustomerId == c.Id));
+        if (group is not null) customers = customers.Where(c => c.Groups.Any(g => g.ToLower() == group.ToLower()));
+        return customers.Join(Context.Users.Where(u => u.EmailConfirmed), c => c.UserId, u => u.Id, (c, u) => new { c.Id, u.Email, c.NewsKey })
+            .OrderBy(r => r.Id).Take(count).Select(r => new NewsReader(r.Id, r.Email!, r.NewsKey!)).ToListAsync(ct);
+    }
+
+    public Task<Customer?> FindByNewsKeyAsync(string key, CancellationToken ct = default) =>
+        Context.Customers.FirstOrDefaultAsync(c => c.NewsKey == key, ct);
+
     public Task<bool> IsEmailConfirmedAsync(string userId, CancellationToken ct = default) =>
         Context.Users.AnyAsync(u => u.Id == userId && u.EmailConfirmed, ct);
 

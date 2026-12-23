@@ -490,7 +490,7 @@ public class ApiAccountTests(ShopFixture shop)
         Assert.Equal(_email, data.GetProperty("Email").GetString());
         Assert.Equal("True", data.GetProperty("TwoFactorEnabled").GetString());
         Assert.Equal(
-            ["Email", "EmailConfirmed", "Id", "PhoneNumber", "PhoneNumberConfirmed", "TwoFactorEnabled", "UserName"],
+            ["Email", "EmailConfirmed", "Id", "PhoneNumber", "PhoneNumberConfirmed", "TwoFactorEnabled", "UserName", "Wants emails about offers"],
             data.EnumerateObject().Select(p => p.Name).Order());
         var user = await UserAsync();
         foreach (var secret in new[] { key, codes[0], user.PasswordHash!, user.SecurityStamp! })

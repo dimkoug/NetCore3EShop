@@ -384,6 +384,21 @@ describe("vouchers", () => {
         expect(await screen.findByRole("alert")).toHaveTextContent("Enter a number from 1 to 500.");
     });
 
+    test("can be emailed to a group or to everyone who wants them", async () => {
+        const api = fakeManageApi();
+        const { user } = openAsOwner("/manage/offers/3");
+        const vouchers = within(await screen.findByRole("region", { name: "Vouchers" }));
+
+        await user.type(await vouchers.findByLabelText("Only this group"), "Gold");
+        await user.dblClick(vouchers.getByRole("button", { name: "Email vouchers" }));
+        expect(await vouchers.findByText("1 customer gets an email with a voucher.")).toBeVisible();
+        expect(api.sent("POST /api/manage/offers/3/vouchers/email")).toEqual([{ group: "Gold" }]);
+
+        await user.clear(vouchers.getByLabelText("Only this group"));
+        await user.click(vouchers.getByRole("button", { name: "Email vouchers" }));
+        expect(await vouchers.findByText("3 customers get an email with a voucher.")).toBeVisible();
+    });
+
     test("only offers with vouchers have them", async () => {
         const api = fakeManageApi();
         openAsOwner("/manage/offers/2");

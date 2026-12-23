@@ -21,7 +21,7 @@ public sealed record LoginRequest(
 
 public sealed record RegisterRequest(
     [Required, EmailAddress, StringLength(256)] string Email, [Required, StringLength(100)] string Password,
-    DateOnly? Birthday = null, string? ReferralCode = null);
+    DateOnly? Birthday = null, string? ReferralCode = null, bool WantsNews = false);
 
 public sealed record RefreshRequest([Required] string RefreshToken);
 
@@ -48,7 +48,7 @@ public class AuthController(
         if (!result.Succeeded) return Refused(result);
 
         await userManager.AddToRoleAsync(user, Roles.Client);
-        await accounts.RegisterAsync(user.Id, request.Email, request.Birthday, request.ReferralCode);
+        await accounts.RegisterAsync(user.Id, request.Email, request.Birthday, request.ReferralCode, request.WantsNews);
         outbox.Add(AccountEmails.Welcome(request.Email, await userManager.WelcomeLinkAsync(user, email)));
         await unitOfWork.SaveChangesAsync();
         return NoContent();

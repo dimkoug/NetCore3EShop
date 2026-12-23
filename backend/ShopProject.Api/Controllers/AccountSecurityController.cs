@@ -193,6 +193,7 @@ public class AccountSecurityController(
             .ToDictionary(p => p.Name, p => p.GetValue(user)?.ToString() ?? "null");
         foreach (var login in await userManager.GetLoginsAsync(user))
             data.Add($"{login.LoginProvider} external login provider key", login.ProviderKey);
+        data.Add("Wants emails about offers", (await accounts.GetAsync(user.Id, user.Email!)).WantsNews ? "yes" : "no");
         foreach (var (address, i) in (await accounts.ListAddressesAsync(user.Id)).Select((a, i) => (a.Details, i + 1)))
         {
             data.Add($"Saved address {i}", string.Join(", ", new[]

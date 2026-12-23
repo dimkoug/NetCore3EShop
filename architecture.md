@@ -343,6 +343,15 @@ confirmation and no confirmation without an order. `EmailWorker` in the API send
 and deletes them afterwards; while the API is not running they wait. When sending fails it tries again for more than a
 day. An email can arrive twice if the API stops at the wrong moment, but is not lost.
 
+Emails about offers go only to customers who chose them (`Customer.WantsNews`, off at first) and have confirmed their address. Each
+has a link with `NewsKey` that ends them without a sign-in, after a click on `/unsubscribe`.
+
+- **Left carts and birthdays:** `ReminderWorker` looks once an hour, `Reminders` decides. A saved cart brings an email between one and
+  seven days after its last change, at most one a week. A birthday brings one only while there is an offer for birthdays.
+  One statement marks the cart or customer as emailed in the transaction that writes the email, so two copies of the API send it once.
+- **Vouchers:** the owner sends them from the page of the offer. A unique index gives each customer one per offer, so
+  sending again only reaches those who were not reached before.
+
 ## Security
 
 - **Accounts** are ASP.NET Identity users, signed in with a bearer token.
@@ -494,6 +503,6 @@ already show the message.
 - Only a whole order can be returned, and money is paid back outside the shop.
 - The owner is not told about a request to return an order; it shows in the list of orders.
 - An order placed as a guest is not in the account that is made later with the same email address.
-- An abandoned cart gets its offer when the visitor returns; no email invites them back.
+- Only customers with an account get an email about a cart they left; the shop does not know the address of a visitor.
 - Banners are only shown on the front page, those of the place "Top".
 - `RequestLimits` counts in memory: it starts again after a restart, and several copies of `api` would each count for themselves.

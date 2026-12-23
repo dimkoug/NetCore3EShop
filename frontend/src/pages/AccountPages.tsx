@@ -10,7 +10,7 @@ import { SignInForm, useAccountForm } from "../components/SignInForm";
 import { useSending } from "../components/useSending";
 import { isOwner, messageOf, useAccount, useShop } from "../shop";
 import { Button, ButtonLink, TextLink } from "../ui/Button";
-import { Field, FormError } from "../ui/Field";
+import { Choice, Field, FormError } from "../ui/Field";
 import { PageHeader } from "../ui/PageHeader";
 import { Panel } from "../ui/Panel";
 
@@ -49,9 +49,10 @@ export function RegisterPage() {
     const origin = useLocation().state as Origin | null;
     const [referralCode, setReferralCode] = useState(useSearchParams()[0].get("referralCode") ?? "");
     const [birthday, setBirthday] = useState("");
+    const [wantsNews, setWantsNews] = useState(false);
     const form = useAccountForm(async (email, password) => {
         await request("/auth/register", {
-            method: "POST", body: { email, password, birthday: birthday || null, referralCode: referralCode.trim() || null },
+            method: "POST", body: { email, password, birthday: birthday || null, referralCode: referralCode.trim() || null, wantsNews },
         });
         await signIn(email, password);
     });
@@ -68,10 +69,41 @@ export function RegisterPage() {
                 <PasswordStrength password={form.password} email={form.email} />
                 <Field label="Birthday" name="birthday" type="date" autoComplete="bday" optional value={birthday} onChange={e => setBirthday(e.target.value)} />
                 <Field label="Referral code of a friend" name="referralCode" autoComplete="off" optional value={referralCode} onChange={e => setReferralCode(e.target.value)} />
+                <NewsChoice checked={wantsNews} onChange={setWantsNews} />
                 <Button variant="primary" className="w-full" busy={form.busy}>Create account</Button>
                 <p>Already a customer? <TextLink to="/sign-in" state={origin}>Sign in</TextLink></p>
             </form>
             <Benefits />
+        </Page>
+    );
+}
+
+/** Off until the customer wants them. */
+function NewsChoice({ checked, busy, onChange }: { checked: boolean; busy?: boolean; onChange: (wanted: boolean) => void }) {
+    return <Choice type="checkbox" checked={checked} disabled={busy} onChange={e => onChange(e.target.checked)}
+        help="About vouchers, your birthday and products left in your cart. You can stop them at any time.">Send me emails about offers</Choice>;
+}
+
+/** The link in every such email leads here. It asks first, because some mail programs open links by themselves. */
+export function UnsubscribePage() {
+    const key = new URLSearchParams(useLocation().hash.slice(1)).get("key");
+    const [done, setDone] = useState(false);
+    const { busy, message, submit } = useSending();
+    return (
+        <Page narrow>
+            <title>Emails about offers - Asp Core E-shop</title>
+            <PageHeader title="Emails about offers" />
+            {!key ? <p>This link is not complete. <TextLink to="/account">Go to your account</TextLink></p>
+                : done ? <p role="status">You get no more emails about offers. We still write to you about your orders.</p> : (
+                    <form className="space-y-4" onSubmit={submit(async () => {
+                        await request("/account/news/stop", { method: "POST", body: { key } });
+                        setDone(true);
+                    })}>
+                        <p>Do you want no more emails about offers, vouchers and your cart?</p>
+                        <FormError message={message()} />
+                        <Button variant="primary" className="w-full" busy={busy}>Stop these emails</Button>
+                    </form>
+                )}
         </Page>
     );
 }
@@ -141,6 +173,7 @@ function Account({ token }: { token: Token }) {
     const { data, error, expired, retry } = useAccount(token);
     const [changed, setChanged] = useState<AccountData>();
     const [message, setMessage] = useState("");
+    const news = useSending();
 
     if (error) return expired ? null : <LoadError retry={retry} />;
     const account = changed ?? data;
@@ -193,6 +226,12 @@ function Account({ token }: { token: Token }) {
                         </form>
                     </Panel>
                 )}
+                <Panel title="Emails">
+                    <FormError message={news.message()} />
+                    <NewsChoice checked={account.wantsNews} busy={news.busy} onChange={wanted => news.send(async () =>
+                        setChanged(await request<AccountData>("/account/news", { method: "PUT", token, body: { wanted } })))} />
+                    {account.wantsNews && <p className="mt-2 text-muted">They only go to an address that you have confirmed. See <TextLink to="/account/security">Sign-in and security</TextLink>.</p>}
+                </Panel>
             </div>
             <Addresses token={token} />
             {/* On a phone the header has no room for these. */}

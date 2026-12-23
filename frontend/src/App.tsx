@@ -3,7 +3,7 @@ import { Route, Routes, useLocation, useParams } from "react-router";
 import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import { Notice } from "./components/Notice";
-import { AccountPage, ForgotPasswordPage, RegisterPage, ResetPasswordPage, SignInPage } from "./pages/AccountPages";
+import { AccountPage, ForgotPasswordPage, RegisterPage, ResetPasswordPage, UnsubscribePage, SignInPage } from "./pages/AccountPages";
 import { CartPage } from "./pages/CartPage";
 import { CatalogPage } from "./pages/CatalogPage";
 import { CheckoutPage, OrderPlacedPage } from "./pages/CheckoutPages";
@@ -60,6 +60,7 @@ function Shop() {
                     <Route path="register" element={<RegisterPage />} />
                     <Route path="forgot-password" element={<ForgotPasswordPage />} />
                     <Route path="reset-password" element={<ResetPasswordPage />} />
+                    <Route path="unsubscribe" element={<UnsubscribePage />} />
                     <Route path="offers" element={<OffersPage />} />
                     <Route path="blog" element={<BlogPage />} />
                     <Route path="blog/:id" element={<ById page={id => <BlogPostPage id={id} />} />} />

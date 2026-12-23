@@ -287,7 +287,50 @@ describe("offers", () => {
 
         await screen.findByRole("button", { name: "Sign out" });
         expect(api.requests.find(r => r.call === "POST /api/auth/register")!.body)
-            .toEqual({ email: "ada@example.com", password: "Passw0rd!", referralCode: "FRIEND22", birthday: null });
+            .toEqual({ email: "ada@example.com", password: "Passw0rd!", referralCode: "FRIEND22", birthday: null, wantsNews: false });
+    });
+
+    test("emails about offers are off until the customer wants them", async () => {
+        const api = fakeApi();
+        const user = open("/account");
+        await signIn(user);
+
+        const news = await screen.findByRole("checkbox", { name: /emails about offers/ });
+        expect(news).not.toBeChecked();
+        await user.click(news);
+        await waitFor(() => expect(news).toBeChecked());
+        expect(api.requests.at(-1)).toMatchObject({ call: "PUT /api/account/news", body: { wanted: true } });
+        await user.click(news);
+        await waitFor(() => expect(news).not.toBeChecked());
+    });
+
+    test("they can be chosen when registering", async () => {
+        const api = fakeApi();
+        const user = open("/register");
+        await user.type(await screen.findByLabelText("Email"), "ada@example.com");
+        await user.type(screen.getByLabelText("Password"), "Passw0rd!");
+        await user.click(screen.getByRole("checkbox", { name: /emails about offers/ }));
+        await user.click(screen.getByRole("button", { name: "Create account" }));
+
+        await screen.findByRole("button", { name: "Sign out" });
+        expect(api.requests.find(r => r.call === "POST /api/auth/register")!.body).toMatchObject({ wantsNews: true });
+    });
+
+    test("the link in such an email ends them after a click, without a sign-in", async () => {
+        const api = fakeApi();
+        const user = open("/unsubscribe#key=RIGHT");
+        const stop = await screen.findByRole("button", { name: "Stop these emails" });
+        expect(api.calls()).not.toContain("POST /api/account/news/stop");
+
+        await user.click(stop);
+        expect(await screen.findByText(/You get no more emails about offers/)).toBeVisible();
+    });
+
+    test("a wrong or cut off link says so", async () => {
+        fakeApi();
+        const user = open("/unsubscribe#key=OLD");
+        await user.click(await screen.findByRole("button", { name: "Stop these emails" }));
+        expect(await screen.findByRole("alert")).toHaveTextContent("This link does not work.");
     });
 });
 

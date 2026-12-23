@@ -20,7 +20,7 @@ One React app for shop and management, with the API as the only backend. Details
 
 ## Offers
 
-- [ ] Email customers about abandoned carts, birthdays and vouchers
+- [x] Email customers about abandoned carts, birthdays and vouchers
 - [ ] Give loyalty groups such as Gold automatically, for example by yearly spend
 - [x] Confirm email addresses, so that referral rewards cannot be earned with made-up accounts
 - [ ] A form for special prices per product (they can only be seeded)
@@ -66,14 +66,14 @@ The complete wish list, checked against the code on 2026-12-23. ✅ done, 🟡 p
 | 1 | [Core e-commerce features](#1-core-e-commerce-features) | 1 | 9 | 3 |
 | 2 | [Pricing and promotions](#2-pricing-and-promotions) | 22 | 6 | 5 |
 | 3 | [Search and product discovery](#3-search-and-product-discovery) | 0 | 3 | 9 |
-| 4 | [Shopping cart and checkout](#4-shopping-cart-and-checkout) | 4 | 6 | 4 |
+| 4 | [Shopping cart and checkout](#4-shopping-cart-and-checkout) | 5 | 5 | 4 |
 | 5 | [Payment management](#5-payment-management) | 0 | 1 | 11 |
 | 6 | [Order management system (OMS)](#6-order-management-system-oms) | 1 | 3 | 11 |
 | 7 | [Inventory and warehouse management](#7-inventory-and-warehouse-management) | 0 | 1 | 14 |
 | 8 | [Shipping and logistics](#8-shipping-and-logistics) | 0 | 1 | 11 |
 | 9 | [Customer management and CRM](#9-customer-management-and-crm) | 2 | 4 | 8 |
 | 10 | [B2B e-commerce](#10-b2b-e-commerce) | 0 | 1 | 14 |
-| 11 | [CMS and marketing](#11-cms-and-marketing) | 1 | 3 | 11 |
+| 11 | [CMS and marketing](#11-cms-and-marketing) | 1 | 4 | 10 |
 | 12 | [Multi-store and SaaS capabilities](#12-multi-store-and-saas-capabilities) | 0 | 0 | 14 |
 | 13 | [Machine Learning features](#13-machine-learning-features) | 0 | 1 | 111 |
 | 14 | [Analytics and business intelligence](#14-analytics-and-business-intelligence) | 0 | 0 | 15 |
@@ -81,7 +81,7 @@ The complete wish list, checked against the code on 2026-12-23. ✅ done, 🟡 p
 | 16 | [MLOps platform](#16-mlops-platform) | 0 | 0 | 22 |
 | 17 | [Administration and security](#17-administration-and-security) | 0 | 5 | 12 |
 | 18 | [External integrations](#18-external-integrations) | 0 | 0 | 14 |
-| | **All 383** | **31** | **44** | **308** |
+| | **All 383** | **32** | **44** | **307** |
 
 ## 1. Core e-commerce features
 
@@ -171,7 +171,7 @@ Supported offer types:
 | 🟡 | Checkout | Single-page and multi-step checkout | In steps |
 | ✅ | Guest checkout | Purchase without registration |  |
 | 🟡 | Address management | Billing and shipping addresses | Saved delivery addresses |
-| 🟡 | Cart recovery | Abandoned cart notifications | An offer when the visitor returns; no email |
+| ✅ | Cart recovery | Abandoned cart notifications | An email to customers with an account, and an offer |
 | ⬜ | Saved carts | Multiple saved shopping carts | One per account |
 | ⬜ | Quick reorder | Reorder previous purchases |  |
 | 🟡 | Checkout validation | Stock, prices, offers, delivery restrictions | Prices, offers and hidden products |
@@ -302,7 +302,7 @@ Supported offer types:
 | 🟡 | Banners | Scheduled and personalized banners | By place, but only "Top" is shown, on the front page; not scheduled |
 | ⬜ | SEO | Metadata, canonical URLs, redirects, structured data |  |
 | ⬜ | Sitemap | Automatic XML sitemap generation |  |
-| ⬜ | Email marketing | Campaigns and automated sequences |  |
+| 🟡 | Email marketing | Campaigns and automated sequences | Vouchers to all or a group, birthdays, left carts; no campaigns of the owner's own |
 | ⬜ | Push notifications | Browser and mobile notifications |  |
 | 🟡 | Affiliate marketing | Referral links and commissions | Referral codes with a reward |
 | ⬜ | Product feeds | Shopping platforms and price comparison engines |  |

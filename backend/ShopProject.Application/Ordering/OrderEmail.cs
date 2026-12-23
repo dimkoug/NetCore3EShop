@@ -67,6 +67,6 @@ public static class OrderEmail
     private static string Money(decimal amount) => amount.ToString("C", Culture);
 
     /// <summary>Only what HTML needs: WebUtility would also turn € into a number.</summary>
-    private static string Encode(string? text) =>
+    internal static string Encode(string? text) =>
         (text ?? "").Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
 }

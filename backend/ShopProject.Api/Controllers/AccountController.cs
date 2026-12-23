@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,9 +9,13 @@ namespace ShopProject.Api.Controllers;
 
 public sealed record BirthdayRequest(DateOnly Birthday);
 
+public sealed record NewsRequest(bool Wanted);
+
+public sealed record StopNewsRequest([Required] string Key);
+
 /// <summary>The benefits of an account, and whose it is.</summary>
 public sealed record AccountResponse(
-    int Points, decimal Credit, string ReferralCode, DateOnly? Birthday, IReadOnlyList<string> Groups, string Email,
+    int Points, decimal Credit, string ReferralCode, DateOnly? Birthday, IReadOnlyList<string> Groups, bool WantsNews, string Email,
     IReadOnlyList<string> Roles);
 
 public sealed record AddressResponse(
@@ -32,7 +37,7 @@ public class AccountController(IAccountService accounts) : ControllerBase
     public async Task<AccountResponse> Get()
     {
         var a = await accounts.GetAsync(UserId, Email);
-        return new AccountResponse(a.Points, a.Credit, a.ReferralCode, a.Birthday, a.Groups, Email,
+        return new AccountResponse(a.Points, a.Credit, a.ReferralCode, a.Birthday, a.Groups, a.WantsNews, Email,
             [.. User.FindAll(ClaimTypes.Role).Select(c => c.Value)]);
     }
 
@@ -43,6 +48,22 @@ public class AccountController(IAccountService accounts) : ControllerBase
 
     [HttpDelete("addresses/{id:int}")]
     public async Task<IActionResult> DeleteAddress(int id) => await accounts.RemoveAddressAsync(UserId, id) ? NoContent() : NotFound();
+
+    /// <summary>Whether to get emails about offers.</summary>
+    [HttpPut("news")]
+    public async Task<AccountResponse> PutNews(NewsRequest request)
+    {
+        await accounts.ChooseNewsAsync(UserId, Email, request.Wanted);
+        return await Get();
+    }
+
+    /// <summary>For the link in these emails, which has to work without a sign-in.</summary>
+    [HttpPost("news/stop"), AllowAnonymous]
+    public async Task<IActionResult> StopNews(StopNewsRequest request)
+    {
+        await accounts.StopNewsAsync(request.Key);
+        return NoContent();
+    }
 
     /// <summary>Can only be done once.</summary>
     [HttpPut("birthday")]

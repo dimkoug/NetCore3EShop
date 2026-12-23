@@ -8,6 +8,12 @@ public sealed record EmailMessage(string To, string Subject, string Html);
 /// </summary>
 public interface IEmailOutbox
 {
+    /// <summary>False without a mail server: then all messages are discarded.</summary>
+    bool IsOn { get; }
+
+    /// <summary>The address of a page of the shop. <paramref name="path"/> starts with a slash.</summary>
+    string Link(string path);
+
     /// <summary>Stored by the next <see cref="IUnitOfWork.SaveChangesAsync"/>.</summary>
     void Add(EmailMessage message);
 }
