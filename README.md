@@ -125,6 +125,7 @@ an owner.
 | `GET /api/account`, `PUT /api/account/birthday` | Email, roles, points, credit, referral code; enter the birthday once |
 | `GET /api/account/orders?page=`, `GET .../{id}` | The orders of the account, 10 per page; one with its products, address and what the customer can do |
 | `POST /api/account/orders/{id}/cancel`, `POST .../{id}/return` `{"reason"}` | Cancel an order that was not sent; ask to return one until 14 days after delivery |
+| `GET /api/account/addresses`, `DELETE .../{id}` | The addresses kept with `"saveAddress": true` in an order, the last one first; delete one |
 | `GET /api/account/security` | Whether two-step sign-in is on, and how many recovery codes are left |
 | `PUT /api/account/security/password` `{"currentPassword", "newPassword"}` | New password. Answers with new tokens, as all others stop working |
 | `POST /api/account/security/email` `{"newEmail", "password"}`, `POST .../email/confirm` `{"userId", "email", "code"}` | Email a link to the new address; change it with the values in the link, without a token |

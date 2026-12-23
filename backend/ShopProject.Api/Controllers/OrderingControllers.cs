@@ -118,6 +118,7 @@ public class CartsController(IShoppingCartService carts, IProductCatalog catalog
 
 /// <param name="ExpectedTotal">The total the customer saw. An order at any other price is refused.</param>
 /// <param name="ExpectedAmountDue">The same for what is left to pay after credit.</param>
+/// <param name="SaveAddress">Keep the address with the account, for the next order.</param>
 public sealed record PlaceOrderRequest(
     Guid CartId,
     [Required] string FirstName,
@@ -131,7 +132,8 @@ public sealed record PlaceOrderRequest(
     string? State = null,
     string? PhoneNumber = null,
     decimal? ExpectedTotal = null,
-    decimal? ExpectedAmountDue = null);
+    decimal? ExpectedAmountDue = null,
+    bool SaveAddress = false);
 
 public sealed record OrderConfirmation(int Id);
 
@@ -152,7 +154,7 @@ public class OrdersController(ICheckoutService checkout, RequestLimits limits) :
         {
             FirstName = r.FirstName, LastName = r.LastName, Email = r.Email, AddressLine1 = r.AddressLine1,
             AddressLine2 = r.AddressLine2, ZipCode = r.ZipCode, City = r.City, State = r.State, Country = r.Country,
-            PhoneNumber = r.PhoneNumber, ExpectedTotal = r.ExpectedTotal, ExpectedAmountDue = r.ExpectedAmountDue
+            PhoneNumber = r.PhoneNumber, ExpectedTotal = r.ExpectedTotal, ExpectedAmountDue = r.ExpectedAmountDue, SaveAddress = r.SaveAddress
         }, User.FindFirstValue(ClaimTypes.NameIdentifier));
         return Created((string?)null, new OrderConfirmation(id));
     }

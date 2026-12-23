@@ -47,6 +47,12 @@ internal sealed class CustomerRepository(ApplicationDbContext context) : Reposit
     public Task<Customer?> FindByReferralCodeAsync(string code, CancellationToken ct = default) =>
         Context.Customers.FirstOrDefaultAsync(c => c.ReferralCode == code, ct);
 
+    public Task<List<SavedAddress>> ListAddressesAsync(string userId, CancellationToken ct = default) => Context.SavedAddresses
+        .Where(a => Context.Customers.Any(c => c.Id == a.CustomerId && c.UserId == userId)).OrderByDescending(a => a.Id).ToListAsync(ct);
+
+    public void Add(SavedAddress address) => Context.Add(address);
+    public void Remove(SavedAddress address) => Context.Remove(address);
+
     public Task<List<OfferUse>> ListOfferUsesAsync(int customerId, CancellationToken ct = default) => Context.Orders
         .Where(o => o.CustomerId == customerId && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned)
         .SelectMany(o => o.Offers.Where(f => f.OfferId != null).Select(f => new { f.OfferId, o.Id, o.PlacedAt }))

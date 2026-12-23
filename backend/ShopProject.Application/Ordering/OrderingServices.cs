@@ -257,6 +257,8 @@ public sealed class CheckoutService(
         if (quote.ReferralReward > 0 && await customers.FindAsync(account!.ReferredById!.Value, ct) is { } referrer)
             referrer.AddCredit(quote.ReferralReward);
 
+        if (customer.SaveAddress && account is not null) await KeepAddressAsync(new SavedAddress(account.Id, order.Customer), userId!, ct);
+
         // Saved together, so a failure can neither lose the cart nor give away an offer without an order.
         orders.Add(order);
         cart.Clear();
@@ -267,6 +269,14 @@ public sealed class CheckoutService(
             await unitOfWork.SaveChangesAsync(ct);
         }, ct);
         return order;
+    }
+
+    private async Task KeepAddressAsync(SavedAddress address, string userId, CancellationToken ct)
+    {
+        var saved = await customers.ListAddressesAsync(userId, ct);
+        var others = saved.Where(a => a.Details != address.Details).ToList();
+        foreach (var gone in saved.Except(others.Take(SavedAddress.Most - 1))) customers.Remove(gone);
+        customers.Add(address);
     }
 
     /// <summary>The part of the total that the customer's credit covers.</summary>

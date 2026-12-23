@@ -28,6 +28,9 @@ public class OrderModel : IModel
     /// <summary>What was left to pay after credit, if the customer saw it. An order with any other amount is refused.</summary>
     [ScaffoldColumn(false)] public decimal? ExpectedAmountDue { get; set; }
 
+    /// <summary>At checkout: keep the address for the next order. Guests have nowhere to keep it.</summary>
+    [ScaffoldColumn(false)] public bool SaveAddress { get; set; }
+
     /// <summary>Changes only through a step, so what a form sends here is ignored. The same goes for the next two.</summary>
     public OrderStatus Status { get; set; }
     public string? ReturnReason { get; set; }

@@ -163,7 +163,7 @@ public class AccountSecurityController(
 
     /// <summary>What the account holds about its owner, for downloading. Without keys, which a stolen token could then read.</summary>
     [HttpGet("personal-data")]
-    public async Task<Dictionary<string, string>> PersonalData()
+    public async Task<Dictionary<string, string>> PersonalData([FromServices] IAccountService accounts)
     {
         var user = await UserAsync();
         var data = typeof(IdentityUser).GetProperties()
@@ -171,6 +171,14 @@ public class AccountSecurityController(
             .ToDictionary(p => p.Name, p => p.GetValue(user)?.ToString() ?? "null");
         foreach (var login in await userManager.GetLoginsAsync(user))
             data.Add($"{login.LoginProvider} external login provider key", login.ProviderKey);
+        foreach (var (address, i) in (await accounts.ListAddressesAsync(user.Id)).Select((a, i) => (a.Details, i + 1)))
+        {
+            data.Add($"Saved address {i}", string.Join(", ", new[]
+            {
+                $"{address.FirstName} {address.LastName}", address.AddressLine1, address.AddressLine2, address.ZipCode, address.City,
+                address.State, address.Country, address.Email, address.PhoneNumber
+            }.Where(part => !string.IsNullOrWhiteSpace(part))));
+        }
         return data;
     }
 

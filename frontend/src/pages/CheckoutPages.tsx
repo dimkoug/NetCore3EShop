@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
-import { ApiError, request, type Cart } from "../api";
+import { ApiError, request, useLoaded, type Cart, type SavedAddress, type Token } from "../api";
 import { DeliveryAndPayment, deliveryNames, payments } from "../components/CartOptions";
 import { CartSummary } from "../components/CartSummary";
 import { Page } from "../components/Page";
 import { messageOf, useShop } from "../shop";
 import { Button, ButtonLink, TextLink } from "../ui/Button";
-import { Field, FormError } from "../ui/Field";
+import { Choice, Field, FormError } from "../ui/Field";
 import { PageHeader } from "../ui/PageHeader";
 import { Panel } from "../ui/Panel";
 
@@ -41,7 +41,7 @@ export function CheckoutPage() {
         setError("");
         try {
             const { id } = await request<{ id: number }>(
-                "/orders", { method: "POST", token, body: { ...details, cartId: cart!.id, expectedTotal: cart!.total, expectedAmountDue: cart!.amountDue } });
+                "/orders", { method: "POST", token, body: { ...details, saveAddress: details?.saveAddress === "on", cartId: cart!.id, expectedTotal: cart!.total, expectedAmountDue: cart!.amountDue } });
             navigate("/order-placed", { replace: true, state: { id } });
             // The order is placed, so a failure here must not look like a failed order.
             await reloadCart().catch(() => {});
@@ -66,7 +66,7 @@ export function CheckoutPage() {
             <div className="grid items-start gap-2.5 sm:gap-4.5 lg:grid-cols-[minmax(0,1fr)_24rem]">
                 {step === "account" && <AccountStep onGuest={() => setGuest(true)} />}
                 {step === "address" && (
-                    <AddressStep details={details ?? { email: session?.email ?? "" }} onDone={typed => {
+                    <AddressStep token={token} email={session?.email ?? ""} typed={details} onDone={typed => {
                         setDetails(typed);
                         navigate("?step=delivery");
                     }} />
@@ -135,7 +135,41 @@ function AccountStep({ onGuest }: { onGuest: () => void }) {
     );
 }
 
-function AddressStep({ details, onDone }: { details: Details; onDone: (typed: Details) => void }) {
+/** The addresses that the customer kept. A guest has none, and without an answer the form is simply empty. */
+function useSavedAddresses(token?: Token) {
+    const { data, loading } = useLoaded(token ? "/account/addresses" : null,
+        useCallback((signal: AbortSignal) => request<SavedAddress[]>("/account/addresses", { token, signal }), [token]));
+    return { saved: data ?? [], loading };
+}
+
+interface AddressStepProps { token?: Token; email: string; typed?: Details; onDone: (typed: Details) => void }
+
+function AddressStep({ token, email, typed, onDone }: AddressStepProps) {
+    const { saved, loading } = useSavedAddresses(token);
+    // Until the customer chooses: what was typed before going back, or else the last address.
+    const [chosen, setChosen] = useState<string>();
+    if (loading) return <Section title="Address">{null}</Section>;
+
+    const id = chosen ?? (typed ? "" : String(saved[0]?.id ?? ""));
+    const address = saved.find(a => String(a.id) === id);
+    const details: Details = address
+        ? Object.fromEntries(Object.entries(address).map(([name, value]) => [name, String(value ?? "")]))
+        : chosen === undefined && typed ? typed : { email };
+    return (
+        <Section title="Address">
+            {saved.length > 0 && (
+                <Field as="select" label="Saved addresses" className="max-w-3xl" value={id} onChange={e => setChosen(e.target.value)}>
+                    {saved.map(a => <option key={a.id} value={a.id}>{`${a.firstName} ${a.lastName}, ${a.addressLine1}, ${a.city}`}</option>)}
+                    <option value="">Another address</option>
+                </Field>
+            )}
+            {/* The key fills the fields again when another address is chosen. */}
+            <AddressForm key={chosen ?? "first"} details={details} canSave={!!token} onDone={onDone} />
+        </Section>
+    );
+}
+
+function AddressForm({ details, canSave, onDone }: { details: Details; canSave: boolean; onDone: (typed: Details) => void }) {
     function onSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         onDone(Object.fromEntries(new FormData(event.currentTarget)) as Details);
@@ -143,23 +177,22 @@ function AddressStep({ details, onDone }: { details: Details; onDone: (typed: De
 
     const field = (name: string) => ({ name, defaultValue: details[name] });
     return (
-        <Section title="Address">
-            <form onSubmit={onSubmit} className="max-w-3xl">
-                <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
-                    <Field label="First name" {...field("firstName")} autoComplete="given-name" />
-                    <Field label="Last name" {...field("lastName")} autoComplete="family-name" />
-                    <Field label="Email" {...field("email")} type="email" autoComplete="email" />
-                    <Field label="Phone number" {...field("phoneNumber")} type="tel" autoComplete="tel" optional />
-                    <Field label="Address" {...field("addressLine1")} autoComplete="address-line1" className="sm:col-span-2" />
-                    <Field label="Address line 2" {...field("addressLine2")} autoComplete="address-line2" optional className="sm:col-span-2" />
-                    <Field label="Zip code" {...field("zipCode")} autoComplete="postal-code" />
-                    <Field label="City" {...field("city")} autoComplete="address-level2" />
-                    <Field label="State" {...field("state")} autoComplete="address-level1" optional />
-                    <Field label="Country" {...field("country")} autoComplete="country-name" />
-                </div>
-                <Button variant="primary" className="mt-6">Continue</Button>
-            </form>
-        </Section>
+        <form onSubmit={onSubmit} className="max-w-3xl">
+            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+                <Field label="First name" {...field("firstName")} autoComplete="given-name" />
+                <Field label="Last name" {...field("lastName")} autoComplete="family-name" />
+                <Field label="Email" {...field("email")} type="email" autoComplete="email" />
+                <Field label="Phone number" {...field("phoneNumber")} type="tel" autoComplete="tel" optional />
+                <Field label="Address" {...field("addressLine1")} autoComplete="address-line1" className="sm:col-span-2" />
+                <Field label="Address line 2" {...field("addressLine2")} autoComplete="address-line2" optional className="sm:col-span-2" />
+                <Field label="Zip code" {...field("zipCode")} autoComplete="postal-code" />
+                <Field label="City" {...field("city")} autoComplete="address-level2" />
+                <Field label="State" {...field("state")} autoComplete="address-level1" optional />
+                <Field label="Country" {...field("country")} autoComplete="country-name" />
+            </div>
+            {canSave && <Choice type="checkbox" name="saveAddress" className="mt-3" defaultChecked={details.saveAddress === "on"}>Save this address for next time</Choice>}
+            <Button variant="primary" className="mt-6">Continue</Button>
+        </form>
     );
 }
 

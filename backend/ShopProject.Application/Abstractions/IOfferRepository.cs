@@ -27,6 +27,11 @@ public interface ICustomerRepository : IRepository<Customer>
 
     Task<Customer?> FindByReferralCodeAsync(string code, CancellationToken ct = default);
 
+    /// <summary>The last one first, ready to be removed.</summary>
+    Task<List<SavedAddress>> ListAddressesAsync(string userId, CancellationToken ct = default);
+    void Add(SavedAddress address);
+    void Remove(SavedAddress address);
+
     /// <summary>The offers in the customer's earlier orders. The times are UTC.</summary>
     Task<List<OfferUse>> ListOfferUsesAsync(int customerId, CancellationToken ct = default);
 }

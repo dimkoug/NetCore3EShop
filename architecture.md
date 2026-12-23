@@ -166,7 +166,7 @@ sequenceDiagram
 ```
 
 Before that, the React app leads through these steps: guest or account (skipped when signed in), address, delivery and
-payment, review. The address is only kept in the open page. A guest's order has no
+payment, review. The address is only kept in the open page, unless the customer saves it. A guest's order has no
 `CustomerId` and earns nothing.
 
 `POST /api/orders` has the cart's id in the request. A request with an
@@ -189,6 +189,12 @@ A customer cannot cancel an order whose points, cashback or referral reward were
 earned again and again. The owner can. The version of the row decides when owner and customer act at the same moment.
 
 Orders older than 14 days counted as delivered when the status was introduced, because nobody had noted it.
+
+### Saved addresses
+
+A customer who ticks "Save this address" at checkout gets a copy of it in `SavedAddresses`, in the transaction of the order. The
+same address again moves to the front, and only the last ten are kept. Orders keep their own copy, so deleting an address changes
+no order. The addresses are part of the personal data download and go with the account.
 
 ### Stock
 

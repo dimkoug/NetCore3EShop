@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
-import { ApiError, money, request, type Account as AccountData, type Token } from "../api";
+import { ApiError, money, request, useApi, type Account as AccountData, type SavedAddress, type Token } from "../api";
 import { Balance } from "../components/Balance";
 import { day } from "../components/dates";
 import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { PasswordStrength } from "../components/PasswordStrength";
 import { SignInForm, useAccountForm } from "../components/SignInForm";
+import { useSending } from "../components/useSending";
 import { isOwner, messageOf, useAccount, useShop } from "../shop";
 import { Button, ButtonLink, TextLink } from "../ui/Button";
 import { Field, FormError } from "../ui/Field";
@@ -193,11 +194,35 @@ function Account({ token }: { token: Token }) {
                     </Panel>
                 )}
             </div>
+            <Addresses token={token} />
             {/* On a phone the header has no room for these. */}
             <div className="mt-4 space-y-3 sm:hidden">
                 {isOwner(session) && <ButtonLink to="/manage" className="w-full">Manage shop</ButtonLink>}
                 <Button type="button" className="w-full" onClick={signOut}>Sign out</Button>
             </div>
         </Page>
+    );
+}
+
+/** Kept at checkout, which is also the way to add one. */
+function Addresses({ token }: { token: Token }) {
+    const { data, retry } = useApi<SavedAddress[]>("/account/addresses", token);
+    const { busy, message, send } = useSending();
+    if (!data?.length) return null;
+    return (
+        <Panel title="Saved addresses" className="mt-2.5 sm:mt-4.5">
+            <FormError message={message()} />
+            <ul className="divide-y divide-line">
+                {data.map(a => (
+                    <li key={a.id} className="flex items-center justify-between gap-4 py-2">
+                        <span className="min-w-0 wrap-anywhere">
+                            {[`${a.firstName} ${a.lastName}`, a.addressLine1, a.addressLine2, `${a.zipCode} ${a.city}`, a.state, a.country].filter(Boolean).join(", ")}
+                        </span>
+                        <Button type="button" variant="quiet" aria-label={`Delete ${a.addressLine1}`} busy={busy}
+                            onClick={() => send(async () => { await request(`/account/addresses/${a.id}`, { method: "DELETE", token }); retry(); })}>Delete</Button>
+                    </li>
+                ))}
+            </ul>
+        </Panel>
     );
 }

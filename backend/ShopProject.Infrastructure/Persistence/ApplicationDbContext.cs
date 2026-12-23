@@ -32,6 +32,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<Voucher> Vouchers => Set<Voucher>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<SavedAddress> SavedAddresses => Set<SavedAddress>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<Banner> Banners => Set<Banner>();
     public DbSet<BannerStatistic> BannerStatistics => Set<BannerStatistic>();
@@ -174,6 +175,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             customer.HasOne<IdentityUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
             customer.HasOne<Customer>().WithMany().HasForeignKey(c => c.ReferredById).OnDelete(DeleteBehavior.SetNull);
             RowVersion(customer);
+        });
+        builder.Entity<SavedAddress>(address =>
+        {
+            address.ComplexProperty(a => a.Details);
+            address.HasOne<Customer>().WithMany().HasForeignKey(a => a.CustomerId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<OutgoingEmail>().HasIndex(e => e.NextAttemptAt);
         builder.Entity<EndedSession>().HasIndex(s => s.Until);

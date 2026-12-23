@@ -18,6 +18,12 @@ public interface IAccountService
     Task RegisterAsync(string userId, string email, DateOnly? birthday, string? referralCode, CancellationToken ct = default);
     Task<AccountModel> GetAsync(string userId, string email, CancellationToken ct = default);
     Task EnterBirthdayAsync(string userId, string email, DateOnly birthday, CancellationToken ct = default);
+
+    /// <summary>What the customer kept at checkout, the last one first.</summary>
+    Task<IReadOnlyList<SavedAddress>> ListAddressesAsync(string userId, CancellationToken ct = default);
+
+    /// <returns>False when this customer has no such address.</returns>
+    Task<bool> RemoveAddressAsync(string userId, int id, CancellationToken ct = default);
 }
 
 public sealed class AccountService(
@@ -49,6 +55,17 @@ public sealed class AccountService(
     {
         (await FindOrAddAsync(userId, email, ct)).EnterBirthday(birthday, settings.Today(clock));
         await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<SavedAddress>> ListAddressesAsync(string userId, CancellationToken ct = default) =>
+        await customers.ListAddressesAsync(userId, ct);
+
+    public async Task<bool> RemoveAddressAsync(string userId, int id, CancellationToken ct = default)
+    {
+        if ((await customers.ListAddressesAsync(userId, ct)).Find(a => a.Id == id) is not { } address) return false;
+        customers.Remove(address);
+        await unitOfWork.SaveChangesAsync(ct);
+        return true;
     }
 
     /// <summary>Accounts can also come from elsewhere, such as a sign-in with another service.</summary>

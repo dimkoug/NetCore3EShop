@@ -65,6 +65,7 @@ export interface Address {
     firstName: string; lastName: string; addressLine1: string; addressLine2: string | null; zipCode: string; city: string; state: string | null;
     country: string; email: string; phoneNumber: string | null;
 }
+export type SavedAddress = Address & { id: number };
 export interface MyOrder {
     id: number; placedAt: string; total: number; status: OrderStatus; deliveredAt: string | null; canCancel: boolean; canReturn: boolean;
     address: Address; content: OrderContent | null;

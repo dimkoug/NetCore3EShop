@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223121502_ProductStock";
+    public override string LastMigrationId => "20261223123043_SavedAddresses";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1007,6 +1007,72 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Customers");
             });
 
+        modelBuilder.Entity("ShopProject.Domain.Customers.SavedAddress", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("CustomerId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Details", "ShopProject.Domain.Customers.SavedAddress.Details#CustomerDetails", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("AddressLine1")
+                            .IsRequired()
+                            .HasColumnType("text");
+
+                        b1.Property<string>("AddressLine2")
+                            .HasColumnType("text");
+
+                        b1.Property<string>("City")
+                            .IsRequired()
+                            .HasColumnType("text");
+
+                        b1.Property<string>("Country")
+                            .IsRequired()
+                            .HasColumnType("text");
+
+                        b1.Property<string>("Email")
+                            .IsRequired()
+                            .HasColumnType("text");
+
+                        b1.Property<string>("FirstName")
+                            .IsRequired()
+                            .HasColumnType("text");
+
+                        b1.Property<string>("LastName")
+                            .IsRequired()
+                            .HasColumnType("text");
+
+                        b1.Property<string>("PhoneNumber")
+                            .HasColumnType("text");
+
+                        b1.Property<string>("State")
+                            .HasColumnType("text");
+
+                        b1.Property<string>("ZipCode")
+                            .IsRequired()
+                            .HasColumnType("text");
+                    });
+
+                b.HasKey("Id");
+
+                b.HasIndex("CustomerId");
+
+                b.ToTable("SavedAddresses");
+            });
+
         modelBuilder.Entity("ShopProject.Domain.Messaging.OutgoingEmail", b =>
             {
                 var id = b.Property<int>("Id")
@@ -1785,6 +1851,15 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("ShopProject.Domain.Customers.SavedAddress", b =>
+            {
+                b.HasOne("ShopProject.Domain.Customers.Customer", null)
+                    .WithMany()
+                    .HasForeignKey("CustomerId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

@@ -38,7 +38,7 @@ One React app for shop and management, with the API as the only backend. Details
 - [x] Finding products: sorting, filters for price and brand, suggestions while typing
 - [x] Orders: "Your orders", order status, cancelling and returns
 - [x] Stock: counted per product, taken by orders and put back when they are cancelled or returned
-- [ ] Saved addresses
+- [x] Saved addresses: kept at checkout, chosen for the next order, deleted on the account page
 - [ ] Reviews with stars from buyers, approved by the owner
 - [ ] Wish list, save for later, recently viewed, "bought together"
 - [ ] Variants: one product page with a choice of colour and size
@@ -66,12 +66,12 @@ The complete wish list, checked against the code on 2026-12-23. ✅ done, 🟡 p
 | 1 | [Core e-commerce features](#1-core-e-commerce-features) | 1 | 7 | 5 |
 | 2 | [Pricing and promotions](#2-pricing-and-promotions) | 22 | 6 | 5 |
 | 3 | [Search and product discovery](#3-search-and-product-discovery) | 0 | 3 | 9 |
-| 4 | [Shopping cart and checkout](#4-shopping-cart-and-checkout) | 4 | 5 | 5 |
+| 4 | [Shopping cart and checkout](#4-shopping-cart-and-checkout) | 4 | 6 | 4 |
 | 5 | [Payment management](#5-payment-management) | 0 | 1 | 11 |
 | 6 | [Order management system (OMS)](#6-order-management-system-oms) | 1 | 3 | 11 |
 | 7 | [Inventory and warehouse management](#7-inventory-and-warehouse-management) | 0 | 1 | 14 |
 | 8 | [Shipping and logistics](#8-shipping-and-logistics) | 0 | 1 | 11 |
-| 9 | [Customer management and CRM](#9-customer-management-and-crm) | 2 | 2 | 10 |
+| 9 | [Customer management and CRM](#9-customer-management-and-crm) | 2 | 3 | 9 |
 | 10 | [B2B e-commerce](#10-b2b-e-commerce) | 0 | 1 | 14 |
 | 11 | [CMS and marketing](#11-cms-and-marketing) | 1 | 3 | 11 |
 | 12 | [Multi-store and SaaS capabilities](#12-multi-store-and-saas-capabilities) | 0 | 0 | 14 |
@@ -81,7 +81,7 @@ The complete wish list, checked against the code on 2026-12-23. ✅ done, 🟡 p
 | 16 | [MLOps platform](#16-mlops-platform) | 0 | 0 | 22 |
 | 17 | [Administration and security](#17-administration-and-security) | 0 | 5 | 12 |
 | 18 | [External integrations](#18-external-integrations) | 0 | 0 | 14 |
-| | **All 383** | **30** | **34** | **319** |
+| | **All 383** | **31** | **40** | **312** |
 
 ## 1. Core e-commerce features
 
@@ -170,7 +170,7 @@ Supported offer types:
 | ⬜ | Stock reservation | Temporary inventory reservation |  |
 | 🟡 | Checkout | Single-page and multi-step checkout | In steps |
 | ✅ | Guest checkout | Purchase without registration |  |
-| ⬜ | Address management | Billing and shipping addresses |  |
+| 🟡 | Address management | Billing and shipping addresses | Saved delivery addresses |
 | 🟡 | Cart recovery | Abandoned cart notifications | An offer when the visitor returns; no email |
 | ⬜ | Saved carts | Multiple saved shopping carts | One per account |
 | ⬜ | Quick reorder | Reorder previous purchases |  |
@@ -259,7 +259,7 @@ Supported offer types:
 | ✅ | Customer accounts | Registration, authentication and profiles |  |
 | ⬜ | Social login | OAuth and OpenID Connect |  |
 | ✅ | Customer groups | Retail, wholesale, VIP and custom groups |  |
-| ⬜ | Address book | Multiple billing and delivery addresses |  |
+| 🟡 | Address book | Multiple billing and delivery addresses | Up to ten delivery addresses |
 | ⬜ | Wishlist | Multiple wishlists |  |
 | ⬜ | Favorites | Favorite products and brands |  |
 | 🟡 | Notifications | Email, SMS, push and in-app | Emails about orders and the account; live messages for owners |
