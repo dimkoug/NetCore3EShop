@@ -112,7 +112,8 @@ How offers combine:
    applied once per order.
 2. Then the one best offer on the whole cart, on what is left to pay.
 3. Then the one best delivery offer.
-4. Gifts, cashback and referral rewards come on top.
+4. Gifts, cashback and referral rewards come on top. A friend counts only with a confirmed email address, otherwise anyone
+   could bring in friends that they made up.
 
 At checkout:
 
@@ -425,6 +426,8 @@ top of `AccountSecurityController`.
 - **New tokens:** a change that ends all sign-ins answers with tokens for this one. `renewSession` stores them, so the page stays.
 - **Recovery codes** are shown once and stay until the customer says that they are saved.
 - **The QR code** is drawn in the browser (`qrcode.react`), so the key goes to nobody else.
+- **Confirming the address of a new account** is not needed to sign in or order. The welcome email has the link, and
+  `/account/security` sends it again. It ends no sign-in, as nothing about the way in changes.
 - **The link to a new email address** opens `/confirm-email`, which changes it only after a click, because some mail programs open
   links by themselves.
 - **Owners without two-step sign-in** see a hint on the start page of `/manage`.
@@ -491,8 +494,6 @@ already show the message.
 - Only a whole order can be returned, and money is paid back outside the shop.
 - The owner is not told about a request to return an order; it shows in the list of orders.
 - An order placed as a guest is not in the account that is made later with the same email address.
-- Email addresses are not confirmed, so referral rewards could be earned with made-up accounts.
 - An abandoned cart gets its offer when the visitor returns; no email invites them back.
 - Banners are only shown on the front page, those of the place "Top".
-- Customers who register get no email to confirm their address.
 - `RequestLimits` counts in memory: it starts again after a restart, and several copies of `api` would each count for themselves.

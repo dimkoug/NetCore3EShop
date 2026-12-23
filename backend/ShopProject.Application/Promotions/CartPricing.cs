@@ -104,7 +104,8 @@ public sealed class CartPricing(
     private async Task<CustomerFacts> FactsAsync(Customer customer, CancellationToken ct) => new(customer.Id)
     {
         OrderCount = customer.OrderCount, Groups = customer.Groups, Birthday = customer.Birthday, Points = customer.Points,
-        WasReferred = customer.ReferredById is not null,
+        // Otherwise anyone could bring in friends that they made up.
+        WasReferred = customer.ReferredById is not null && await customers.IsEmailConfirmedAsync(customer.UserId, ct),
         Uses = [.. (await customers.ListOfferUsesAsync(customer.Id, ct)).Select(u => u with { UsedAt = settings.ToLocal(u.UsedAt) })]
     };
 }

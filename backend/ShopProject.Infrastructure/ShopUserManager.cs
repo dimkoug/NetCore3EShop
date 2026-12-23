@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using ShopProject.Application.Abstractions;
 using ShopProject.Application.Customers;
 using ShopProject.Domain.Common;
+using ShopProject.Infrastructure.Email;
 using ShopProject.Infrastructure.Persistence;
 
 namespace ShopProject.Infrastructure;
@@ -29,6 +30,12 @@ public sealed class ShopUserManager(
     /// <summary>For an account that so far only had a sign-in through another site.</summary>
     public override async Task<IdentityResult> AddPasswordAsync(IdentityUser user, string password) =>
         await PasswordChangedAsync(await base.AddPasswordAsync(user, password), user);
+
+    /// <summary>Leads to the page that confirms the address of a new account.</summary>
+    public async Task<string> WelcomeLinkAsync(IdentityUser user, EmailSettings email) =>
+        // After the #, so that the code does not end up in the logs of a web server.
+        email.Link($"/confirm-email#userId={Uri.EscapeDataString(user.Id)}&email={Uri.EscapeDataString(user.Email!)}" +
+                   $"&code={Uri.EscapeDataString(await GenerateEmailConfirmationTokenAsync(user))}&welcome=1");
 
     public override async Task<IdentityResult> ChangeEmailAsync(IdentityUser user, string newEmail, string token)
     {

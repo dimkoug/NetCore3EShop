@@ -113,13 +113,13 @@ public sealed class ShopFixture : IAsyncLifetime
     }
 
     /// <summary>The emails that arrived at this address, once there are as many as expected.</summary>
-    public async Task<List<(string Subject, string Html)>> EmailsAsync(string to, int count = 1)
+    public async Task<List<(string Subject, string Html)>> EmailsAsync(string to, int count = 1, bool welcome = false)
     {
         using var mailpit = new HttpClient { BaseAddress = new Uri($"http://{_mailpit.Hostname}:{_mailpit.GetMappedPublicPort(8025)}") };
         for (var attempt = 0; attempt < 50; attempt++)
         {
             var found = (await mailpit.GetFromJsonAsync<JsonElement>($"/api/v1/search?query=to:%22{Uri.EscapeDataString(to)}%22"))
-                .GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("ID").GetString()).ToList();
+                .GetProperty("messages").EnumerateArray().Where(m => m.GetProperty("Subject").GetString() == Welcome == welcome).Select(m => m.GetProperty("ID").GetString()).ToList();
             if (found.Count >= count)
             {
                 var emails = new List<(string, string)>();
@@ -134,6 +134,19 @@ public sealed class ShopFixture : IAsyncLifetime
         }
         throw new TimeoutException($"No {count} emails for {to}");
     }
+
+    private const string Welcome = "Welcome to Asp Core E-shop";
+
+    /// <summary>The values of the link in the email that every new customer gets.</summary>
+    public async Task<Dictionary<string, string>> WelcomeLinkAsync(string to)
+    {
+        var html = (await EmailsAsync(to, welcome: true))[0].Html;
+        var link = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Match(html, "href=\"[^#\"]*/confirm-email#([^\"]+)\"").Groups[1].Value);
+        return link.Split('&').Select(part => part.Split('=')).ToDictionary(part => part[0], part => Uri.UnescapeDataString(part[1]));
+    }
+
+    public async Task ConfirmEmailAsync(string to) =>
+        (await ApiClient().PostAsJsonAsync("/api/account/security/email/confirm", await WelcomeLinkAsync(to))).EnsureSuccessStatusCode();
 
     public HttpClient ApiClient() =>
         Api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });

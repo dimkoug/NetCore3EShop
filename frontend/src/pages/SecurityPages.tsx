@@ -72,8 +72,14 @@ function EmailPanel({ token, email }: { token: Token; email: string }) {
     const [next, setNext] = useState("");
     const [password, setPassword] = useState("");
     const [done, setDone] = useState("");
-    const { busy, fields, message, submit } = useSending();
+    const { busy, fields, message, send, submit } = useSending();
+    const { data } = useApi<Security>(address, token);
 
+    const confirm = () => send(async () => {
+        setDone("");
+        await request(`${address}/email/confirmation`, { method: "POST", token });
+        setDone(`We have sent the link to ${email}.`);
+    });
     const save = submit(async () => {
         setDone("");
         const newEmail = next.trim();
@@ -83,9 +89,15 @@ function EmailPanel({ token, email }: { token: Token; email: string }) {
         setDone(`We have sent a link to ${newEmail}. Your address changes when you open it.`);
     });
     return (
-        <Panel title="Email address">
+        <Panel title="Email address" actions={data && <Badge tone={data.emailConfirmed ? "good" : "warning"}>{data.emailConfirmed ? "Confirmed" : "Not confirmed"}</Badge>}>
             <Done>{done}</Done>
             <p className="mb-4">You sign in with <strong className="wrap-anywhere">{email}</strong>.</p>
+            {data?.emailConfirmed === false && (
+                <div className="mb-6 space-y-3">
+                    <p>Open the link in the email that we sent you when you registered.</p>
+                    <Button type="button" busy={busy} onClick={confirm}>Send the link again</Button>
+                </div>
+            )}
             <form onSubmit={save} className="space-y-4">
                 <FormError message={message("newEmail")} />
                 <Field label="New email address" type="email" autoComplete="email" maxLength={256} error={fields.newEmail} value={next} onChange={e => setNext(e.target.value)} />
@@ -260,12 +272,18 @@ export function ConfirmEmailPage() {
     const [userId, email, code] = ["userId", "email", "code"].map(name => link.get(name));
     const [done, setDone] = useState(false);
     const { busy, message, submit } = useSending();
+    const isNew = link.has("welcome");
+    const title = isNew ? "Confirm your email address" : "New email address";
 
     return (
         <Page narrow>
-            <title>New email address - Asp Core E-shop</title>
-            <PageHeader title="New email address" />
+            <title>{`${title} - Asp Core E-shop`}</title>
+            <PageHeader title={title} />
             {!userId || !email || !code ? <p>This link is not complete. <TextLink to={address}>Ask for a new one</TextLink></p>
+                : done && isNew ? <>
+                    <p role="status" className="mb-4">Your email address is confirmed.</p>
+                    <p><TextLink to="/">Go to the shop</TextLink></p>
+                </>
                 : done ? <>
                     <p role="status" className="mb-4 wrap-anywhere">{`Your email address is changed. Sign in with ${email} from now on.`}</p>
                     <p><TextLink to="/sign-in">Sign in</TextLink></p>
@@ -274,11 +292,12 @@ export function ConfirmEmailPage() {
                         await request(`${address}/email/confirm`, { method: "POST", body: { userId, email, code } });
                         setDone(true);
                         // The change ended all sign-ins, this one too.
-                        if (session) expire();
+                        if (session && !isNew) expire();
                     })}>
-                        <p>From now on you sign in with <strong className="wrap-anywhere">{email}</strong>, and we send all emails there.</p>
+                        {isNew ? <p>Is <strong className="wrap-anywhere">{email}</strong> your email address?</p>
+                            : <p>From now on you sign in with <strong className="wrap-anywhere">{email}</strong>, and we send all emails there.</p>}
                         <FormError message={message()} />
-                        <Button variant="primary" className="w-full" busy={busy}>Use this address</Button>
+                        <Button variant="primary" className="w-full" busy={busy}>{isNew ? "Confirm" : "Use this address"}</Button>
                     </form>
                 )}
         </Page>

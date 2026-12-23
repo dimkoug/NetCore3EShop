@@ -12,6 +12,13 @@ public static class AccountEmails
         <p>If you did not enter your address in our shop, you can ignore this message.</p>
         """);
 
+    public static EmailMessage Welcome(string to, string link) => new(to, "Welcome to Asp Core E-shop", $"""
+        <p>Thank you for registering. Please confirm that this is your email address:</p>
+        <p><a href="{WebUtility.HtmlEncode(link)}">Confirm my email address</a></p>
+        <p>The link works for one day. You can get a new one on the page "Sign-in and security" of your account.</p>
+        <p>If you did not register in our shop, you can ignore this message.</p>
+        """);
+
     /// <summary>Without a link on purpose: messages like this one are often imitated.</summary>
     public static EmailMessage PasswordChanged(string to) => new(to, "Your password was changed", """
         <p>The password of your account in our shop was just changed.</p>

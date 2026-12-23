@@ -104,6 +104,8 @@ internal sealed class InMemoryOffers : InMemoryRepository<Offer>, IOfferReposito
 
 internal sealed class InMemoryCustomers : InMemoryRepository<Customer>, ICustomerRepository
 {
+    public Task<bool> IsEmailConfirmedAsync(string userId, CancellationToken ct = default) => Task.FromResult(true);
+
     public List<SavedAddress> Addresses { get; } = [];
     public Task<List<SavedAddress>> ListAddressesAsync(string userId, CancellationToken ct = default) =>
         Task.FromResult(Addresses.Where(a => Items.Exists(c => c.Id == a.CustomerId && c.UserId == userId)).Reverse().ToList());

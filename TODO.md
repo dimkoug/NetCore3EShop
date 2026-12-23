@@ -22,7 +22,7 @@ One React app for shop and management, with the API as the only backend. Details
 
 - [ ] Email customers about abandoned carts, birthdays and vouchers
 - [ ] Give loyalty groups such as Gold automatically, for example by yearly spend
-- [ ] Confirm email addresses, so that referral rewards cannot be earned with made-up accounts
+- [x] Confirm email addresses, so that referral rewards cannot be earned with made-up accounts
 - [ ] A form for special prices per product (they can only be seeded)
 
 ## Shop

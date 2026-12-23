@@ -44,6 +44,9 @@ internal sealed class CustomerRepository(ApplicationDbContext context) : Reposit
     public Task<Customer?> FindByUserAsync(string userId, CancellationToken ct = default) =>
         Context.Customers.FirstOrDefaultAsync(c => c.UserId == userId, ct);
 
+    public Task<bool> IsEmailConfirmedAsync(string userId, CancellationToken ct = default) =>
+        Context.Users.AnyAsync(u => u.Id == userId && u.EmailConfirmed, ct);
+
     public Task<Customer?> FindByReferralCodeAsync(string code, CancellationToken ct = default) =>
         Context.Customers.FirstOrDefaultAsync(c => c.ReferralCode == code, ct);
 

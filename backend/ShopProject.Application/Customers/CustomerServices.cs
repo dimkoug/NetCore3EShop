@@ -19,6 +19,9 @@ public interface IAccountService
     Task<AccountModel> GetAsync(string userId, string email, CancellationToken ct = default);
     Task EnterBirthdayAsync(string userId, string email, DateOnly birthday, CancellationToken ct = default);
 
+    /// <summary>To be called when the account gets another address.</summary>
+    Task ChangeEmailAsync(string userId, string email, CancellationToken ct = default);
+
     /// <summary>What the customer kept at checkout, the last one first.</summary>
     Task<IReadOnlyList<SavedAddress>> ListAddressesAsync(string userId, CancellationToken ct = default);
 
@@ -54,6 +57,13 @@ public sealed class AccountService(
     public async Task EnterBirthdayAsync(string userId, string email, DateOnly birthday, CancellationToken ct = default)
     {
         (await FindOrAddAsync(userId, email, ct)).EnterBirthday(birthday, settings.Today(clock));
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    public async Task ChangeEmailAsync(string userId, string email, CancellationToken ct = default)
+    {
+        if (await customers.FindByUserAsync(userId, ct) is not { } customer) return;
+        customer.ChangeEmail(email);
         await unitOfWork.SaveChangesAsync(ct);
     }
 

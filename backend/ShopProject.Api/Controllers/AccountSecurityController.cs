@@ -16,7 +16,7 @@ using ShopProject.Infrastructure.Sessions;
 
 namespace ShopProject.Api.Controllers;
 
-public sealed record SecurityModel(bool TwoFactor, int RecoveryCodesLeft);
+public sealed record SecurityModel(bool TwoFactor, int RecoveryCodesLeft, bool EmailConfirmed);
 
 public sealed record AuthenticatorModel(string SharedKey, string Uri);
 
@@ -56,7 +56,7 @@ public class AccountSecurityController(
     public async Task<SecurityModel> Get()
     {
         var user = await UserAsync();
-        return new SecurityModel(user.TwoFactorEnabled, await userManager.CountRecoveryCodesAsync(user));
+        return new SecurityModel(user.TwoFactorEnabled, await userManager.CountRecoveryCodesAsync(user), user.EmailConfirmed);
     }
 
     /// <summary>Ends all other sign-ins.</summary>
@@ -88,17 +88,37 @@ public class AccountSecurityController(
         return NoContent();
     }
 
-    /// <summary>With the values of the link. Without a sign-in, as the link may be opened on another device. Ends all sign-ins.</summary>
+    /// <summary>Emails the link for the present address again. Without a password, as nothing changes.</summary>
+    [HttpPost("email/confirmation")]
+    public async Task<IActionResult> SendConfirmation()
+    {
+        var user = await UserAsync();
+        if (user.EmailConfirmed) throw new DomainException("Your email address is already confirmed.");
+        if (!limits.AllowAccountEmail(user.Email!, HttpContext.Connection.RemoteIpAddress))
+            throw new TooManyRequestsException("Too many emails were sent to this address. Try again in an hour.");
+        outbox.Add(AccountEmails.Welcome(user.Email!, await userManager.WelcomeLinkAsync(user, email)));
+        await unitOfWork.SaveChangesAsync();
+        return NoContent();
+    }
+
+    /// <summary>With the values of the link. Without a sign-in, as the link may be opened on another device. A new address ends all sign-ins.</summary>
     [HttpPost("email/confirm"), AllowAnonymous]
-    public async Task<IActionResult> ConfirmEmail(ConfirmEmailRequest request)
+    public async Task<IActionResult> ConfirmEmail(ConfirmEmailRequest request, [FromServices] IAccountService accounts)
     {
         var user = await userManager.FindByIdAsync(request.UserId)
                    ?? throw new DomainException(userManager.ErrorDescriber.InvalidToken().Description);
+        if (string.Equals(request.Email, user.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            Check(await userManager.ConfirmEmailAsync(user, request.Code));
+            return NoContent();
+        }
+
         // Customers sign in with the user name, so both change or none.
         await unitOfWork.InTransactionAsync(async () =>
         {
             Check(await userManager.ChangeEmailAsync(user, request.Email, request.Code));
             Check(await userManager.SetUserNameAsync(user, request.Email));
+            await accounts.ChangeEmailAsync(user.Id, request.Email);
         });
         return NoContent();
     }

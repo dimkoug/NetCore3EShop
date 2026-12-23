@@ -80,7 +80,8 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
     const recoveryCodes = ["AAAA-1111", "BBBB-2222"];
     function security(call: string, body: any): Reply {
         const refused = (detail: string): Reply => [400, { status: 400, detail }];
-        if (call === "GET ") return [200, { twoFactor, recoveryCodesLeft: twoFactor ? 2 : 0 }];
+        if (call === "GET ") return [200, { twoFactor, recoveryCodesLeft: twoFactor ? 2 : 0, emailConfirmed: true }];
+        if (call === "POST /email/confirmation") return [204];
         if (call === "GET /personal-data") return [200, { Email: "ada@example.com" }];
         if (call === "POST /two-factor" && body.code !== "123456") return refused("This code is not right.");
         if ((body.currentPassword ?? body.password) !== password) return refused("Incorrect password.");

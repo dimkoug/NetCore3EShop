@@ -23,7 +23,7 @@ export interface Department { id: number; title: string; categories: { id: numbe
 export interface Category { id: number; title: string; children: Category[] }
 export interface Filter { title: string; values: string[] }
 export interface Brand { id: number; title: string }
-export interface Security { twoFactor: boolean; recoveryCodesLeft: number }
+export interface Security { twoFactor: boolean; emailConfirmed: boolean; recoveryCodesLeft: number }
 
 /** Texts of owners are plain text, whatever is in them. A day has no time: 2026-12-20. */
 export interface ContentSummary { id: number; title: string; excerpt: string; picture: string | null; date: string }

@@ -36,6 +36,9 @@ public class Customer : Entity
     public string ReferralCode { get; private set; } = "";
     public int? ReferredById { get; private set; }
 
+    /// <summary>After the account has got another address, so that both stay the same.</summary>
+    public void ChangeEmail(string email) => Email = Guard.Required(email, "Email");
+
     /// <summary>For the customer: only once, otherwise every week could be a birthday.</summary>
     public void EnterBirthday(DateOnly birthday, DateOnly today)
     {

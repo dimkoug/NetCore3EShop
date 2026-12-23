@@ -130,6 +130,35 @@ describe("email address", () => {
         expect(await screen.findByRole("alert")).toHaveTextContent("Invalid token.");
     });
 
+    test("the link of the welcome email confirms the address and keeps the sign-in", async () => {
+        fakeApi();
+        const user = openSignedIn("/confirm-email#userId=7&email=ada%40example.com&code=right&welcome=1");
+
+        await user.click(await screen.findByRole("button", { name: "Confirm" }));
+
+        expect(await screen.findByText("Your email address is confirmed.")).toBeVisible();
+        expect(sessionStorage.getItem("session")).not.toBeNull();
+    });
+
+    test("a confirmed address needs no link", async () => {
+        fakeApi();
+        openSignedIn();
+        expect(await (await part("Email address")).findByText("Confirmed")).toBeVisible();
+        expect((await part("Email address")).queryByRole("button", { name: "Send the link again" })).toBeNull();
+    });
+
+    test("an address that is not confirmed gets the link again", async () => {
+        const api = fakeApi({ "GET /account/security": () => [200, { twoFactor: false, recoveryCodesLeft: 0, emailConfirmed: false }] });
+        const user = openSignedIn();
+        const panel = await part("Email address");
+        expect(await panel.findByText("Not confirmed")).toBeVisible();
+
+        await user.click(panel.getByRole("button", { name: "Send the link again" }));
+
+        expect(await panel.findByRole("status")).toHaveTextContent("We have sent the link to ada@example.com.");
+        expect(api.calls()).toContain("POST /api/account/security/email/confirmation");
+    });
+
     test("a link that is cut off says so", async () => {
         fakeApi();
         open("/confirm-email#userId=7");

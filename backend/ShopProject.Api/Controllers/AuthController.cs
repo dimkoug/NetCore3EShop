@@ -32,7 +32,7 @@ public sealed record ResetPasswordRequest(
 
 [ApiController, Route("api/auth")]
 public class AuthController(
-    ApiSignInManager signInManager, UserManager<IdentityUser> userManager, IAccountService accounts,
+    ApiSignInManager signInManager, ShopUserManager userManager, IAccountService accounts,
     IEmailOutbox outbox, IUnitOfWork unitOfWork, EmailSettings email, IOptionsMonitor<BearerTokenOptions> tokens, TimeProvider clock,
     RequestLimits limits, EndedSessions endedSessions)
     : ControllerBase
@@ -49,6 +49,8 @@ public class AuthController(
 
         await userManager.AddToRoleAsync(user, Roles.Client);
         await accounts.RegisterAsync(user.Id, request.Email, request.Birthday, request.ReferralCode);
+        outbox.Add(AccountEmails.Welcome(request.Email, await userManager.WelcomeLinkAsync(user, email)));
+        await unitOfWork.SaveChangesAsync();
         return NoContent();
     }
 

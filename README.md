@@ -132,9 +132,10 @@ an owner.
 | `GET /api/products/{id}/reviews?page=` | Approved reviews, 10 per page, the last one first. The average is in `GET /api/products/{id}` |
 | `GET`, `PUT`, `DELETE /api/account/reviews/{productId}` `{"stars", "name", "text"}` | The customer's own review and whether they can write one; write or change it; delete it |
 | `GET /api/manage/reviews?q=&page=`, `GET`, `PUT .../{id}` | Reviews for the owner, waiting ones first. `PUT` sends the review back as it was read, with a new `status` |
-| `GET /api/account/security` | Whether two-step sign-in is on, and how many recovery codes are left |
+| `GET /api/account/security` | Whether two-step sign-in is on, how many recovery codes are left, and `emailConfirmed` |
+| `POST /api/account/security/email/confirmation` | Email the link that confirms the present address again |
 | `PUT /api/account/security/password` `{"currentPassword", "newPassword"}` | New password. Answers with new tokens, as all others stop working |
-| `POST /api/account/security/email` `{"newEmail", "password"}`, `POST .../email/confirm` `{"userId", "email", "code"}` | Email a link to the new address; change it with the values in the link, without a token |
+| `POST /api/account/security/email` `{"newEmail", "password"}`, `POST .../email/confirm` `{"userId", "email", "code"}` | Email a link to the new address; change it, or confirm the address of a new account, with the values in the link, without a token |
 | `POST /api/account/security/authenticator` `{"password"}`, `POST .../two-factor` `{"code", "password"}` | Key for an authenticator app; turn two-step sign-in on with a code from it. Answers with recovery codes and new tokens |
 | `DELETE /api/account/security/two-factor`, `POST .../recovery-codes` `{"password"}` | Turn it off, which answers with new tokens; replace the recovery codes |
 | `GET /api/account/security/personal-data`, `DELETE /api/account/security` `{"password"}` | What is stored about the account; delete it |

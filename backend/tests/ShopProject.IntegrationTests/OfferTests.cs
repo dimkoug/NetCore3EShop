@@ -244,11 +244,26 @@ public class OfferTests(ShopFixture shop)
         var reward = await AddOfferAsync(new OfferRule { Type = OfferType.Referral, Discount = DiscountKind.Amount, Value = 10 });
         var (referrer, _) = await NewCustomerAsync();
         var referralCode = (await AccountAsync(referrer)).GetProperty("referralCode").GetString();
-        var (friend, _) = await NewCustomerAsync(new { referralCode });
+        var (friend, friendsEmail) = await NewCustomerAsync(new { referralCode });
+        await shop.ConfirmEmailAsync(friendsEmail);
 
         foreach (var _ in new[] { 1, 2 }) await JsonAsync(await OrderAsync(friend, await CartWithAsync(friend, Phone)));
 
         Assert.Equal(10m, Number(await AccountAsync(referrer), "credit"));
+        await shop.QueryAsync(db => db.Offers.Where(o => o.Id == reward).ExecuteDeleteAsync());
+    }
+
+    [Fact]
+    public async Task A_friend_whose_address_is_not_confirmed_brings_no_reward()
+    {
+        var reward = await AddOfferAsync(new OfferRule { Type = OfferType.Referral, Discount = DiscountKind.Amount, Value = 10 });
+        var (referrer, _) = await NewCustomerAsync();
+        var referralCode = (await AccountAsync(referrer)).GetProperty("referralCode").GetString();
+        var (friend, _) = await NewCustomerAsync(new { referralCode });
+
+        await JsonAsync(await OrderAsync(friend, await CartWithAsync(friend, Phone)));
+
+        Assert.Equal(0m, Number(await AccountAsync(referrer), "credit"));
         await shop.QueryAsync(db => db.Offers.Where(o => o.Id == reward).ExecuteDeleteAsync());
     }
 
@@ -344,7 +359,8 @@ public class OfferTests(ShopFixture shop)
         var reward = await AddOfferAsync(new OfferRule { Type = OfferType.Referral, Discount = DiscountKind.Amount, Value = 10 });
         var (referrer, _) = await NewCustomerAsync();
         var referralCode = (await AccountAsync(referrer)).GetProperty("referralCode").GetString();
-        var (friend, _) = await NewCustomerAsync(new { referralCode });
+        var (friend, friendsEmail) = await NewCustomerAsync(new { referralCode });
+        await shop.ConfirmEmailAsync(friendsEmail);
         var order = await JsonAsync(await OrderAsync(friend, await CartWithAsync(friend, Phone)));
 
         await DeleteOrderAsync(order);

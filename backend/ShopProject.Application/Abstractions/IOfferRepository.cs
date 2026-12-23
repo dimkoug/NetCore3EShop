@@ -25,6 +25,9 @@ public interface ICustomerRepository : IRepository<Customer>
     /// <param name="userId">The id of the account.</param>
     Task<Customer?> FindByUserAsync(string userId, CancellationToken ct = default);
 
+    /// <summary>Whether the customer has opened the link that was sent to the address of the account.</summary>
+    Task<bool> IsEmailConfirmedAsync(string userId, CancellationToken ct = default);
+
     Task<Customer?> FindByReferralCodeAsync(string code, CancellationToken ct = default);
 
     /// <summary>The last one first, ready to be removed.</summary>
