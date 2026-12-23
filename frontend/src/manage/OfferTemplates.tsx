@@ -26,7 +26,7 @@ export function OfferTemplates() {
         <title>Ready-made offers - Manage Asp Core E-shop</title>
         <PageHeader title="Ready-made offers" />
         <p className="mb-4 max-w-3xl">Choose one to open a form that is already filled in. Any kind of offer can be combined with any way to activate it.</p>
-        {error && error.status !== 401 && <NotLoaded error={error} retry={retry} />}
+        {error && <NotLoaded error={error} retry={retry} />}
         <div className="grid items-start gap-4 lg:grid-cols-2">
             {data?.map(({ title, templates }) => (
                 <Panel key={title} title={title}>
@@ -49,7 +49,7 @@ export function OfferTemplates() {
 export function OfferToDo() {
     const name = useSearchParams()[0].get("template");
     const { data, error, retry } = useTemplates(name !== null);
-    if (error && error.status !== 401) return <div className="mb-4 max-w-3xl"><NotLoaded error={error} retry={retry} /></div>;
+    if (error) return <div className="mb-4 max-w-3xl"><NotLoaded error={error} retry={retry} /></div>;
     const toDo = data?.flatMap(g => g.templates).find(t => t.title === name)?.toDo;
     return toDo && <p className="mb-4 max-w-3xl rounded-md bg-quiet px-4 py-2.5 font-semibold">{toDo}</p>;
 }

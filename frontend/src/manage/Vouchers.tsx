@@ -45,7 +45,7 @@ function Codes({ offer }: { offer: number }) {
         }
     }
 
-    if (failed && failed.status !== 401) return <div className="mt-4 max-w-3xl"><NotLoaded error={failed} retry={retry} /></div>;
+    if (failed) return <div className="mt-4 max-w-3xl"><NotLoaded error={failed} retry={retry} /></div>;
     if (!data) return null;
     return (
         <Panel title="Vouchers" className="mt-4 max-w-3xl">

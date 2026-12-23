@@ -21,7 +21,8 @@ public sealed class HomePageService(
 
     /// <summary>
     /// More than fit in the row, because a product that an offer names is not always cheaper. Not all of them: an offer can
-    /// cover the whole shop.
+    /// cover the whole shop. Every way of naming products has this many of its own, and all of them get their prices, because
+    /// only the prices tell which offers are the best.
     /// </summary>
     private const int OfferCandidates = 48;
 

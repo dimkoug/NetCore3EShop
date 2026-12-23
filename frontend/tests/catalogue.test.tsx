@@ -124,6 +124,39 @@ describe("the category tree", () => {
         expect(screen.queryByText(reason)).toBeNull();
     });
 
+    test.each([
+        ["up", "Shirts"], ["down", "Shoes"], ["down", "Shirts"],
+    ])("a refused move %s of %s gives the focus back to its button", async (way, title) => {
+        let refuse = () => {};
+        fakeManageApi({ overrides: Object.fromEntries([2, 3].map(id => [`POST /shop-categories/${id}/move`,
+            () => new Promise<[number, unknown]>(resolve => { refuse = () => resolve([400, { detail: "Not now." }]); })])) });
+        const { user } = openAsOwner("/manage/shop-categories");
+
+        (await screen.findByRole("button", { name: `Move ${title} ${way}` })).focus();
+        await user.keyboard("{Enter}");
+        expect(titles("Clothing")).not.toEqual(["Shoes", "Shirts", "Hats"]);
+        await act(async () => refuse());
+
+        expect(await screen.findByText("Not now.")).toBeVisible();
+        expect(titles("Clothing")).toEqual(["Shoes", "Shirts", "Hats"]);
+        expect(screen.getByRole("button", { name: `Move ${title} ${way}` })).toHaveFocus();
+    });
+
+    test("a refused move leaves the focus where the owner has put it since", async () => {
+        let refuse = () => {};
+        fakeManageApi({ overrides: {
+            "POST /shop-categories/2/move": () => new Promise(resolve => { refuse = () => resolve([400, { detail: "Not now." }]); }),
+        } });
+        const { user } = openAsOwner("/manage/shop-categories");
+        await user.click(await screen.findByRole("button", { name: "Move Shoes down" }));
+
+        screen.getByRole("link", { name: "Add shop category" }).focus();
+        await act(async () => refuse());
+
+        await screen.findByText("Not now.");
+        expect(screen.getByRole("link", { name: "Add shop category" })).toHaveFocus();
+    });
+
     test("a move after the sign-in has ended goes back and asks for a new one", async () => {
         const api = fakeManageApi();
         const { user } = openAsOwner("/manage/shop-categories");
@@ -163,6 +196,18 @@ describe("the category tree", () => {
 
         expect(await screen.findByText("“Hats” is deleted.")).toBeVisible();
         expect(api.calls()).toContain("DELETE /api/manage/shop-categories/4");
+    });
+
+    test("saving a category sends its features back", async () => {
+        const api = fakeManageApi();
+        const before = structuredClone(api.stored["shop-categories"]![1]);
+        const { user } = openAsOwner("/manage/shop-categories/2");
+
+        await user.click(await screen.findByRole("button", { name: "Save" }));
+
+        await screen.findByText("“Shoes” is saved.");
+        expect(before!.features).toHaveLength(1);
+        expect(api.sent("PUT /api/manage/shop-categories/2")).toEqual([before]);
     });
 
     test("a new one below another has its parent chosen", async () => {
@@ -218,7 +263,31 @@ describe("products", () => {
         await user.click(await screen.findByRole("button", { name: "Save" }));
 
         await screen.findByText(/is saved/);
+        expect(before!.children).toHaveLength(1);
         expect(api.sent("PUT /api/manage/products/1")).toEqual([before]);
+    });
+
+    test("say so when their pictures and features cannot be loaded, and try again", async () => {
+        let asked = 0;
+        const api = fakeManageApi({ overrides: { "GET /products/1": () => asked++ === 1 ? [500] : [200, api.stored.products![0]] } });
+        const { user } = openAsOwner("/manage/products/1");
+
+        // The form has loaded, and what is below it has not.
+        await user.type(await screen.findByLabelText("Title"), " new");
+        await user.click(await screen.findByRole("button", { name: "Try again" }));
+
+        expect(await screen.findByRole("region", { name: "Features" })).toBeVisible();
+        expect(screen.getByLabelText("Title")).toHaveValue("Product 1 new");
+    });
+
+    test("cannot go well with themselves", async () => {
+        fakeManageApi();
+        const { user } = openAsOwner("/manage/products/2");
+
+        await user.type(await screen.findByRole("searchbox", { name: "Goes well with" }), "product 2");
+
+        expect(await screen.findByRole("button", { name: "Product 20" })).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Product 2" })).toBeNull();
     });
 
     test("a stored picture can be deleted without losing what was typed", async () => {

@@ -48,6 +48,27 @@ public class ShopApiTests(ShopFixture shop)
         Assert.Equal(4, filters[0].GetProperty("values").GetArrayLength());
     }
 
+    /// <summary>Features are attached to the lowest categories, but customers also look at those above.</summary>
+    [Theory]
+    [InlineData("Electronics", "Colour, Storage")]
+    [InlineData("Phones & Tablets", "Colour, Storage")]
+    [InlineData("Fashion", "Colour, Size")]
+    [InlineData("Computers", "Storage")]
+    [InlineData("Home", "")]
+    public async Task A_category_has_the_filters_of_all_below_it_once(string title, string expected)
+    {
+        var category = await shop.QueryAsync(db => db.ShopCategories.SingleAsync(c => c.Title == title));
+
+        var filters = (await GetAsync($"/api/filters?categoryId={category.Id}")).EnumerateArray().ToList();
+
+        Assert.Equal(expected, string.Join(", ", filters.Select(f => f.GetProperty("title").GetString())));
+        Assert.All(filters, f => Assert.Equal(4, f.GetProperty("values").GetArrayLength()));
+    }
+
+    [Fact]
+    public async Task An_unknown_category_has_no_filters() =>
+        Assert.Equal(HttpStatusCode.NotFound, (await shop.ApiClient().GetAsync("/api/filters?categoryId=999999")).StatusCode);
+
     [Fact]
     public async Task Categories_come_as_a_tree()
     {

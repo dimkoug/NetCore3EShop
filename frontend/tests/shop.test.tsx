@@ -342,6 +342,7 @@ describe("account and checkout", () => {
 
         expect(await screen.findByText(/1 Main St/)).toBeVisible();
         expect(screen.getByText("Cash on delivery")).toBeVisible();
+        expect(screen.getAllByText("Next-day delivery").length).toBeGreaterThan(1); // with the address and in the total
         expect(screen.getByText("Total €24.99")).toBeVisible();
         expect(screen.getByText("Review", { selector: "[aria-current=step]" })).toBeVisible();
 

@@ -1,9 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../src/App";
 import { fakeApi } from "./fakeApi";
+import { widen } from "./setup";
 
 function open(address: string) {
     render(<MemoryRouter initialEntries={[address]}><App /></MemoryRouter>);
@@ -184,6 +185,52 @@ describe("header", () => {
         expect(await screen.findByRole("heading", { level: 1, name: "Clothing" })).toBeVisible();
     });
 
+    test("a department chosen without a search is forgotten on the front page", async () => {
+        fakeApi();
+        const user = open("/");
+        await user.selectOptions(await screen.findByRole("combobox", { name: "Department" }), await screen.findByRole("option", { name: "Clothing" }));
+        await user.click(screen.getByRole("button", { name: "Search" }));
+        await screen.findByRole("heading", { level: 1, name: "Clothing" });
+
+        await user.click(within(screen.getByRole("banner")).getByRole("link", { name: "Asp Core E-shop" }));
+
+        await screen.findByRole("region", { name: "Featured products" });
+        expect(screen.getByRole("combobox", { name: "Department" })).toHaveDisplayValue("All");
+    });
+
+    test.each(["x", "99"])("an unknown department in the address (%s) does not lead to a missing page", async category => {
+        fakeApi({ "GET /filters": () => [200, []] });
+        const user = open(`/products?category=${category}`);
+        await screen.findByRole("option", { name: "Clothing" });
+
+        await user.click(screen.getByRole("button", { name: "Search" }));
+
+        expect(await screen.findByRole("heading", { level: 1, name: "All products" })).toBeVisible();
+    });
+
+    test("links of the strip that do not fit cannot be reached with the keyboard", async () => {
+        const category = (id: number, title: string) => ({ id, title, children: [] });
+        fakeApi({ "GET /categories": () => [200, [category(1, "First"), category(2, "Second"), category(3, "Third")]] });
+        // jsdom has no layout: from this one on they are in a second line, which is cut off.
+        let wrapped = "Third";
+        const top = vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+            const all = [...this.parentElement!.children].map(e => e.textContent);
+            return all.includes(wrapped) && all.indexOf(this.textContent) >= all.indexOf(wrapped) ? 40 : 0;
+        });
+        open("/cart");
+
+        const strip = within(await screen.findByRole("navigation", { name: "Departments" }));
+        const hidden = async () => (await strip.findAllByRole("link")).filter(l => l.closest("[inert]")).map(l => l.textContent);
+        expect(await hidden()).toEqual(["Third"]);
+        wrapped = "Second";
+        fireEvent(window, new Event("resize"));
+        expect(await hidden()).toEqual(["Second", "Third"]);
+        wrapped = "";
+        fireEvent(window, new Event("resize"));
+        expect(await hidden()).toEqual([]);
+        top.mockRestore();
+    });
+
     test("the strip leads to the categories below the departments", async () => {
         const category = (id: number, title: string, children: unknown[] = []) => ({ id, title, children });
         fakeApi({ "GET /categories": () => [200, [
@@ -242,6 +289,43 @@ describe("list", () => {
         expect(await screen.findByText("30 products, page 2 of 3")).toBeVisible();
     });
 
+    test("beyond the last page it does not claim to be one of the pages", async () => {
+        fakeApi();
+        open("/products?page=5");
+
+        expect(await screen.findByText("30 products")).toBeVisible();
+        expect(screen.getByText("There is no page 5.")).toBeVisible();
+        expect(screen.queryByText(/5 of 3/)).toBeNull();
+    });
+
+    test("a department has the filters of the categories below it", async () => {
+        fakeApi();
+        open("/category/1");
+
+        expect(await screen.findByRole("checkbox", { name: "Red" })).toBeInTheDocument();
+    });
+
+    test("a chosen filter can be taken away where there are no filters", async () => {
+        const api = fakeApi({ "GET /filters": () => [200, []] });
+        const user = open("/category/2?attribute=Red");
+
+        await user.click(await screen.findByRole("button", { name: "Clear filters" }));
+
+        await waitFor(() => expect(api.calls().at(-1)).toBe("GET /api/products?categoryId=2"));
+        expect(screen.queryByRole("region", { name: "Filters" })).toBeNull();
+    });
+
+    test("the dialog with the filters closes when there is room for them beside the products", async () => {
+        fakeApi();
+        const user = open("/products");
+        await user.click(await screen.findByRole("button", { name: "Filters" }));
+        expect(screen.getByRole("dialog", { name: "Filters" })).toBeVisible();
+
+        act(widen);
+
+        expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
     test("on a phone the filters are in a dialog", async () => {
         const api = fakeApi();
         const user = open("/products");
@@ -293,7 +377,7 @@ describe("product page", () => {
         expect((await path.findAllByRole("link")).map(l => `${l.textContent} ${l.getAttribute("href")}`)).toEqual(["Clothing /category/1", "Shoes /category/2"]);
         expect(screen.getByText("You save €100.00")).toBeVisible();
         expect(screen.getByText("Standard delivery €4.90")).toBeVisible();
-        expect(screen.getByText("Next day delivery €9.90")).toBeVisible();
+        expect(screen.getByText("Next-day delivery €9.90")).toBeVisible();
         expect(screen.queryByRole("button", { name: /Show picture/ })).toBeNull();
     });
 });

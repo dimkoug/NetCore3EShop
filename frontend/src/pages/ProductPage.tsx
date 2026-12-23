@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { money, useApi, type ProductDetails } from "../api";
-import { deliveries } from "../components/CartOptions";
+import { deliveryNames } from "../components/CartOptions";
 import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { Path } from "../components/Path";
@@ -80,7 +80,7 @@ function BuyBox({ product }: { product: ProductDetails }) {
             <p className="text-price-large font-bold tracking-[-0.02em] tabular-nums">{money(product.offerPrice ?? product.price)}</p>
             <ul className="text-muted">
                 {product.deliveryOptions.map(({ method, cost }) => (
-                    <li key={method}>{`${deliveries[method]} delivery ${cost === 0 ? "for free" : money(cost)}`}</li>
+                    <li key={method}>{`${deliveryNames[method]} ${cost === 0 ? "for free" : money(cost)}`}</li>
                 ))}
             </ul>
             <div className="flex items-center gap-3">

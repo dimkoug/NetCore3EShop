@@ -47,7 +47,6 @@ public class CatalogController(
     IProductCatalog catalog,
     IHomePageService home,
     ICategoryMenuService menu,
-    ICrudService<ShopCategoryModel> categories,
     ICrudService<FeatureModel> features,
     ShopSettings settings) : ControllerBase
 {
@@ -95,15 +94,15 @@ public class CatalogController(
     [HttpGet("categories")]
     public Task<IReadOnlyList<CategoryMenuItem>> Categories() => menu.GetAsync();
 
-    /// <summary>The feature values to filter by: those of one category, or all that are used by a category.</summary>
+    /// <summary>The feature values to filter by: those of one category and all below it, or all that are used by a category.</summary>
     [HttpGet("filters")]
     public async Task<ActionResult<List<ProductFilterOption>>> Filters(int? categoryId)
     {
         IEnumerable<FeatureModel> found;
         if (categoryId is { } id)
         {
-            if (await categories.GetAsync(id) is not { } category) return NotFound();
-            found = category.Features;
+            if (await catalog.GetFiltersAsync(id) is not { } filters) return NotFound();
+            found = filters;
         }
         else
         {

@@ -9,7 +9,7 @@ import { Pager } from "../ui/Pager";
 import { Panel } from "../ui/Panel";
 import { Table, type Column } from "../ui/Table";
 import { DeleteDialog } from "./DeleteDialog";
-import { pictureAddress, useManageApi, type Item, type ItemList } from "./manageApi";
+import { pictureAddress, useManage, useManageApi, type Item, type ItemList } from "./manageApi";
 import { kindOf, nameOf, textOf, type Section } from "./sections";
 
 /** The items of a section, page by page. Page and search are in the address. `children` come above the list. */
@@ -51,7 +51,7 @@ export function ListPage({ section, children }: { section: Section; children?: R
         <title>{`${section.title} - Manage Asp Core E-shop`}</title>
         <PageHeader title={section.title} actions={add} />
         {children}
-        {error && error.status !== 401 ? <NotLoaded error={error} retry={retry} /> : (
+        {error ? <NotLoaded error={error} retry={retry} /> : (
             <div aria-busy={loading}>
                 {section.search && <Search key={q} text={q} section={section} />}
                 {data && (data.totalCount === 0
@@ -96,7 +96,16 @@ function Search({ text, section }: { text: string; section: Section }) {
     );
 }
 
+/** Instead of what could not be loaded. After signing in it loads by itself. */
 export function NotLoaded({ error, retry }: { error: ApiError; retry: () => void }) {
+    const { askToSignIn } = useManage();
+    // No alert: the dialog has already said it.
+    if (error.status === 401) return (
+        <Panel>
+            <p className="mb-3 font-semibold">Your sign-in has ended. Sign in to see this.</p>
+            <Button type="button" onClick={askToSignIn}>Sign in</Button>
+        </Panel>
+    );
     return (
         <div role="alert">
             <Panel>

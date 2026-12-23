@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import type { Category } from "../api";
 import { isOwner, useShop } from "../shop";
@@ -71,10 +71,17 @@ function SearchForm({ text, department }: { text: string; department: string }) 
     const { categories } = useShop();
     // Kept here and not only in the field, because the departments may arrive after it.
     const [category, setCategory] = useState(department);
+    // One that was chosen without a text is not in the address, so the front page has to forget it.
+    const { pathname } = useLocation();
+    useEffect(() => {
+        if (pathname === "/") setCategory(department);
+    }, [pathname, department]);
 
     function search(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        const q = String(new FormData(event.currentTarget).get("q")).trim();
+        const form = new FormData(event.currentTarget);
+        // As the list shows it: the address can name a department that does not exist.
+        const q = String(form.get("q")).trim(), category = String(form.get("category") ?? "");
         if (!q) navigate(category ? `/category/${category}` : "/products");
         else navigate(`/products?${new URLSearchParams(category ? { q, category } : { q })}`);
     }
@@ -82,7 +89,7 @@ function SearchForm({ text, department }: { text: string; department: string }) 
         <form role="search" onSubmit={search}
             className="flex h-11 w-full rounded-lg bg-panel text-ink max-lg:order-last focus-within:outline-3 focus-within:outline-offset-1 focus-within:outline-focus lg:w-auto lg:flex-1">
             <div className="relative flex shrink-0 rounded-l-lg bg-quiet">
-                <select aria-label="Department" value={category} onChange={e => setCategory(e.target.value)}
+                <select name="category" aria-label="Department" value={category} onChange={e => setCategory(e.target.value)}
                     className="max-w-28 min-w-0 appearance-none truncate rounded-l-lg pr-7.5 pl-3 field-sizing-content text-[0.9375rem]! outline-none focus-visible:bg-line sm:max-w-44">
                     <option value="" className="bg-panel">All</option>
                     {categories.data?.map(({ id, title }) => <option key={id} value={id} className="bg-panel">{title}</option>)}
@@ -100,11 +107,26 @@ function SearchForm({ text, department }: { text: string; department: string }) 
 function Departments() {
     const { categories } = useShop();
     const links = categories.data?.flatMap((top): Category[] => top.children.length ? top.children : [top]) ?? [];
+    const list = useRef<HTMLUListElement>(null);
+    // The others are in lines below the first, which are cut off. The keyboard must not get to them.
+    const [fitting, setFitting] = useState(Infinity);
+    const look = useCallback(() => {
+        const items = [...list.current!.children] as HTMLElement[];
+        const wrapped = items.findIndex(item => item.offsetTop > items[0]!.offsetTop);
+        setFitting(wrapped < 0 ? Infinity : wrapped);
+    }, []);
+    useLayoutEffect(look, [look, categories.data]);
+    useEffect(() => {
+        window.addEventListener("resize", look);
+        // The titles get another width when the font arrives.
+        void document.fonts?.ready.then(() => { if (list.current) look(); });
+        return () => window.removeEventListener("resize", look);
+    }, [look]);
     return (
         <nav aria-label="Departments" className="-ml-1 min-w-0 flex-1 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] sm:h-10 sm:overflow-hidden">
-            <ul className="flex gap-x-5 pl-1 sm:flex-wrap sm:gap-x-6.5">
-                {links.map(({ id, title }) => (
-                    <li key={id} className="shrink-0">
+            <ul ref={list} className="flex gap-x-5 pl-1 sm:flex-wrap sm:gap-x-6.5">
+                {links.map(({ id, title }, i) => (
+                    <li key={id} inert={i >= fitting} className="shrink-0">
                         <Link to={`/category/${id}`} className="flex h-10 items-center font-medium whitespace-nowrap underline-offset-4 -outline-offset-3! hover:underline">{title}</Link>
                     </li>
                 ))}

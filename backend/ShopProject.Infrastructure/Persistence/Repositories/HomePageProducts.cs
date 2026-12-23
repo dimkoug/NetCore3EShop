@@ -14,6 +14,12 @@ internal sealed class HomePageProducts(ApplicationDbContext context) : IHomePage
     /// </summary>
     private const int LookedThrough = 500;
 
+    /// <summary>The same for all categories of an offer together, however many are below the one that it names.</summary>
+    private const int LookedThroughInAll = 5000;
+
+    /// <summary>How many products each brand, tag or category gets at least: one row of the page.</summary>
+    private const int Row = 12;
+
     private IQueryable<Product> Visible => context.Products.AsNoTracking().Where(p => p.Published && !p.Deleted);
 
     /// <summary>The rows that put products in categories or give them tags.</summary>
@@ -24,44 +30,75 @@ internal sealed class HomePageProducts(ApplicationDbContext context) : IHomePage
 
     public async Task<List<Product>> ListCoveredAsync(IReadOnlyCollection<Offer> offers, int count, CancellationToken ct = default)
     {
-        List<IQueryable<Product>> covered = [];
+        // Each part has limits of its own: a small discount on many products must not push out a large one on a few others, and
+        // PostgreSQL can choose an index for each.
+        List<IQueryable<int>> covered = [];
         var scopes = offers.Where(o => o.Rule.Type != OfferType.SpecialPrices).Select(o => o.Rule.Rewarded).ToList();
-        if (scopes.Exists(s => s.IsEmpty())) covered.Add(Visible);
+        if (scopes.Exists(s => s.IsEmpty())) covered.Add(Visible.OrderBy(p => p.Order).ThenBy(p => p.Id).Take(count).Select(p => p.Id));
 
-        int[] products = [.. offers.Where(o => o.Rule.Type == OfferType.SpecialPrices).SelectMany(o => o.Lines).Select(l => l.ProductId)
-            .Concat(scopes.SelectMany(s => s.Products)).Distinct()];
-        if (products.Length > 0) covered.Add(Visible.Where(p => products.Contains(p.Id)));
+        int[] special = [.. offers.Where(o => o.Rule.Type == OfferType.SpecialPrices).Select(o => o.Id)];
+        // The largest savings first, because the prices are known here.
+        if (special.Length > 0)
+            covered.Add(context.Set<OfferLine>().Where(l => special.Contains(EF.Property<int>(l, "OfferId")))
+                .Join(Visible, l => l.ProductId, p => p.Id, (l, p) => new { p.Id, p.Order, p.Price, Special = l.Price })
+                .Where(p => p.Special < p.Price).OrderBy(p => p.Special / p.Price).ThenBy(p => p.Order).ThenBy(p => p.Id)
+                .Take(count).Select(p => p.Id));
+
+        // Somebody chose each of these by hand, so there are few.
+        int[] named = [.. scopes.SelectMany(s => s.Products.Take(LookedThrough)).Distinct()];
+        if (named.Length > 0) covered.Add(Visible.Where(p => named.Contains(p.Id)).Select(p => p.Id));
 
         int[] brands = [.. scopes.SelectMany(s => s.Brands).Distinct()];
-        if (brands.Length > 0) covered.Add(Visible.Where(p => brands.Contains(p.BrandId)));
+        if (brands.Length > 0)
+        {
+            var each = Share(count, brands.Length);
+            // In SQL for the same reason as LinkedTo.
+            covered.Add(context.Database.SqlQuery<int>($"""
+                SELECT p."Id" AS "Value" FROM unnest({brands}) AS named(id) CROSS JOIN LATERAL (
+                    SELECT "Id" FROM "Products" WHERE "BrandId" = named.id AND "Published" AND NOT "Deleted"
+                    ORDER BY "Order", "Id" LIMIT {each}) p
+                """));
+        }
 
         int[] tags = [.. scopes.SelectMany(s => s.Tags).Distinct()];
-        if (tags.Length > 0) covered.Add(LinkedTo(Links("ProductTags", "TagsId"), tags));
+        if (tags.Length > 0)
+            covered.Add(LinkedTo(tags, "SELECT named.id", "ProductTags", "TagsId", Share(count, tags.Length), tags.Length));
 
         int[] categories = [.. scopes.SelectMany(s => s.Categories).Distinct()];
         if (categories.Length > 0)
         {
-            var within = await context.ShopCategoryClosure.Where(c => categories.Contains(c.AncestorId))
-                .Select(c => c.DescendantId).Distinct().ToArrayAsync(ct);
-            covered.Add(LinkedTo(InCategories, within));
+            var below = await context.ShopCategoryClosure.CountAsync(c => categories.Contains(c.AncestorId), ct);
+            covered.Add(LinkedTo(categories, """SELECT "DescendantId" FROM "ShopCategoryClosure" WHERE "AncestorId" = named.id""",
+                "ProductShopCategories", "CategoriesId", Share(count, categories.Length), below));
         }
 
         if (covered.Count == 0) return [];
-        // Each with a limit of its own, so that PostgreSQL can choose an index for each.
-        var ids = covered.Select(c => c.OrderBy(p => p.Order).ThenBy(p => p.Id).Take(count).Select(p => p.Id)).Aggregate((a, b) => a.Union(b));
-        return await InOrder(context.Products.AsNoTracking().Where(p => ids.Contains(p.Id)), count).ToListAsync(ct);
+        var ids = covered.Aggregate((a, b) => a.Union(b));
+        return await InOrder(context.Products.AsNoTracking().Where(p => ids.Contains(p.Id))).ToListAsync(ct);
     }
 
-    private IQueryable<Product> LinkedTo(IQueryable<ProductLink> links, int[] ids)
-    {
-        var some = links.Where(l => ids.Contains(l.To)).OrderBy(l => l.To).Take(LookedThrough).Select(l => l.ProductId);
-        return Visible.Where(p => some.Contains(p.Id));
-    }
+    /// <summary>What each of several gets of a limit for all of them.</summary>
+    private static int Share(int all, int parts) => Math.Max(all / Math.Max(parts, 1), Row);
+
+    /// <summary>
+    /// The first <paramref name="each"/> products of every tag or category in <paramref name="named"/>. In SQL, because EF would
+    /// number all products of all of them to limit each.
+    /// </summary>
+    /// <param name="within">SQL for where the products of one are: for a category also in all below it.</param>
+    /// <param name="places">How many these are for all together.</param>
+    private IQueryable<int> LinkedTo(int[] named, string within, string table, string column, int each, int places) =>
+        context.Database.SqlQueryRaw<int>($$"""
+            SELECT p."Id" AS "Value" FROM unnest({0}) AS named(id) CROSS JOIN LATERAL (
+                SELECT DISTINCT visible."Order", visible."Id" FROM ({{within}}) AS place(id)
+                CROSS JOIN LATERAL (SELECT "ProductId" FROM "{{table}}" WHERE "{{column}}" = place.id ORDER BY "ProductId" LIMIT {1}) link
+                JOIN "Products" visible ON visible."Id" = link."ProductId" AND visible."Published" AND NOT visible."Deleted"
+                ORDER BY visible."Order", visible."Id" LIMIT {2}) p
+            """, named, Math.Min(Share(LookedThroughInAll, places), LookedThrough), each);
 
     public async Task<List<Product>> ListFeaturedAsync(int count, CancellationToken ct = default)
     {
-        var featured = await InOrder(Visible.Where(p => p.Featured), count).ToListAsync(ct);
-        if (featured.Count < count) featured.AddRange(await InOrder(Visible.Where(p => !p.Featured), count - featured.Count).ToListAsync(ct));
+        var featured = await InOrder(Visible.Where(p => p.Featured)).Take(count).ToListAsync(ct);
+        if (featured.Count < count) featured.AddRange(await InOrder(Visible.Where(p => !p.Featured)).Take(count - featured.Count).ToListAsync(ct));
         return featured;
     }
 
@@ -83,8 +120,10 @@ internal sealed class HomePageProducts(ApplicationDbContext context) : IHomePage
                 .OrderBy(p => p.Id).Take(LookedThrough).OrderBy(p => p.Order).ThenBy(p => p.Id).Select(p => p.Hero).FirstOrDefault()
         }).ToDictionaryAsync(c => c.Id, c => c.Picture, ct);
 
-    private static IQueryable<Product> InOrder(IQueryable<Product> products, int count) =>
-        products.Include(p => p.Brand).OrderBy(p => p.Order).ThenBy(p => p.Id).Take(count);
+    private static IQueryable<Product> InOrder(IQueryable<Product> products) =>
+        products.Include(p => p.Brand).OrderBy(p => p.Order).ThenBy(p => p.Id);
+
+
 
     private sealed class ProductLink
     {

@@ -4,6 +4,7 @@ import { Button } from "../ui/Button";
 import { Field, FormError } from "../ui/Field";
 import { Panel } from "../ui/Panel";
 import { DeleteDialog } from "./DeleteDialog";
+import { NotLoaded } from "./ListPage";
 import { pictureAddress, useManage, useManageApi, type Option } from "./manageApi";
 import { sections } from "./sections";
 
@@ -17,7 +18,8 @@ interface Product {
  * their own, so that the form above keeps what was typed.
  */
 export function ProductExtras({ id }: { id: number }) {
-    const { data, retry } = useManageApi<Product>(`/products/${id}`);
+    const { data, error, retry } = useManageApi<Product>(`/products/${id}`);
+    if (error) return <div className="mt-4 max-w-3xl"><NotLoaded error={error} retry={retry} /></div>;
     if (!data) return null;
     return (
         <div className="mt-4 max-w-3xl space-y-4">

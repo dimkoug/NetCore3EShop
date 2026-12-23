@@ -40,7 +40,7 @@ export function EditPage({ section, id, Intro, Extras }: { section: Section; id:
         <PageHeader title={title} />
         {error?.status === 404
             ? <Panel><p>This {section.singular} no longer exists. <TextLink to={`/manage/${section.path}`}>See all {section.title.toLowerCase()}</TextLink></p></Panel>
-            : error && error.status !== 401 && <NotLoaded error={error} retry={retry} />}
+            : error && <NotLoaded error={error} retry={retry} />}
     </>;
 }
 

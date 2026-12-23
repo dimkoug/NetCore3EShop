@@ -56,7 +56,8 @@ export function CategoryTree({ section }: { section: Section }) {
         (button(way) ?? button(way === "up" ? "down" : "up"))?.focus();
     }, [tree]);
 
-    async function move(id: number, parentId: number | null, index: number) {
+    /** `way` is for the button that was pressed, which keeps the focus. */
+    async function move(id: number, parentId: number | null, index: number, way?: "up" | "down") {
         if (saving || !tree) return;
         const node = find(tree, id)!, rest = without(tree, id);
         const siblings = below(rest, parentId);
@@ -64,6 +65,7 @@ export function CategoryTree({ section }: { section: Section }) {
         const after = siblings.toSpliced(index, 0, node), before = tree;
         if (after.map(n => n.id).join() === below(tree, parentId)!.map(n => n.id).join()) return;
 
+        if (way) focus.current = { id, way };
         setTree(replace(rest, parentId, after));
         setSaving(true);
         setMessage({ text: "Saving…" });
@@ -71,6 +73,8 @@ export function CategoryTree({ section }: { section: Section }) {
             await send(`/shop-categories/${id}/move`, { method: "POST", body: { parentId, siblings: after.map(n => n.id) } });
             setMessage({ text: `${node.title} is moved.` });
         } catch (e) {
+            // Not if the owner has gone on to something else.
+            if (way && document.activeElement?.matches(`[data-move$=" ${id}"]`)) focus.current = { id, way };
             setTree(before);
             setMessage({ text: messageOf(e), failed: true });
         } finally {
@@ -78,10 +82,8 @@ export function CategoryTree({ section }: { section: Section }) {
         }
     }
 
-    const step = (id: number, parent: number | null, index: number, way: "up" | "down") => {
-        focus.current = { id, way };
-        void move(id, parent, index + (way === "up" ? -1 : 1));
-    };
+    const step = (id: number, parent: number | null, index: number, way: "up" | "down") =>
+        void move(id, parent, index + (way === "up" ? -1 : 1), way);
     // The lists of SortableJS live longer than one rendering.
     const drop = useRef(move);
     useEffect(() => { drop.current = move; });
@@ -89,7 +91,7 @@ export function CategoryTree({ section }: { section: Section }) {
     return <>
         <title>{`${section.title} - Manage Asp Core E-shop`}</title>
         <PageHeader title={section.title} actions={<ButtonLink variant="primary" to={`/manage/${section.path}/new`}>Add {section.singular}</ButtonLink>} />
-        {error && error.status !== 401 ? <NotLoaded error={error} retry={retry} /> : (
+        {error ? <NotLoaded error={error} retry={retry} /> : (
             <Panel>
                 <p className="max-w-prose text-muted">
                     Drag a category by its handle, or use the arrows, to change its place. Every change is saved at once. Products go only in

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ApiError, request, type Cart } from "../api";
-import { deliveries, DeliveryAndPayment, payments } from "../components/CartOptions";
+import { DeliveryAndPayment, deliveryNames, payments } from "../components/CartOptions";
 import { CartSummary } from "../components/CartSummary";
 import { Page } from "../components/Page";
 import { messageOf, useShop } from "../shop";
@@ -178,7 +178,7 @@ function ReviewStep({ cart, details }: { cart: Cart; details: Details }) {
                 </div>
                 <div>
                     <h3 className="mb-1 font-semibold">Delivery and payment</h3>
-                    <p>{`${deliveries[cart.deliveryMethod]} delivery`}</p>
+                    <p>{deliveryNames[cart.deliveryMethod]}</p>
                     <p className="mb-2">{payments[cart.payment]}</p>
                     <TextLink alone to="?step=delivery">Change delivery or payment</TextLink>
                 </div>

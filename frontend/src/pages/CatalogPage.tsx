@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useApi, type Filter, type ProductList } from "../api";
 import { LoadError } from "../components/LoadError";
@@ -37,7 +37,8 @@ export function CatalogPage({ categoryId }: { categoryId?: number }) {
     const place = within && pathTo(categories.data, within).at(-1)?.title;
     // Until the categories are there, the title of this one is not known.
     const title = q ? `Results for “${q}”` : within ? place : "All products";
-    const hasFilters = !!filters.data?.length;
+    // Also with a filter in the address that does not exist here, or nobody could take it away.
+    const hasFilters = !!filters.data?.length || chosen.length > 0;
 
     function choose(values: string[]) {
         const next = new URLSearchParams(params);
@@ -56,7 +57,7 @@ export function CatalogPage({ categoryId }: { categoryId?: number }) {
                 <div className="min-w-0">
                     <h1>{title ?? "\u00a0"}</h1>
                     <p className="min-h-6 text-muted">{data && data.totalCount > 0 && [
-                        `${count(data.totalCount)}${q && place ? ` in ${place}` : ""}`, data.totalPages > 1 && `page ${data.page} of ${data.totalPages}`,
+                        `${count(data.totalCount)}${q && place ? ` in ${place}` : ""}`, data.totalPages > 1 && data.page <= data.totalPages && `page ${data.page} of ${data.totalPages}`,
                     ].filter(Boolean).join(", ")}</p>
                 </div>
                 {hasFilters && <FilterDialog chosen={chosen.length} found={data?.totalCount}>{choices}</FilterDialog>}
@@ -104,6 +105,15 @@ function Choices({ filters = [], chosen, choose }: ChoicesProps) {
 function FilterDialog({ chosen, found, children }: { chosen: number; found?: number; children: React.ReactNode }) {
     const [open, setOpen] = useState(false);
     const close = () => setOpen(false);
+    // For example when a tablet is turned: this part is then hidden, and an open dialog would go on blocking the page.
+    useEffect(() => {
+        const wide = window.matchMedia("(min-width: 64rem)");
+        const closeIfWide = (event: MediaQueryListEvent) => {
+            if (event.matches) setOpen(false);
+        };
+        wide.addEventListener("change", closeIfWide);
+        return () => wide.removeEventListener("change", closeIfWide);
+    }, []);
     return (
         <div className="lg:hidden">
             <Button type="button" onClick={() => setOpen(true)}>Filters{chosen > 0 && ` (${chosen})`}</Button>

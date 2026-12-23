@@ -12,6 +12,8 @@ interface Manage {
     signedIn: boolean;
     /** Calls the management API. If the sign-in has ended, it asks for a new one above the page, which stays as it is. */
     send: <T>(path: string, options?: Omit<Options, "token">) => Promise<T>;
+    /** Opens the dialog for signing in again, after it was closed. */
+    askToSignIn: () => void;
     /** With unsaved changes, leaving the page asks first. */
     setUnsaved: (unsaved: boolean) => void;
 }

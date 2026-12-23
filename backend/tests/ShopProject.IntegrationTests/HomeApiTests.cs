@@ -177,6 +177,82 @@ public class HomeApiTests(ShopFixture shop)
     });
 
     [Fact]
+    public Task A_large_saving_late_in_the_shop_comes_before_a_small_one_on_everything() => InTransactionAsync(async (db, home) =>
+    {
+        var category = Category("Garden");
+        await AddManyAsync(db, 60, category);
+        var late = await AddProductAsync(db, category, title: "Half price", price: 10);
+        var prices = NewOffer();
+        prices.SetPrice(late.Id, 5);
+        db.AddRange(prices, NewOffer(Discount(5, new())));
+        await db.SaveChangesAsync();
+
+        var offers = (await home.GetAsync()).Offers;
+
+        Assert.Equal(12, offers.Count);
+        Assert.Equal("Half price", offers[0].Title);
+    });
+
+    /// <summary>Offers of the same kind: a small one for many products and a large one for a product after them.</summary>
+    [Theory]
+    [InlineData("special price")]
+    [InlineData("named")]
+    [InlineData("category")]
+    [InlineData("brand")]
+    [InlineData("tag")]
+    public Task A_large_saving_is_not_pushed_out_by_a_small_one_on_many_products(string kind) => InTransactionAsync(async (db, home) =>
+    {
+        var (many, one) = (Category("Many"), Category("One"));
+        var (manyBrand, oneBrand) = (new Brand { Title = "Many" }, new Brand { Title = "One" });
+        var (manyTag, oneTag) = (new Tag { Title = "Many" }, new Tag { Title = "One" });
+        db.AddRange(manyBrand, oneBrand, manyTag, oneTag);
+        var first = await AddManyAsync(db, 60, many, manyBrand, manyTag);
+        var late = await AddProductAsync(db, one, title: "Half price", price: 10, brand: oneBrand, tag: oneTag);
+        var (small, large) = kind switch
+        {
+            "category" => (new OfferScope { Categories = [many.Id] }, new OfferScope { Categories = [one.Id] }),
+            "brand" => (new() { Brands = [manyBrand.Id] }, new() { Brands = [oneBrand.Id] }),
+            "tag" => (new() { Tags = [manyTag.Id] }, new() { Tags = [oneTag.Id] }),
+            _ => (new() { Products = [.. first.Select(p => p.Id)] }, new() { Products = [late.Id] })
+        };
+        if (kind == "special price")
+        {
+            var (little, half) = (NewOffer(), NewOffer());
+            foreach (var product in first) little.SetPrice(product.Id, 9.5m);
+            half.SetPrice(late.Id, 5);
+            db.AddRange(little, half);
+        }
+        else db.AddRange(NewOffer(Discount(5, small)), NewOffer(Discount(50, large)));
+        await db.SaveChangesAsync();
+
+        var offers = (await home.GetAsync()).Offers;
+
+        Assert.Equal(12, offers.Count);
+        Assert.Equal("Half price", offers[0].Title);
+    });
+
+    /// <summary>Only some products of a very large category or tag are looked at. That must not hide the other ones.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_very_large_category_or_tag_leaves_room_for_the_next(bool byTag) => InTransactionAsync(async (db, home) =>
+    {
+        await db.Offers.ExecuteDeleteAsync();
+        var top = Category("Garden");
+        var (large, small) = (Category("Large", top), Category("Small", top));
+        var (largeTag, smallTag) = (new Tag { Title = "Large" }, new Tag { Title = "Small" });
+        db.Add(largeTag);
+        await db.SaveChangesAsync(); // in this order, as the rows are read in the order of the ids
+        db.Add(smallTag);
+        await AddManyAsync(db, 510, large, tag: largeTag);
+        await AddProductAsync(db, small, title: "The very first", order: -1000, price: 10, tag: smallTag);
+        db.Add(NewOffer(Discount(10, byTag ? new() { Tags = [largeTag.Id, smallTag.Id] } : new() { Categories = [top.Id] })));
+        await db.SaveChangesAsync();
+
+        Assert.Equal("The very first", (await home.GetAsync()).Offers[0].Title);
+    });
+
+    [Fact]
     public Task Offers_that_are_not_for_everyone_now_are_left_out() => InTransactionAsync(async (db, home) =>
     {
         await db.Offers.ExecuteDeleteAsync();
@@ -209,6 +285,25 @@ public class HomeApiTests(ShopFixture shop)
         db.Add(product);
         await db.SaveChangesAsync();
         return product;
+    }
+
+    /// <summary>They come before the products of the demo shop and cost 10.</summary>
+    private static async Task<List<Product>> AddManyAsync(
+        ApplicationDbContext db, int count, ShopCategory category, Brand? brand = null, Tag? tag = null)
+    {
+        db.Add(category);
+        await db.SaveChangesAsync(); // for the ids
+        List<Product> products = [];
+        for (var i = 0; i < count; i++)
+        {
+            var product = new Product(new ProductDetails($"Early {i}", null, brand?.Id ?? 1, 10, null, -900 + i, true, false, false));
+            product.ReplaceCategories([category]);
+            if (tag is not null) product.ReplaceTags([tag]);
+            products.Add(product);
+        }
+        db.AddRange(products);
+        await db.SaveChangesAsync();
+        return products;
     }
 
     private static OfferRule Discount(decimal percent, OfferScope products) =>

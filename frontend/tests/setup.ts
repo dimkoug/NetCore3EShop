@@ -9,6 +9,18 @@ vi.mock("@microsoft/signalr", () => import("./fakeHub"));
 // Like Chrome, which returns a promise. React must not take it for the clean-up of an effect.
 window.scrollTo = (() => Promise.resolve()) as unknown as typeof window.scrollTo;
 
+// jsdom has no layout and no matchMedia. The window is narrow until a test calls `widen`.
+const widths = new Set<MediaQueryList>();
+window.matchMedia = query => {
+    const list = Object.assign(new EventTarget(), { matches: false, media: query }) as unknown as MediaQueryList;
+    widths.add(list);
+    return list;
+};
+/** Like turning a tablet: every question about the width is now answered with yes. */
+export function widen() {
+    for (const list of widths) list.dispatchEvent(Object.assign(new Event("change"), { matches: true }));
+}
+
 // jsdom knows <dialog> but cannot open one. Does what Chromium does: Escape asks the dialog opened last with a "cancel"
 // event and then closes it, but a second Escape in a row closes without asking. Closing gives the focus back.
 const open: { dialog: HTMLDialogElement; openedBy: HTMLElement | null; asked: boolean }[] = [];
@@ -38,4 +50,5 @@ afterEach(() => {
     sessionStorage.clear();
     vi.unstubAllGlobals();
     hub.reset();
+    widths.clear();
 });

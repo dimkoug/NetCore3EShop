@@ -143,15 +143,26 @@ public class QueryCountTests(ShopFixture shop, ITestOutputHelper output)
             {
                 var top = new ShopCategory { Title = $"Front page {round} {i}", Published = true, Order = 900 };
                 var category = new ShopCategory { Title = $"Front page {round} {i} below", Parent = top, Published = true };
-                var product = new Product(new ProductDetails($"Front page {round} {i}", null, 1, 10, null, 900, true, false, true));
+                var brand = new Brand { Title = $"Front page {round} {i}" };
+                var tag = new Tag { Title = $"Front page {round} {i}" };
+                db.AddRange(top, category, brand, tag);
+                await db.SaveChangesAsync();
+                var product = new Product(new ProductDetails($"Front page {round} {i}", null, brand.Id, 10, null, 900, true, false, true));
                 product.ReplaceCategories([category]);
-                db.AddRange(top, category, product);
+                product.ReplaceTags([tag]);
+                db.Add(product);
                 await db.SaveChangesAsync();
                 var offer = new Offer(new OfferDetails($"Front page {round} {i}", "-", DateTime.MinValue, DateTime.MaxValue, true, false,
-                    new OfferRule { Type = OfferType.ItemDiscount, Value = 1, Rewarded = new() { Categories = [top.Id], Products = [product.Id] } }));
-                db.Add(offer);
+                    new OfferRule { Type = OfferType.ItemDiscount, Value = 1, Rewarded = new()
+                    {
+                        Categories = [top.Id], Products = [product.Id], Brands = [brand.Id], Tags = [tag.Id]
+                    } }));
+                var prices = new Offer(new OfferDetails($"Front page prices {round} {i}", "-", DateTime.MinValue, DateTime.MaxValue, true, false,
+                    new OfferRule { Type = OfferType.SpecialPrices }));
+                prices.SetPrice(product.Id, 9);
+                db.AddRange(offer, prices);
                 await db.SaveChangesAsync();
-                added.AddRange([top, category, product, offer]);
+                added.AddRange([top, category, product, offer, prices, brand, tag]);
             }
             return 0;
         });

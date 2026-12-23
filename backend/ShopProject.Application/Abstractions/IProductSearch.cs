@@ -35,12 +35,19 @@ public interface IProductSearch
 
     /// <summary>The products with these ids. Unknown ids are left out.</summary>
     Task<List<ProductScope>> ListScopesAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default);
+
+    /// <summary>What products can be filtered by in a category and all below it, with the values. Null if there is no such category.</summary>
+    Task<List<Feature>?> ListFeaturesAsync(int categoryId, CancellationToken ct = default);
 }
 
 /// <summary>The products of the front page. Only those that the public may see, each question in a fixed number of queries.</summary>
 public interface IHomePageProducts
 {
-    /// <summary>The first products, in the order of the shop, of all that these offers cover.</summary>
+    /// <summary>
+    /// The first products of everything that these offers name, in the order of the shop, and the largest savings among the
+    /// special prices. More than fit on the page: which of them save most is only known with their prices.
+    /// </summary>
+    /// <param name="count">How many of the whole shop, of the special prices, and of all brands, tags or categories together.</param>
     Task<List<Product>> ListCoveredAsync(IReadOnlyCollection<Offer> offers, int count, CancellationToken ct = default);
 
     /// <summary>The first products marked as featured, followed by the first others if there are fewer.</summary>

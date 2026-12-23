@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { money, type Cart } from "../api";
+import { deliveryNames } from "./CartOptions";
 
 /** How the total of a cart comes about. */
 export function CartTotals({ cart }: { cart: Cart }) {
@@ -10,7 +11,7 @@ export function CartTotals({ cart }: { cart: Cart }) {
                 {cart.gifts.map(gift => <Row key={gift.productId} label={gift.title} saving>Free</Row>)}
                 <Row label="Products">{money(cart.subtotal)}</Row>
                 {offers("Price").map((offer, i) => <Row key={i} label={offer.title} saving>{`−${money(offer.amount)}`}</Row>)}
-                <Row label={cart.deliveryMethod === "Express" ? "Next-day delivery" : "Delivery"}>{cart.delivery ? money(cart.delivery) : "Free"}</Row>
+                <Row label={cart.deliveryMethod === "Express" ? deliveryNames.Express : "Delivery"}>{cart.delivery ? money(cart.delivery) : "Free"}</Row>
                 {offers("Cashback").map((offer, i) => (
                     <Row key={i} label={`${offer.title}: credit for your next order`} saving>{money(offer.amount)}</Row>
                 ))}

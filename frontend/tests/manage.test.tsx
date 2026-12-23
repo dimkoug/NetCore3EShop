@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent as User } from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { fakeManageApi, rememberOwner } from "./fakeManageApi";
@@ -77,6 +77,38 @@ describe("who gets in", () => {
 
         expect(await heading("Manage shop")).toBeVisible();
         expect(api.sent("POST /api/auth/login").at(-1)).toMatchObject({ recoveryCode: "AAAA-BBBB" });
+    });
+
+    test.each([false, true])("signing out also works after the sign-in has ended (with a changed form: %s)", async changed => {
+        const api = fakeManageApi();
+        const { user, address } = openAsOwner("/manage/tags/1");
+        await rename(user, "Mine");
+        api.endSession();
+        await user.click(screen.getByRole("button", save));
+        await user.click(within(await screen.findByRole("dialog", { name: "Sign in again" })).getByRole("button", { name: "Close" }));
+        if (!changed) await rename(user, "Tag 1");
+
+        await user.click(screen.getByRole("button", { name: "Sign out" }));
+        if (changed) await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Leave without saving" }));
+
+        await waitFor(() => expect(address()).toBe("/"));
+        expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    test.each([
+        ["a list", "/manage/tags", "Tag 1"], ["a form", "/manage/tags/1", "Title"], ["the category tree", "/manage/shop-categories", "Clothing"],
+        ["the ready-made offers", "/manage/offers/templates", "Use Flash sale"],
+    ])("%s that could not load offers to sign in when the dialog was closed", async (_, path, content) => {
+        const api = fakeManageApi();
+        api.endSession();
+        const { user } = openAsOwner(path);
+        await user.click(within(await screen.findByRole("dialog", { name: "Sign in again" })).getByRole("button", { name: "Close" }));
+
+        await user.click(await screen.findByRole("button", { name: "Sign in" }));
+        await user.type(within(await screen.findByRole("dialog", { name: "Sign in again" })).getByLabelText("Password"), "Passw0rd!{Enter}");
+
+        expect(await screen.findByRole(content === "Title" ? "textbox" : "link", { name: content })).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
     });
 
     test("signing out leads back to the shop", async () => {
@@ -200,6 +232,38 @@ describe("forms", () => {
         expect(await screen.findByText("“Sale <b>” is saved.")).toBeVisible();
         expect(address()).toBe("/manage/tags");
         expect(api.sent("POST /api/manage/tags")).toEqual([{ title: "Sale <b>", published: true, deleted: false }]);
+    });
+
+    test("say only once that something is saved", async () => {
+        fakeManageApi();
+        const { user, router } = openAsOwner("/manage/tags/1");
+        await user.click(await screen.findByRole("button", save));
+        await screen.findByText("“Tag 1” is saved.");
+        const saved = router.state.location;
+
+        await user.click(screen.getByRole("link", { name: "Brands" }));
+        await screen.findByRole("link", { name: "Brand 1" });
+        await act(() => router.navigate(-1));
+        await screen.findByRole("link", { name: "Tag 1" });
+        expect(screen.queryByText("“Tag 1” is saved.")).toBeNull();
+
+        // The browser also keeps it when the page is loaded again.
+        cleanup();
+        openAsOwner(saved);
+        await screen.findByRole("link", { name: "Tag 1" });
+        expect(screen.queryByText("“Tag 1” is saved.")).toBeNull();
+    });
+
+    test("keep the keyboard in the page after saving", async () => {
+        fakeManageApi();
+        const { user } = openAsOwner("/manage/tags/1");
+
+        (await screen.findByRole("button", { name: "Save and keep editing" })).focus();
+        await user.keyboard("{Enter}");
+
+        expect(await screen.findByText("“Tag 1” is saved.")).toHaveFocus();
+        await screen.findByLabelText("Title");
+        expect(screen.getByText("“Tag 1” is saved.")).toHaveFocus();
     });
 
     test("change something and keep what the form does not show", async () => {

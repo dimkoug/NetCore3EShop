@@ -241,8 +241,21 @@ Text search uses trigram indexes (`pg_trgm`) on title and description. Brands an
 first, because the indexes cannot help a condition that spans several tables. Texts of one or two letters are too short
 for the indexes and read all products. The management forms look products up by title with the same indexes.
 
-The front page of the React shop (`HomePageService`, `HomePageProducts`) takes a fixed number of queries. In a category or tag
-with very many products it looks at only 500 of them, so the ones it shows are then not always the very first in the order.
+The front page of the React shop (`HomePageService`, `HomePageProducts`) takes a fixed number of queries, each with a limit. For
+the best offers it collects candidates, works out all their prices and takes the 12 with the largest saving in percent:
+
+| Offers on | Candidates |
+|---|---|
+| Everything | The first 48 products |
+| Special prices | The 48 largest savings |
+| Named products | All, at most 500 for each offer |
+| Brands, tags or categories | The first 48, shared equally among the brands, tags or categories that are named, but at least 12 for each |
+
+So a small discount on many products does not push out a large one on a few. In each category or tag it looks at only 500 products,
+and at fewer where an offer covers more than 10 categories or names more than 10 tags (5,000 in all, but at least 12 each). In a larger one the products it shows are
+therefore not always the very first in the order.
+
+The filters of a category (`GET /api/filters`) are the features of that category and of all below it.
 
 The owner's lists of orders and customers have pages, newest first, and a search with indexes of the same kind.
 `IOwnerList` serves both, and the offer form looks its customers up through it.

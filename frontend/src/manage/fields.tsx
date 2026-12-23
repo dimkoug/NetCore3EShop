@@ -75,7 +75,7 @@ export function FieldInput(props: InputProps) {
             if (typeof field.options === "string") return <OptionsOfSection {...props} section={field.options} without={self?.section === field.options ? self.id : undefined} />;
             return <FixedOptions {...props} choices={field.options} />;
         case "picker":
-            return <Picker {...props} source={field.source} />;
+            return <Picker {...props} source={field.source} without={self?.section === field.source ? self.id : undefined} />;
         case "picture":
             return <Picture {...props} />;
         case "pictures":
@@ -91,22 +91,27 @@ function FixedOptions({ choices, ...props }: InputProps & { choices: Choice[] })
 }
 
 function OptionsOfSection({ section, without, ...props }: InputProps & { section: string; without?: number }) {
-    const { data, error, retry } = useManageApi<Option[]>(`/${section}/options`);
+    const { data, error, loading, retry } = useManageApi<Option[]>(`/${section}/options`);
     const { field, value } = props;
     // One that was chosen before others came below it stays in the list, or nobody could take it away.
     const [atStart] = useState(value);
     const fits = (o: Option) => !("lowest" in field && field.lowest) || o.lowest || (Array.isArray(atStart) && atStart.includes(o.id));
     return (
         <div>
-            <Select {...props} options={data?.filter(o => o.id !== without && fits(o))} />
+            <Select {...props} loading={loading} options={data?.filter(o => o.id !== without && fits(o))} />
             {error && <p role="alert" className="mt-1">The choices could not be loaded. <Button type="button" variant="quiet" onClick={retry}>Try again</Button></p>}
         </div>
     );
 }
 
-/** `options` are missing while they load. What is chosen already stays chosen meanwhile. */
-function Select({ field, value, error, onChange, options }: InputProps & { options?: Choices }) {
-    if (isMany(field)) return <Checkboxes field={field} error={error} value={value as Choices[number]["id"][]} onChange={onChange} options={options} />;
+interface OptionsProps {
+    /** Missing while they load. What is chosen already stays chosen meanwhile. */
+    options?: Choices;
+    loading?: boolean;
+}
+
+function Select({ field, value, error, onChange, options, loading }: InputProps & OptionsProps) {
+    if (isMany(field)) return <Checkboxes field={field} error={error} value={value as Choices[number]["id"][]} onChange={onChange} options={options} loading={loading} />;
     const chosen = value as string | number | null;
     return (
         <Input as="select" label={field.label} name={field.name} help={field.help} error={error} optional={!field.required} value={chosen ?? ""}
@@ -119,16 +124,17 @@ function Select({ field, value, error, onChange, options }: InputProps & { optio
 }
 
 /** Instead of a list with several choices, which hardly anybody can use with a mouse. */
-function Checkboxes({ field, value, error, onChange, options }: Omit<InputProps, "onBusy" | "value"> & { value: Choices[number]["id"][]; options?: Choices }) {
+function Checkboxes({ field, value, error, onChange, options, loading }: Omit<InputProps, "onBusy" | "value"> & OptionsProps & { value: Choices[number]["id"][] }) {
     return (
         <Group field={field} error={error}>
-            <div className="max-h-56 overflow-y-auto rounded-md border border-control px-3 py-1">
+            {(options || loading) && <div className="max-h-56 overflow-y-auto rounded-md border border-control px-3 py-1">
+                {!options && <p className="py-1.5 text-muted">Loading…</p>}
                 {options?.length === 0 && <p className="py-1.5 text-muted">There is nothing to choose yet.</p>}
                 {options?.map(({ id, title }) => (
                     <Box key={id} type="checkbox" checked={value.includes(id)}
                         onChange={e => onChange(e.target.checked ? [...value, id] : value.filter(v => v !== id))}><span className="wrap-anywhere">{title}</span></Box>
                 ))}
-            </div>
+            </div>}
         </Group>
     );
 }
@@ -147,7 +153,7 @@ function Group({ field, error, children }: { field: Field; error?: string; child
 }
 
 /** For lists too long for a select box: finds by text and shows what is chosen. */
-function Picker({ field, value, error, onChange, source }: InputProps & { source: string }) {
+function Picker({ field, value, error, onChange, source, without }: InputProps & { source: string; without?: number }) {
     const many = isMany(field);
     const chosen = many ? value as number[] : value === null ? [] : [value as number];
     const [atStart] = useState(chosen);
@@ -162,7 +168,8 @@ function Picker({ field, value, error, onChange, source }: InputProps & { source
         return () => clearTimeout(timer);
     }, [text]);
     const found = useManageApi<Option[]>(query ? `/${source}/options?${new URLSearchParams({ q: query })}` : null);
-    const choices = found.data?.filter(o => !chosen.includes(o.id)) ?? [];
+    const fitting = found.data?.filter(o => o.id !== without) ?? [];
+    const choices = fitting.filter(o => !chosen.includes(o.id));
 
     function choose(option: Option) {
         setAdded([...added, option]);
@@ -191,7 +198,7 @@ function Picker({ field, value, error, onChange, source }: InputProps & { source
                 className="block min-h-control w-full rounded-md border border-control bg-panel px-3 py-1.5 placeholder:text-muted" />
             <div role="status">
                 {query && found.error && <p className="mt-1 text-bad">{messageOf(found.error)}</p>}
-                {query && !found.loading && !found.error && choices.length === 0 && <p className="mt-1 text-muted">{found.data?.length ? "All of these are chosen." : "Nothing found."}</p>}
+                {query && !found.loading && !found.error && choices.length === 0 && <p className="mt-1 text-muted">{fitting.length ? "All of these are chosen." : "Nothing found."}</p>}
             </div>
             {query && choices.length > 0 && (
                 <ul className="mt-1 max-h-56 overflow-y-auto rounded-md border border-line">

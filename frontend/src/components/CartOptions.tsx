@@ -6,6 +6,7 @@ import { Button } from "../ui/Button";
 import { Choice, Field } from "../ui/Field";
 
 export const deliveries: Record<Delivery, string> = { Standard: "Standard", Express: "Next day" };
+export const deliveryNames: Record<Delivery, string> = { Standard: "Standard delivery", Express: "Next-day delivery" };
 export const payments: Record<Payment, string> = { BankTransfer: "Bank transfer", CashOnDelivery: "Cash on delivery" };
 
 export function DeliveryAndPayment({ cart }: { cart: Cart }) {

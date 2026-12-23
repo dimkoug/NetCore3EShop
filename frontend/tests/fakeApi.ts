@@ -5,6 +5,9 @@ const products = [
     { id: 11, title: "Pelagos Logo Tee", brand: "Pelagos", price: 19.99, offerPrice: null as number | null, picture: "/images/demo/tee.svg" },
 ];
 
+const categories = [{ id: 1, title: "Clothing", parent: null }, { id: 2, title: "Shoes", parent: 1 }];
+const features = [{ title: "Colour", values: ["Black", "Red"], category: 2 }];
+
 type Reply = [status: number, body?: unknown];
 
 /**
@@ -69,9 +72,18 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
                 departments: [{ id: 1, title: "Clothing", categories: [{ id: 2, title: "Shoes", picture: "/images/demo/shoe.svg" }] }],
                 offers: [], featured: products,
             }];
-        if (path === "/categories")
-            return [200, [{ id: 1, title: "Clothing", children: [{ id: 2, title: "Shoes", children: [] }] }]];
-        if (path === "/filters") return [200, [{ title: "Colour", values: ["Black", "Red"] }]];
+        if (path === "/categories") {
+            const below = (parent: number | null): unknown[] =>
+                categories.filter(c => c.parent === parent).map(({ id, title }) => ({ id, title, children: below(id) }));
+            return [200, below(null)];
+        }
+        if (path === "/filters") {
+            // Attached to a lowest category, and there for all above it. An unknown category is refused.
+            const asked = url.searchParams.get("categoryId");
+            if (asked && !categories.some(c => String(c.id) === asked)) return [404, { status: 404 }];
+            const within = asked ? categories.filter(c => String(c.id) === asked || String(c.parent) === asked) : categories;
+            return [200, features.filter(f => within.some(c => c.id === f.category)).map(({ title, values }) => ({ title, values }))];
+        }
 
         if (method === "POST" && path === "/carts") return [201, cart(token)];
         if (method === "POST" && path === "/carts/mine") {

@@ -26,13 +26,16 @@ public interface IProductCatalog
     /// <summary>The main pictures of these products, hidden ones too. Unknown ids are left out.</summary>
     Task<IReadOnlyDictionary<int, string?>> GetPicturesAsync(IEnumerable<int> ids, CancellationToken ct = default);
 
+    /// <summary>What products can be filtered by in a category and all below it. Null if there is no such category.</summary>
+    Task<IReadOnlyList<FeatureModel>?> GetFiltersAsync(int categoryId, CancellationToken ct = default);
+
     /// <returns>The product with its related products, or null if the public may not see it.</returns>
     Task<ProductModel?> FindVisibleAsync(int id, CancellationToken ct = default);
 }
 
 public sealed class ProductCatalog(
-    IProductSearch search, IRepository<Product> products, IEntityMapper<Product, ProductModel> mapper, CartPricing pricing)
-    : IProductCatalog
+    IProductSearch search, IRepository<Product> products, IEntityMapper<Product, ProductModel> mapper,
+    IEntityMapper<Feature, FeatureModel> features, CartPricing pricing) : IProductCatalog
 {
     public async Task<PagedResult<ProductModel>> ListAllAsync(
         string? title, int page, int pageSize, CancellationToken ct = default)
@@ -57,6 +60,9 @@ public sealed class ProductCatalog(
 
     public async Task<IReadOnlyDictionary<int, string?>> GetPicturesAsync(IEnumerable<int> ids, CancellationToken ct = default) =>
         (await products.FindManyAsync([.. ids.Distinct()], ct)).ToDictionary(p => p.Id, p => p.Hero);
+
+    public async Task<IReadOnlyList<FeatureModel>?> GetFiltersAsync(int categoryId, CancellationToken ct = default) =>
+        (await search.ListFeaturesAsync(categoryId, ct))?.ConvertAll(features.ToModel);
 
     public async Task<ProductModel?> FindVisibleAsync(int id, CancellationToken ct = default)
     {

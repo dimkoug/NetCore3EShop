@@ -74,10 +74,15 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             product.HasIndex(p => new { p.Order, p.Id }).HasFilter("\"Published\" AND NOT \"Deleted\"");
             // The same for the few that the owner marked, which would otherwise be looked for among all products.
             product.HasIndex(p => new { p.Order, p.Id }, "IX_Products_Featured").HasFilter("\"Featured\" AND \"Published\" AND NOT \"Deleted\"");
+            // And for the products of one brand, or a small brand would be looked for among all products.
+            product.HasIndex(p => new { p.BrandId, p.Order, p.Id }).HasFilter("\"Published\" AND NOT \"Deleted\"");
+            // Hidden products are not in that one, but they too keep a brand from being deleted.
+            product.HasIndex(p => p.BrandId);
             product.HasIndex(p => p.Title).HasMethod("gin").HasOperators("gin_trgm_ops");
             product.HasIndex(p => p.Description).HasMethod("gin").HasOperators("gin_trgm_ops");
             product.HasMany(p => p.Categories).WithMany().UsingEntity("ProductShopCategories");
-            product.HasMany(p => p.Tags).WithMany().UsingEntity("ProductTags");
+            // The first products of a tag. Those of a category are found through the key, which starts with the category.
+            product.HasMany(p => p.Tags).WithMany().UsingEntity("ProductTags", link => link.HasIndex("TagsId", "ProductId"));
             product.HasMany(p => p.Media).WithMany().UsingEntity("ProductMedia");
             product.HasMany(p => p.Attributes).WithMany().UsingEntity("ProductAttributes");
         });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { Link, Navigate, NavLink, Route, Routes, useBlocker, useLocation, useParams } from "react-router";
+import { Link, Navigate, NavLink, Route, Routes, useBlocker, useLocation, useNavigationType, useParams } from "react-router";
 import { ApiError, request, type Options, type Token } from "../api";
 import { Page } from "../components/Page";
 import { SignInForm } from "../components/SignInForm";
@@ -74,7 +74,9 @@ export default function ManageApp() {
     }, []);
 
     const signedIn = session !== null;
-    const manage = useMemo(() => ({ signedIn, send, setUnsaved: (value: boolean) => { unsaved.current = value; } }), [signedIn, send]);
+    const manage = useMemo(() => ({
+        signedIn, send, askToSignIn: () => setAsking(true), setUnsaved: (value: boolean) => { unsaved.current = value; },
+    }), [signedIn, send]);
 
     if (!session && !expired) return account
         ? <Navigate to="/" replace />
@@ -92,15 +94,20 @@ export default function ManageApp() {
         blocker.reset?.();
         setSigningOut(false);
     };
+    const end = () => {
+        // Also after the sign-in has ended by itself: whoever signs out does not want to sign in again.
+        setExpired(false);
+        signOut();
+    };
     const leave = () => {
         unsaved.current = false;
-        if (signingOut) signOut();
+        if (signingOut) end();
         else blocker.proceed?.();
     };
     return (
         <ManageContext value={manage}>
             <div className="dense flex-1 md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
-                <Menu onSignOut={() => unsaved.current ? setSigningOut(true) : signOut()} />
+                <Menu onSignOut={() => unsaved.current ? setSigningOut(true) : end()} />
                 <main className="min-w-0 px-2.5 py-4 sm:p-5">
                     <Done />
                     <Routes>
@@ -143,10 +150,17 @@ export default function ManageApp() {
 
 /** What was just done. Always on the page: screen readers only announce changes inside an existing element. */
 function Done() {
-    const state = useLocation().state as { done?: string } | null;
+    const { state, key } = useLocation() as { state: { done?: string } | null; key: string };
+    // The browser keeps the text with the page, and has it again after going back or loading the page again.
+    const text = useNavigationType() === "POP" ? undefined : state?.done;
+    const message = useRef<HTMLParagraphElement>(null);
+    // The button that was pressed is gone, and the keyboard would start again at the top of the page.
+    useEffect(() => {
+        if (document.activeElement === document.body) message.current?.focus();
+    }, [key]);
     return (
         <div role="status">
-            {state?.done && <p className="mb-4 rounded-md bg-good/15 px-4 py-2.5 font-semibold wrap-anywhere text-good">{state.done}</p>}
+            {text && <p ref={message} tabIndex={-1} className="mb-4 rounded-md bg-good/15 px-4 py-2.5 font-semibold wrap-anywhere text-good">{text}</p>}
         </div>
     );
 }

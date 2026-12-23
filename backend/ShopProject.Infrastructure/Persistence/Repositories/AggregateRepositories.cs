@@ -86,6 +86,16 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
                 .Select(p => new ProductScope(p.Id, p.Title, p.Price, p.BrandId,
                     p.Categories.Select(c => c.Id).ToList(), p.Tags.Select(t => t.Id).ToList()))
                 .AsSingleQuery().ToListAsync(ct);
+
+    public async Task<List<Feature>?> ListFeaturesAsync(int categoryId, CancellationToken ct = default)
+    {
+        // Every category is also in the table as below itself.
+        var within = await Context.ShopCategoryClosure.Where(c => c.AncestorId == categoryId).Select(c => c.DescendantId).ToListAsync(ct);
+        return within.Count == 0
+            ? null
+            : await Context.Features.AsNoTracking().Where(f => f.Categories.Any(c => within.Contains(c.Id)))
+                .Include(f => f.Attributes.OrderBy(a => a.Id)).OrderBy(f => f.Id).ToListAsync(ct);
+    }
 }
 
 internal sealed class ShopCategoryRepository(ApplicationDbContext context) : Repository<ShopCategory>(context), ICategoryTree
