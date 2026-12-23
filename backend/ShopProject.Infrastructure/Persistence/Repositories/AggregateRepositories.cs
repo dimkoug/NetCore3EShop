@@ -38,10 +38,12 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
             var within = await Context.ShopCategoryClosure.Where(c => c.AncestorId == categoryId).Select(c => c.DescendantId).ToListAsync(ct);
             query = query.Where(p => p.Categories.Any(c => within.Contains(c.Id)));
         }
-        if (filter.BrandId is { } brandId)
-            query = query.Where(p => p.BrandId == brandId);
+        if (filter.BrandIds.Count > 0)
+            query = query.Where(p => filter.BrandIds.Contains(p.BrandId));
+        if (filter.MinPrice is { } least) query = query.Where(p => p.Price >= least);
+        if (filter.MaxPrice is { } most) query = query.Where(p => p.Price <= most);
 
-        if (string.IsNullOrWhiteSpace(filter.Text)) return await PageWithTotalAsync(query, Sorted(query), page, pageSize, ct);
+        if (string.IsNullOrWhiteSpace(filter.Text)) return await PageWithTotalAsync(query, Sorted(query, filter.Sort), page, pageSize, ct);
 
         // Brands and categories are few. Looking them up first leaves conditions that the indexes can answer; one query
         // for everything would read all products.
@@ -51,7 +53,7 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
 
         Expression<Func<Product, bool>> byText = p =>
             EF.Functions.ILike(p.Title, pattern, "\\") || EF.Functions.ILike(p.Description!, pattern, "\\") || brands.Contains(p.BrandId);
-        if (categories.Count == 0) return await PageWithTotalAsync(query.Where(byText), Sorted(query.Where(byText)), page, pageSize, ct);
+        if (categories.Count == 0) return await PageWithTotalAsync(query.Where(byText), Sorted(query.Where(byText), filter.Sort), page, pageSize, ct);
 
         var ids = Context.Products.Where(byText).Select(p => p.Id)
             .Union(Context.Products.Where(p => p.Categories.Any(c => categories.Contains(c.Id))).Select(p => p.Id));
@@ -59,12 +61,22 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
         var total = await found.CountAsync(ct);
         var sorted = Sorted(total <= FewMatches ? found : query.Where(p =>
             EF.Functions.ILike(p.Title, pattern, "\\") || EF.Functions.ILike(p.Description!, pattern, "\\") || brands.Contains(p.BrandId)
-            || p.Categories.Any(c => categories.Contains(c.Id))));
+            || p.Categories.Any(c => categories.Contains(c.Id))), filter.Sort);
         return (await TakePageAsync(sorted, page, pageSize, ct), total);
     }
 
-    private static IQueryable<Product> Sorted(IQueryable<Product> query) =>
-        query.Include(p => p.Brand).OrderBy(p => p.Order).ThenBy(p => p.Id);
+    /// <summary>Always ends with the id, or products could change places between two pages.</summary>
+    private static IQueryable<Product> Sorted(IQueryable<Product> query, ProductSort sort)
+    {
+        var withBrand = query.Include(p => p.Brand);
+        return sort switch
+        {
+            ProductSort.PriceUp => withBrand.OrderBy(p => p.Price).ThenBy(p => p.Id),
+            ProductSort.PriceDown => withBrand.OrderByDescending(p => p.Price).ThenByDescending(p => p.Id),
+            ProductSort.Newest => withBrand.OrderByDescending(p => p.Id),
+            _ => withBrand.OrderBy(p => p.Order).ThenBy(p => p.Id)
+        };
+    }
 
     public Task<(List<Product> Items, int TotalCount)> ListAllAsync(
         string? title, int page, int pageSize, CancellationToken ct = default)
@@ -86,6 +98,19 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
                 .Select(p => new ProductScope(p.Id, p.Title, p.Price, p.BrandId,
                     p.Categories.Select(c => c.Id).ToList(), p.Tags.Select(t => t.Id).ToList()))
                 .AsSingleQuery().ToListAsync(ct);
+
+    public async Task<List<Brand>> ListBrandsAsync(int? categoryId, CancellationToken ct = default)
+    {
+        var products = Context.Products.Where(p => p.Published && !p.Deleted);
+        if (categoryId is { } id)
+        {
+            var within = await Context.ShopCategoryClosure.Where(c => c.AncestorId == id).Select(c => c.DescendantId).ToListAsync(ct);
+            products = products.Where(p => p.Categories.Any(c => within.Contains(c.Id)));
+        }
+
+        return await Context.Brands.AsNoTracking().Where(b => products.Any(p => p.BrandId == b.Id))
+            .OrderBy(b => b.Title).ThenBy(b => b.Id).ToListAsync(ct);
+    }
 
     public async Task<List<Feature>?> ListFeaturesAsync(int categoryId, CancellationToken ct = default)
     {

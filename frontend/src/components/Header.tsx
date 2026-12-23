@@ -4,6 +4,7 @@ import type { Category } from "../api";
 import { isOwner, useShop } from "../shop";
 import { CartIcon, DownIcon, SearchIcon } from "../ui/icons";
 import { CategoryMenu } from "./CategoryMenu";
+import { SearchField } from "./SearchField";
 
 export function Header() {
     // Nothing leads away from an order that is being placed.
@@ -88,7 +89,7 @@ function SearchForm({ text, department }: { text: string; department: string }) 
     }
     return (
         <form role="search" onSubmit={search}
-            className="flex h-11 w-full rounded-lg bg-panel text-ink max-lg:order-last focus-within:outline-3 focus-within:outline-offset-1 focus-within:outline-focus lg:w-auto lg:flex-1">
+            className="relative flex h-11 w-full rounded-lg bg-panel text-ink max-lg:order-last focus-within:outline-3 focus-within:outline-offset-1 focus-within:outline-focus lg:w-auto lg:flex-1">
             <div className="relative flex shrink-0 rounded-l-lg bg-quiet">
                 <select name="category" aria-label="Department" value={category} onChange={e => setCategory(e.target.value)}
                     className="max-w-28 min-w-0 appearance-none truncate rounded-l-lg pr-7.5 pl-3 field-sizing-content text-[0.9375rem]! outline-none focus-visible:bg-line sm:max-w-44">
@@ -97,8 +98,7 @@ function SearchForm({ text, department }: { text: string; department: string }) 
                 </select>
                 <DownIcon className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2" />
             </div>
-            <input name="q" type="search" defaultValue={text} aria-label="Search products" placeholder="Search products"
-                className="min-w-0 flex-1 px-3.5 outline-none placeholder:text-muted" />
+            <SearchField text={text} department={category} />
             <button aria-label="Search" className="on-sun grid w-13 shrink-0 place-items-center rounded-lg bg-sun text-sun-ink -outline-offset-4! hover:brightness-95"><SearchIcon className="size-5.5" /></button>
         </form>
     );

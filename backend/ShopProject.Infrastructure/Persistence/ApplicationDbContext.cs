@@ -76,7 +76,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             product.HasIndex(p => new { p.Order, p.Id }, "IX_Products_Featured").HasFilter("\"Featured\" AND \"Published\" AND NOT \"Deleted\"");
             // And for the products of one brand, or a small brand would be looked for among all products.
             product.HasIndex(p => new { p.BrandId, p.Order, p.Id }).HasFilter("\"Published\" AND NOT \"Deleted\"");
-            // Hidden products are not in that one, but they too keep a brand from being deleted.
+            // The list by price, in both directions, and the limits on it.
+            product.HasIndex(p => new { p.Price, p.Id }).HasFilter("\"Published\" AND NOT \"Deleted\"");
+            // Hidden products are not in the one for brands, but they too keep a brand from being deleted.
             product.HasIndex(p => p.BrandId);
             product.HasIndex(p => p.Title).HasMethod("gin").HasOperators("gin_trgm_ops");
             product.HasIndex(p => p.Description).HasMethod("gin").HasOperators("gin_trgm_ops");

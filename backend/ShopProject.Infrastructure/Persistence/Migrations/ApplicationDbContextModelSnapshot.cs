@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223080901_OfferProductIndexes";
+    public override string LastMigrationId => "20261223114119_ProductPriceIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -530,6 +530,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 NpgsqlIndexBuilderExtensions.HasOperators(index0, new[] { "gin_trgm_ops" });
 
                 b.HasIndex("Order", "Id")
+                    .HasFilter("\"Published\" AND NOT \"Deleted\"");
+
+                b.HasIndex("Price", "Id")
                     .HasFilter("\"Published\" AND NOT \"Deleted\"");
 
                 b.HasIndex("BrandId", "Order", "Id")

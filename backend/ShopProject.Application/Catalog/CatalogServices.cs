@@ -29,6 +29,9 @@ public interface IProductCatalog
     /// <summary>What products can be filtered by in a category and all below it. Null if there is no such category.</summary>
     Task<IReadOnlyList<FeatureModel>?> GetFiltersAsync(int categoryId, CancellationToken ct = default);
 
+    /// <summary>The brands to choose from in a category and all below it, or in the whole shop.</summary>
+    Task<IReadOnlyList<Brand>> GetBrandsAsync(int? categoryId, CancellationToken ct = default);
+
     /// <returns>The product with its related products, or null if the public may not see it.</returns>
     Task<ProductModel?> FindVisibleAsync(int id, CancellationToken ct = default);
 }
@@ -63,6 +66,9 @@ public sealed class ProductCatalog(
 
     public async Task<IReadOnlyList<FeatureModel>?> GetFiltersAsync(int categoryId, CancellationToken ct = default) =>
         (await search.ListFeaturesAsync(categoryId, ct))?.ConvertAll(features.ToModel);
+
+    public async Task<IReadOnlyList<Brand>> GetBrandsAsync(int? categoryId, CancellationToken ct = default) =>
+        await search.ListBrandsAsync(categoryId, ct);
 
     public async Task<ProductModel?> FindVisibleAsync(int id, CancellationToken ct = default)
     {

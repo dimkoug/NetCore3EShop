@@ -36,7 +36,7 @@ public class QueryCountTests(ShopFixture shop, ITestOutputHelper output)
 
         (HttpClient Client, string Url)[] requests =
         [
-            .. new[] { "products", "products?q=a", "products?categoryId=3", "products/1", "categories", "filters", "filters?categoryId=3" }
+            .. new[] { "products", "products?q=a", "products?categoryId=3", "products?sort=priceUp&brand=1", "brands", "brands?categoryId=3", "products/1", "categories", "filters", "filters?categoryId=3" }
                 .Select(url => (visitor, $"/api/{url}")),
             (visitor, cart), (owner, "/api/account"),
             .. new[] { "customers", "customers/options?q=query", "products/options?q=query", "shop-categories/options", "shop-categories/tree", "offers/templates" }

@@ -15,6 +15,7 @@ export interface Home { departments: Department[]; offers: ProductSummary[]; fea
 export interface Department { id: number; title: string; categories: { id: number; title: string; picture: string }[] }
 export interface Category { id: number; title: string; children: Category[] }
 export interface Filter { title: string; values: string[] }
+export interface Brand { id: number; title: string }
 export interface Security { twoFactor: boolean; recoveryCodesLeft: number }
 
 /** Texts of owners are plain text, whatever is in them. A day has no time: 2026-12-20. */

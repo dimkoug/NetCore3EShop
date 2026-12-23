@@ -166,13 +166,13 @@ describe("header", () => {
         const user = open("/");
 
         await user.selectOptions(await screen.findByRole("combobox", { name: "Department" }), await screen.findByRole("option", { name: "Clothing" }));
-        await user.type(screen.getByRole("searchbox"), "tee{Enter}");
+        await user.type(screen.getByRole("combobox", { name: "Search products" }), "tee{Enter}");
 
         expect(await screen.findByRole("heading", { name: "Results for “tee”" })).toBeVisible();
         expect(screen.getByText(/in Clothing/)).toBeVisible();
         expect(api.calls()).toEqual(expect.arrayContaining(["GET /api/products?q=tee&categoryId=1", "GET /api/filters?categoryId=1"]));
         expect(screen.getByRole("combobox", { name: "Department" })).toHaveDisplayValue("Clothing");
-        expect(screen.getByRole("searchbox")).toHaveValue("tee");
+        expect(screen.getByRole("combobox", { name: "Search products" })).toHaveValue("tee");
     });
 
     test("a department without a text opens the department", async () => {
@@ -253,7 +253,7 @@ describe("header", () => {
 
         const header = within(screen.getByRole("banner"));
         expect(header.getAllByRole("link").map(l => l.getAttribute("href"))).toEqual(["/", "/cart"]);
-        expect(header.queryByRole("searchbox")).toBeNull();
+        expect(header.queryByRole("search")).toBeNull();
         expect(header.queryByRole("button")).toBeNull();
         expect(within(screen.getByRole("contentinfo")).queryByRole("link")).toBeNull();
     });
@@ -306,7 +306,7 @@ describe("list", () => {
     });
 
     test("a chosen filter can be taken away where there are no filters", async () => {
-        const api = fakeApi({ "GET /filters": () => [200, []] });
+        const api = fakeApi({ "GET /filters": () => [200, []], "GET /brands": () => [200, []] });
         const user = open("/category/2?attribute=Red");
 
         await user.click(await screen.findByRole("button", { name: "Clear filters" }));

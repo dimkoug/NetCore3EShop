@@ -71,6 +71,8 @@ internal sealed class InMemorySearch(InMemoryRepository<Product> products) : IPr
             p.Id, p.Title, p.Price, p.BrandId, [.. p.Categories.Select(c => c.Id)], [.. p.Tags.Select(t => t.Id)])).ToList());
 
     public Task<List<Feature>?> ListFeaturesAsync(int categoryId, CancellationToken ct = default) => Task.FromResult<List<Feature>?>([]);
+
+    public Task<List<Brand>> ListBrandsAsync(int? categoryId, CancellationToken ct = default) => Task.FromResult<List<Brand>>([]);
 }
 
 internal sealed class InMemoryOffers : InMemoryRepository<Offer>, IOfferRepository

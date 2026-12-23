@@ -245,7 +245,12 @@ So a small discount on many products does not push out a large one on a few. In 
 and at fewer where an offer covers more than 10 categories or names more than 10 tags (5,000 in all, but at least 12 each). In a larger one the products it shows are
 therefore not always the very first in the order.
 
-The filters of a category (`GET /api/filters`) are the features of that category and of all below it.
+The filters of a category (`GET /api/filters`) are the features of that category and of all below it. `GET /api/brands` has
+the brands with something to sell there. A list can also be limited by price and sorted; an index on the price serves both.
+Sorting and limits use the price without offers, because offers are worked out in the program and not in the database. A
+product with an offer can therefore stand between cheaper-looking neighbours.
+
+Suggestions while typing are the first results of the same search, after a pause and from three letters on.
 
 The owner's lists of orders and customers have pages, newest first, and a search with indexes of the same kind.
 `IOwnerList` serves both, and the offer form looks its customers up through it.

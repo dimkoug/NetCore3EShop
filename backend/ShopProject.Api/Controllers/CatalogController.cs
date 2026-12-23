@@ -39,6 +39,8 @@ public sealed record Department(int Id, string Title, IReadOnlyList<DepartmentCa
 
 public sealed record DepartmentCategory(int Id, string Title, string Picture);
 
+public sealed record BrandOption(int Id, string Title);
+
 public sealed record ProductFilterOption(string Title, IReadOnlyList<string> Values);
 
 /// <summary>What visitors can browse. Unpublished and deleted products are left out.</summary>
@@ -65,13 +67,16 @@ public class CatalogController(
 
     /// <param name="q">Searches title, description, brand and category.</param>
     /// <param name="attribute">Feature values such as "Red"; a product needs at least one of them.</param>
+    /// <param name="brand">Ids of brands; a product needs to be of one of them.</param>
+    /// <param name="minPrice">The price without offers, as for <paramref name="maxPrice"/> and <paramref name="sort"/>.</param>
     [HttpGet("products")]
     public async Task<PagedResult<ProductSummary>> Search(
-        string? q, [FromQuery] string[] attribute, int? categoryId, int page = 1, int pageSize = 20)
+        string? q, [FromQuery] string[] attribute, [FromQuery] int[] brand, int? categoryId, decimal? minPrice, decimal? maxPrice,
+        ProductSort sort = ProductSort.Recommended, int page = 1, int pageSize = 20)
     {
         var filter = new ProductFilter
         {
-            Text = q, AttributeTitles = attribute, CategoryId = categoryId
+            Text = q, AttributeTitles = attribute, CategoryId = categoryId, BrandIds = brand, MinPrice = minPrice, MaxPrice = maxPrice, Sort = sort
         };
         var found = await catalog.SearchAsync(filter, page, Math.Clamp(pageSize, 1, MaxPageSize));
         return new([.. found.Items.Select(ProductSummary.From)], found.TotalCount, found.Page, found.PageSize);
@@ -93,6 +98,11 @@ public class CatalogController(
 
     [HttpGet("categories")]
     public Task<IReadOnlyList<CategoryMenuItem>> Categories() => menu.GetAsync();
+
+    /// <summary>The brands to filter by: those with something to sell in a category and all below it, or in the whole shop.</summary>
+    [HttpGet("brands")]
+    public async Task<IEnumerable<BrandOption>> Brands(int? categoryId) =>
+        (await catalog.GetBrandsAsync(categoryId)).Select(b => new BrandOption(b.Id, b.Title));
 
     /// <summary>The feature values to filter by: those of one category and all below it, or all that are used by a category.</summary>
     [HttpGet("filters")]

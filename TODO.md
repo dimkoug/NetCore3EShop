@@ -35,7 +35,7 @@ One React app for shop and management, with the API as the only backend. Details
 
 ## After the move to React, in this order
 
-- [ ] Finding products: sorting, filters for price and brand, suggestions while typing
+- [x] Finding products: sorting, filters for price and brand, suggestions while typing
 - [ ] Orders and stock: "Your orders", order status, cancelling and returns, stock, saved addresses
 - [ ] Reviews with stars from buyers, approved by the owner
 - [ ] Wish list, save for later, recently viewed, "bought together"

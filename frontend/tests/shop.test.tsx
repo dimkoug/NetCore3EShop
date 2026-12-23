@@ -33,7 +33,7 @@ describe("browsing", () => {
         const api = fakeApi();
         const user = open("/");
 
-        await user.type(await screen.findByRole("searchbox", { name: "Search products" }), "tee{Enter}");
+        await user.type(await screen.findByRole("combobox", { name: "Search products" }), "tee{Enter}");
 
         expect(await screen.findByRole("heading", { name: "Results for “tee”" })).toBeVisible();
         await waitFor(() => expect(screen.queryByRole("link", { name: "Aurora One" })).toBeNull());

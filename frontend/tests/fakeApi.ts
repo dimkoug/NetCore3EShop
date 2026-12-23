@@ -131,6 +131,7 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
                 categories.filter(c => c.parent === parent).map(({ id, title }) => ({ id, title, children: below(id) }));
             return [200, below(null)];
         }
+        if (path === "/brands") return [200, [{ id: 7, title: "Aurora" }, { id: 8, title: "Pelagos" }]];
         if (path === "/filters") {
             // Attached to a lowest category, and there for all above it. An unknown category is refused.
             const asked = url.searchParams.get("categoryId");

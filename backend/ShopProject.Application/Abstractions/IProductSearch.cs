@@ -3,6 +3,9 @@ using ShopProject.Domain.Promotions;
 
 namespace ShopProject.Application.Abstractions;
 
+/// <summary>The order of a list. Prices are those without offers, because only the database can sort a long list.</summary>
+public enum ProductSort { Recommended, PriceUp, PriceDown, Newest }
+
 /// <summary>What a visitor is looking for. Conditions that are set must all hold; empty ones are ignored.</summary>
 public sealed record ProductFilter
 {
@@ -12,7 +15,14 @@ public sealed record ProductFilter
     /// <summary>Keeps products that have at least one of these attribute values.</summary>
     public IReadOnlyCollection<string> AttributeTitles { get; init; } = [];
     public int? CategoryId { get; init; }
-    public int? BrandId { get; init; }
+
+    /// <summary>Keeps products of any of these brands.</summary>
+    public IReadOnlyCollection<int> BrandIds { get; init; } = [];
+
+    /// <summary>Without offers, like <see cref="ProductSort"/>. Both ends are included.</summary>
+    public decimal? MinPrice { get; init; }
+    public decimal? MaxPrice { get; init; }
+    public ProductSort Sort { get; init; }
 }
 
 /// <summary>A product with what offers can be limited to.</summary>
@@ -38,6 +48,9 @@ public interface IProductSearch
 
     /// <summary>What products can be filtered by in a category and all below it, with the values. Null if there is no such category.</summary>
     Task<List<Feature>?> ListFeaturesAsync(int categoryId, CancellationToken ct = default);
+
+    /// <summary>The brands of the products that the public may see, in a category and all below it or in the whole shop.</summary>
+    Task<List<Brand>> ListBrandsAsync(int? categoryId, CancellationToken ct = default);
 }
 
 /// <summary>The products of the front page. Only those that the public may see, each question in a fixed number of queries.</summary>

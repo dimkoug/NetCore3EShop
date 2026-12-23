@@ -322,10 +322,10 @@ describe("category menu", () => {
         const { user, menu } = await openMenu();
         await menu.findByRole("link", { name: "Hats" });
 
-        await user.click(screen.getByRole("searchbox"));
+        await user.click(screen.getByRole("combobox", { name: "Search products" }));
 
         expect(screen.queryByRole("navigation", { name: "Categories" })).toBeNull();
-        expect(screen.getByRole("searchbox")).toHaveFocus();
+        expect(screen.getByRole("combobox", { name: "Search products" })).toHaveFocus();
     });
 });
 
