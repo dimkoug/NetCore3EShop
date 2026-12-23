@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ShopProject.Application.Abstractions;
 using ShopProject.Domain.Customers;
+using ShopProject.Domain.Ordering;
 using ShopProject.Domain.Promotions;
 
 namespace ShopProject.Infrastructure.Persistence.Repositories;
@@ -47,7 +48,7 @@ internal sealed class CustomerRepository(ApplicationDbContext context) : Reposit
         Context.Customers.FirstOrDefaultAsync(c => c.ReferralCode == code, ct);
 
     public Task<List<OfferUse>> ListOfferUsesAsync(int customerId, CancellationToken ct = default) => Context.Orders
-        .Where(o => o.CustomerId == customerId)
+        .Where(o => o.CustomerId == customerId && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned)
         .SelectMany(o => o.Offers.Where(f => f.OfferId != null).Select(f => new { f.OfferId, o.Id, o.PlacedAt }))
         .Distinct() // an offer with several gifts was still used once
         .Select(u => new OfferUse(u.OfferId!.Value, u.PlacedAt))

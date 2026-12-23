@@ -111,9 +111,9 @@ an owner.
 | Request | Purpose |
 |---|---|
 | `GET /api/home` | The front page: departments with up to four categories, at most 12 products on offer and 12 featured ones |
-| `GET /api/products?q=&attribute=&categoryId=&page=&pageSize=` | Search. `attribute` can be repeated. A category includes those below it. |
+| `GET /api/products?q=&attribute=&brand=&minPrice=&maxPrice=&categoryId=&sort=&page=&pageSize=` | Search. `attribute` and `brand` (an id) can be repeated. A category includes those below it. `sort` is `recommended`, `priceUp`, `priceDown` or `newest`. Prices are meant without offers |
 | `GET /api/products/{id}` | One product |
-| `GET /api/categories`, `GET /api/filters?categoryId=` | Category tree, feature values to filter by |
+| `GET /api/categories`, `GET /api/filters?categoryId=`, `GET /api/brands?categoryId=` | Category tree; feature values and brands to filter by |
 | `GET /api/blog?categoryId=&page=`, `/api/events?page=`, `/api/press-releases?page=`, each with `/{id}` | Published content, 12 per page with the beginning of each text; one item with all of it. Events that are not over come first |
 | `GET /api/blog/categories`, `GET /api/offers`, `GET /api/banners?location=TOP` | Blog categories; running offers that everyone can use without a code; banners of one place (`TOP`, `BOTTOM`, `LEFT`, `RIGHT`) |
 | `POST /api/carts`, `GET /api/carts/{id}` | New cart, its contents |
@@ -123,6 +123,8 @@ an owner.
 | `POST /api/carts/mine` `{"cartId": "..."}` | After signing in: add this cart to the one saved with the account and answer with that. Use its id from then on |
 | `PUT` or `DELETE /api/carts/{id}/points/{offerId}` | Pay for an offer with points, or not |
 | `GET /api/account`, `PUT /api/account/birthday` | Email, roles, points, credit, referral code; enter the birthday once |
+| `GET /api/account/orders?page=`, `GET .../{id}` | The orders of the account, 10 per page; one with its products, address and what the customer can do |
+| `POST /api/account/orders/{id}/cancel`, `POST .../{id}/return` `{"reason"}` | Cancel an order that was not sent; ask to return one until 14 days after delivery |
 | `GET /api/account/security` | Whether two-step sign-in is on, and how many recovery codes are left |
 | `PUT /api/account/security/password` `{"currentPassword", "newPassword"}` | New password. Answers with new tokens, as all others stop working |
 | `POST /api/account/security/email` `{"newEmail", "password"}`, `POST .../email/confirm` `{"userId", "email", "code"}` | Email a link to the new address; change it with the values in the link, without a token |
@@ -138,6 +140,8 @@ an owner.
 | SignalR hub `/api/hubs/orders` | For owners: `OrderPlaced` `{"orderId", "customerName", "total"}` for every new order. A WebSocket takes the token as `?access_token=`; the connection closes when the token expires |
 | `GET /images/...`, `GET /uploaded_files/...` | Pictures and documents, without a token |
 | `GET`, `POST /api/manage/{section}`, `GET`, `PUT`, `DELETE /api/manage/{section}/{id}` | What the management area edits, 50 per page (`?page=`; `?q=` searches products, orders and customers). Sections such as `products`, `shop-categories` or `blog-posts`; further actions are next to them in `Controllers/Manage`. Customers can only be read and changed. `offers/templates` has the ready-made offers |
+| `PUT /api/manage/products/{id}/stock` `{"stock": 12, "expected": 10}` | Set the stock if it still is the expected one; null means not counted |
+| `POST /api/manage/orders/{id}/steps` `{"step": "Send"}` | `Send`, `Deliver`, `Cancel`, `AcceptReturn` or `RefuseReturn`; an order lists the possible `steps` |
 | `POST /api/manage/uploads` (form field `file`) | A picture (JPG, PNG, GIF, WebP, AVIF, at most 10 MB) for those items; answers with its `name` and `url`. In a picture field null keeps the stored one and an empty text takes it away |
 
 Cart requests need no token, but with one they include the offers for that customer. Send the token as `Authorization: Bearer <accessToken>`. Refused requests answer with "problem details"; the text in

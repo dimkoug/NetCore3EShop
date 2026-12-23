@@ -36,6 +36,9 @@ public sealed record CustomerDetails(
 /// </summary>
 public class Order : Entity
 {
+    /// <summary>The time that customers in the European Union have for a purchase from a distance.</summary>
+    private static readonly TimeSpan ReturnTime = TimeSpan.FromDays(14);
+
     private readonly List<OrderLine> _lines = [];
     private readonly List<OrderOffer> _offers = [];
 
@@ -82,9 +85,57 @@ public class Order : Entity
     /// <summary>The account that ordered. Null for back-office orders.</summary>
     public int? CustomerId { get; private set; }
 
+    public OrderStatus Status { get; private set; }
+
+    /// <summary>UTC. The time to return it starts here.</summary>
+    public DateTime? DeliveredAt { get; private set; }
+
+    /// <summary>What the customer wrote when asking to return it.</summary>
+    public string? ReturnReason { get; private set; }
+
+    /// <summary>Whether points, credit, vouchers and offers were already given back.</summary>
+    public bool IsUndone => Status is OrderStatus.Cancelled or OrderStatus.Returned;
+
+    /// <summary>What the owner can do now.</summary>
+    public IReadOnlyList<OrderStep> Steps => Status switch
+    {
+        OrderStatus.Received => [OrderStep.Send, OrderStep.Cancel],
+        OrderStatus.Sent => [OrderStep.Deliver],
+        OrderStatus.ReturnRequested => [OrderStep.AcceptReturn, OrderStep.RefuseReturn],
+        _ => []
+    };
+
+    /// <summary>For the customer: until it is on its way.</summary>
+    public bool CanCancel => Status == OrderStatus.Received;
+
+    public void Take(OrderStep step, DateTime now)
+    {
+        if (!Steps.Contains(step)) throw new DomainException("This is no longer possible. Look at the order again.");
+        if (step == OrderStep.Deliver) DeliveredAt = now;
+        Status = step switch
+        {
+            OrderStep.Send => OrderStatus.Sent,
+            OrderStep.Deliver => OrderStatus.Delivered,
+            OrderStep.Cancel => OrderStatus.Cancelled,
+            OrderStep.AcceptReturn => OrderStatus.Returned,
+            _ => DeliveredAt is null ? OrderStatus.Sent : OrderStatus.Delivered
+        };
+    }
+
+    /// <summary>Also before the owner noted the delivery, which can take a while.</summary>
+    public bool CanReturn(DateTime now) =>
+        Status == OrderStatus.Sent || Status == OrderStatus.Delivered && now <= DeliveredAt + ReturnTime;
+
+    public void RequestReturn(string? reason, DateTime now)
+    {
+        if (!CanReturn(now)) throw new DomainException($"This order cannot be returned. You can ask for it until {ReturnTime.Days} days after delivery.");
+        ReturnReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        Status = OrderStatus.ReturnRequested;
+    }
+
     private decimal Sum(OfferEffect effect) => _offers.Where(o => o.Effect == effect).Sum(o => o.Amount);
 
-    /// <summary>Turns a cart into an order, fixing each line at the product's current price.</summary>
+    /// <summary>Turns a cart into an order, fixing each line at the product's current price, and takes the goods from the stock.</summary>
     /// <param name="products">The products of the cart and any gifts.</param>
     /// <param name="quote">The price with offers and delivery; without it the lines are simply added up.</param>
     public static Order Place(
@@ -100,6 +151,7 @@ public class Order : Entity
             if (product is not { Published: true, Deleted: false })
                 throw new DomainException(
                     $"\"{product.Title}\" is no longer available. Remove it from your cart to order the rest.");
+            product.TakeFromStock(item.Quantity);
             order._lines.Add(new OrderLine(product, item.Quantity, product.Price));
         }
 
@@ -109,7 +161,9 @@ public class Order : Entity
         foreach (var offer in quote.Offers)
         {
             order._offers.Add(new OrderOffer(offer));
-            if (offer.GiftProductId is { } gift) order._lines.Add(new OrderLine(Find(gift), 1, 0));
+            if (offer.GiftProductId is not { } gift) continue;
+            Find(gift).TakeFromStock(1);
+            order._lines.Add(new OrderLine(Find(gift), 1, 0));
         }
 
         order.DeliveryCost = quote.Delivery;

@@ -17,15 +17,15 @@ import { ListPage } from "./ListPage";
 import { LiveOrders } from "./LiveOrders";
 import { ManageContext } from "./manageApi";
 import { OfferList, OfferTemplates, OfferToDo } from "./OfferTemplates";
-import { OrderContent } from "./OrderContent";
+import { OrderProducts, OrderSteps } from "./OrderParts";
 import { ProductExtras } from "./ProductExtras";
 import { groups, sections, type Section } from "./sections";
 import { Vouchers } from "./Vouchers";
 
 // What differs from the lists and forms that all sections share.
 const lists: Record<string, ComponentType<{ section: Section }>> = { "shop-categories": CategoryTree, offers: OfferList };
-const intros: Record<string, Intro> = { customers: Balance, offers: OfferToDo };
-const extras: Record<string, Extras> = { products: ProductExtras, orders: OrderContent, offers: Vouchers };
+const intros: Record<string, Intro> = { customers: Balance, offers: OfferToDo, orders: OrderSteps };
+const extras: Record<string, Extras> = { products: ProductExtras, orders: OrderProducts, offers: Vouchers };
 
 /** The area of the owner. Lets nobody else in, although it is the server that protects the data. */
 export default function ManageApp() {

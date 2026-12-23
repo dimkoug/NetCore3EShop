@@ -47,9 +47,19 @@ public sealed class CartPricing(
                 CartPause = cart.PauseUntil(clock.GetUtcNow().UtcDateTime)
             }, active);
 
-        // A gift that is no longer sold is left out instead of stopping the order.
-        quote = quote with { Offers = [.. quote.Offers.Where(o => o.GiftProductId is not { } id || scopes.ContainsKey(id))] };
+        // A gift that is no longer sold or has run out is left out instead of stopping the order.
+        var taken = items.ToDictionary(i => i.ProductId, i => i.Quantity);
+        quote = quote with { Offers = [.. quote.Offers.Where(o => o.GiftProductId is not { } id || IsThereOneMore(id))] };
         return new PricedCart(quote, scopes, active, vouchers, customer);
+
+        // The same product can also be in the cart, or be the gift of another offer.
+        bool IsThereOneMore(int id)
+        {
+            var needed = taken.GetValueOrDefault(id) + 1;
+            if (!scopes.TryGetValue(id, out var gift) || gift.Stock < needed) return false;
+            taken[id] = needed;
+            return true;
+        }
     }
 
     /// <summary>The offers that make a single piece cheaper for everyone, without conditions.</summary>

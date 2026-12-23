@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { messageOf } from "../shop";
 import { Button } from "../ui/Button";
 import { Field, FormError } from "../ui/Field";
@@ -9,6 +9,7 @@ import { pictureAddress, useManage, useManageApi, type Option } from "./manageAp
 import { sections } from "./sections";
 
 interface Product {
+    stock: number | null;
     media: { id: number; mediaPath: string }[];
     attributes: { featureAttributeId: number; featureTitle: string; title: string }[];
 }
@@ -24,9 +25,47 @@ export function ProductExtras({ id }: { id: number }) {
     return (
         <div className="mt-4 max-w-3xl space-y-4">
             <p className="text-muted">Changes below are saved at once.</p>
+            <Stock id={id} stock={data.stock} reload={retry} />
             {data.media.length > 0 && <StoredPictures media={data.media} reload={retry} />}
             <Features id={id} attributes={data.attributes} reload={retry} />
         </div>
+    );
+}
+
+/** Has a button of its own, because an order can change it while somebody fills in the form above. */
+function Stock({ id, stock, reload }: { id: number; stock: number | null; reload: () => void }) {
+    const { send } = useManage();
+    const [typed, setTyped] = useState(String(stock ?? ""));
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    // A refusal stays on the page, with the number that caused it.
+    useEffect(() => setTyped(String(stock ?? "")), [stock]);
+
+    async function save(event: FormEvent) {
+        event.preventDefault();
+        setBusy(true);
+        setError("");
+        try {
+            await send(`/products/${id}/stock`, { method: "PUT", body: { stock: typed === "" ? null : Number(typed), expected: stock } });
+        } catch (e) {
+            setError(messageOf(e));
+        } finally {
+            setBusy(false);
+            reload();
+        }
+    }
+    return (
+        <Panel title="Stock">
+            <p role="status">{stock === null ? "Not counted. It can always be ordered." : stock === 0 ? "Sold out." : `${stock} in stock.`}</p>
+            <form onSubmit={save} className="mt-4 space-y-3">
+                <FormError message={error} />
+                <div className="flex flex-wrap items-end gap-3">
+                    <Field label="Pieces in stock" type="number" min={0} max={1_000_000} step={1} required={false} className="w-40" value={typed} onChange={e => setTyped(e.target.value)} />
+                    <Button busy={busy}>Save stock</Button>
+                </div>
+                <p className="text-muted">Orders take from it. Leave it empty to stop counting.</p>
+            </form>
+        </Panel>
     );
 }
 

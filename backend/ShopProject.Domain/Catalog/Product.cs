@@ -48,6 +48,9 @@ public class Product : Entity
     public bool Deleted { get; private set; }
     public bool Featured { get; private set; }
 
+    /// <summary>How many can be sold. Null if they are not counted, and can always be ordered.</summary>
+    public int? Stock { get; private set; }
+
     public int BrandId { get; private set; }
     public Brand? Brand { get; private set; }
 
@@ -80,6 +83,34 @@ public class Product : Entity
         Deleted = details.Deleted;
         Featured = details.Featured;
     }
+
+    /// <param name="expected">What the owner saw, so that an order of that moment is not undone.</param>
+    public void CorrectStock(int? stock, int? expected)
+    {
+        if (stock < 0) throw new DomainException("Stock cannot be negative.");
+        if (Stock != expected) throw new DomainException("The stock has changed in the meantime. Look at it again.");
+        Stock = stock;
+    }
+
+    /// <exception cref="DomainException">There are not that many.</exception>
+    public void CheckStock(int quantity)
+    {
+        if (Stock is not { } left || left >= quantity) return;
+        throw new DomainException(left switch
+        {
+            0 => $"\"{Title}\" is sold out.",
+            1 => $"Only 1 of \"{Title}\" is left.",
+            _ => $"Only {left} of \"{Title}\" are left."
+        });
+    }
+
+    public void TakeFromStock(int quantity)
+    {
+        CheckStock(quantity);
+        Stock -= quantity;
+    }
+
+    public void PutBackInStock(int quantity) => Stock += quantity;
 
     public void SetHero(string? path) => Hero = path;
 

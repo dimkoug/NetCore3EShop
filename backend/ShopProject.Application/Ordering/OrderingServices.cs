@@ -59,7 +59,8 @@ public sealed class ShoppingCartService(
         var (quote, scopes, active, vouchers, customer) = await pricing.PriceAsync(cart, userId, ct);
         var used = quote.Offers.Select(o => o.OfferId).ToHashSet();
         return new CartModel([.. cart.Items.Where(i => scopes.ContainsKey(i.ProductId)).Select(i =>
-            new CartLineModel(i.ProductId, scopes[i.ProductId].Title, scopes[i.ProductId].Price, i.Quantity))])
+            new CartLineModel(i.ProductId, scopes[i.ProductId].Title, scopes[i.ProductId].Price, i.Quantity)
+                { Left = scopes[i.ProductId].Stock < i.Quantity ? scopes[i.ProductId].Stock : null })])
         {
             Offers = [.. quote.Offers.Where(o => o.Effect != OfferEffect.Gift).Select(o => new CartOfferModel(o.Title, o.Effect, o.Amount))],
             Gifts = [.. quote.Offers.Where(o => o.GiftProductId is not null)
@@ -88,9 +89,10 @@ public sealed class ShoppingCartService(
     public Task<string> AddAsync(string sessionId, int productId, int quantity = 1, string? userId = null, CancellationToken ct = default) =>
         ChangeAsync(sessionId, userId, async cart =>
         {
-            if (await products.FindManyAsync([productId], ct) is not [{ Published: true, Deleted: false }])
+            if (await products.FindManyAsync([productId], ct) is not [{ Published: true, Deleted: false } product])
                 throw new DomainException("This product no longer exists.");
             cart.Add(productId, quantity);
+            product.CheckStock(cart.Items.Single(i => i.ProductId == productId).Quantity);
             cart.Touch(clock.GetUtcNow().UtcDateTime);
         }, ct, create: true);
 
@@ -272,13 +274,28 @@ public sealed class CheckoutService(
         cart.UseCredit && customer is not null ? Math.Min(customer.Credit, quote.Total) : 0;
 }
 
-/// <summary>The owner's order screens. Deleting an order also undoes what it did to balances, vouchers and offers.</summary>
+/// <summary>The owner's order screens. Deleting an order also undoes what it did.</summary>
 public sealed class OrderAdministration(
-    IRepository<Order> orders, IOfferRepository offers, ICustomerRepository customers, IUnitOfWork unitOfWork,
-    IEntityMapper<Order, OrderModel> mapper) : CrudService<Order, OrderModel>(orders, unitOfWork, mapper)
+    IRepository<Order> orders, OrderUndo undo, IUnitOfWork unitOfWork, IEntityMapper<Order, OrderModel> mapper)
+    : CrudService<Order, OrderModel>(orders, unitOfWork, mapper)
 {
-    protected override async Task BeforeRemoveAsync(Order order, CancellationToken ct)
+    /// <summary>The goods of an order that was sent are not in the shop, so deleting it does not put them back.</summary>
+    protected override Task BeforeRemoveAsync(Order order, CancellationToken ct) => undo.UndoAsync(order, order.Status == OrderStatus.Received, ct);
+}
+
+/// <summary>Gives back what an order used, and takes back what it earned: stock, balances, vouchers and uses of offers.</summary>
+public sealed class OrderUndo(IRepository<Product> products, IOfferRepository offers, ICustomerRepository customers)
+{
+    /// <summary>To be called before the order gets its new status. Does nothing the second time.</summary>
+    /// <param name="goodsAreBack">Whether the products can be sold again.</param>
+    public async Task UndoAsync(Order order, bool goodsAreBack, CancellationToken ct)
     {
+        if (order.IsUndone) return;
+        if (goodsAreBack)
+        {
+            foreach (var product in await products.FindManyAsync([.. order.Lines.Select(l => l.ProductId).Distinct()], ct))
+                product.PutBackInStock(order.Lines.Where(l => l.ProductId == product.Id).Sum(l => l.Quantity));
+        }
         foreach (var voucher in await offers.FindAllVouchersAsync(order.VoucherCodes, ct)) voucher.MakeUsable();
         var used = order.Offers.Select(o => o.OfferId).OfType<int>().ToHashSet();
         foreach (var offer in await offers.FindManyAsync(used, ct)) offer.TakeBackUse();
@@ -288,6 +305,18 @@ public sealed class OrderAdministration(
         if (order.ReferralReward > 0 && customer.ReferredById is { } referrerId
             && await customers.FindAsync(referrerId, ct) is { } referrer)
             referrer.TakeBackCredit(order.ReferralReward);
+    }
+
+    /// <summary>
+    /// Whether everything that the order earned can be taken back. If not, a customer could spend the rewards of an order,
+    /// cancel it and start again, also with the reward of a friend.
+    /// </summary>
+    public async Task<bool> IsWithoutLossAsync(Order order, CancellationToken ct)
+    {
+        if (order.CustomerId is not { } id || await customers.FindAsync(id, ct) is not { } customer) return true;
+        if (!customer.StillHasRewardsOf(order)) return false;
+        return order.ReferralReward == 0 || customer.ReferredById is not { } referrerId
+            || await customers.FindAsync(referrerId, ct) is not { } referrer || referrer.Credit >= order.ReferralReward;
     }
 }
 
@@ -303,11 +332,13 @@ public sealed class OrderMapper : IEntityMapper<Order, OrderModel>
         ZipCode = e.Customer.ZipCode, City = e.Customer.City, Email = e.Customer.Email, State = e.Customer.State,
         PhoneNumber = e.Customer.PhoneNumber, Country = e.Customer.Country,
         OrderTotal = e.Total, OrderPlaced = e.PlacedAt,
-        Content = e.Lines.Count == 0 ? null : new OrderContentModel(
-            [.. e.Lines.OrderBy(l => l.Id).Select(l => new CartLineModel(l.ProductId, l.Title, l.Price, l.Quantity))],
-            [.. e.Offers.OrderBy(o => o.Id).Select(o => new CartOfferModel(o.Title, o.Effect, o.Amount))],
-            e.DeliveryCost, e.Delivery, e.Payment, e.CreditUsed, e.AmountDue)
+        Status = e.Status, ReturnReason = e.ReturnReason, Steps = e.Steps, Content = ToContent(e)
     };
+
+    internal static OrderContentModel? ToContent(Order e) => e.Lines.Count == 0 ? null : new(
+        [.. e.Lines.OrderBy(l => l.Id).Select(l => new CartLineModel(l.ProductId, l.Title, l.Price, l.Quantity))],
+        [.. e.Offers.OrderBy(o => o.Id).Select(o => new CartOfferModel(o.Title, o.Effect, o.Amount))],
+        e.DeliveryCost, e.Delivery, e.Payment, e.CreditUsed, e.AmountDue);
 
     public Task<Order> CreateAsync(OrderModel m, CancellationToken ct) =>
         Task.FromResult(Order.Record(ToCustomer(m), m.OrderTotal, AsUtc(m.OrderPlaced)));

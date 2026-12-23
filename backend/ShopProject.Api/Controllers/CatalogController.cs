@@ -9,10 +9,10 @@ namespace ShopProject.Api.Controllers;
 
 /// <param name="OfferPrice">What it costs with the offers that everyone gets. Null if that is the normal price.</param>
 /// <param name="Picture">Address of the picture, relative to the site.</param>
-public sealed record ProductSummary(int Id, string Title, string Brand, decimal Price, decimal? OfferPrice, string Picture)
+public sealed record ProductSummary(int Id, string Title, string Brand, decimal Price, decimal? OfferPrice, string Picture, bool SoldOut)
 {
     public static ProductSummary From(ProductModel p) =>
-        new(p.Id, p.Title, p.BrandTitle ?? "", p.Price, p.OfferPrice, Address(p.Hero));
+        new(p.Id, p.Title, p.BrandTitle ?? "", p.Price, p.OfferPrice, Address(p.Hero), p.Stock == 0);
 
     /// <summary>Uploads are stored by name, the pictures of the demo shop by address.</summary>
     internal static string Address(string? path) => path switch
@@ -27,10 +27,11 @@ public sealed record ProductFeature(string Name, string Value);
 
 /// <param name="CategoryId">One of its categories, for the path to it.</param>
 /// <param name="DeliveryOptions">What delivery costs without offers.</param>
+/// <param name="Left">How many there are, if they are few. Otherwise null: competitors need not know.</param>
 public sealed record ProductPage(
     int Id, string Title, string Brand, string? Description, decimal Price, decimal? OfferPrice, IReadOnlyList<string> Pictures,
     IReadOnlyList<ProductFeature> Features, IReadOnlyList<ProductSummary> Related, int? CategoryId,
-    IReadOnlyList<DeliveryOptionModel> DeliveryOptions);
+    IReadOnlyList<DeliveryOptionModel> DeliveryOptions, bool SoldOut, int? Left);
 
 public sealed record HomePage(
     IReadOnlyList<Department> Departments, IReadOnlyList<ProductSummary> Offers, IReadOnlyList<ProductSummary> Featured);
@@ -53,6 +54,7 @@ public class CatalogController(
     ShopSettings settings) : ControllerBase
 {
     private const int MaxPageSize = 48;
+    private const int Few = 5;
 
     /// <summary>Departments with something to sell, products on offer and featured products.</summary>
     [HttpGet("home")]
@@ -93,7 +95,8 @@ public class CatalogController(
             [.. p.Attributes.Select(a => new ProductFeature(a.FeatureTitle ?? "", a.Title ?? ""))],
             [.. p.Children.Select(ProductSummary.From)],
             p.SelectedCategories.Count > 0 ? p.SelectedCategories.Min() : null,
-            [.. Enum.GetValues<DeliveryMethod>().Select(m => new DeliveryOptionModel(m, settings.DeliveryCost(m)))]);
+            [.. Enum.GetValues<DeliveryMethod>().Select(m => new DeliveryOptionModel(m, settings.DeliveryCost(m)))],
+            p.Stock == 0, p.Stock is > 0 and <= Few ? p.Stock : null);
     }
 
     [HttpGet("categories")]

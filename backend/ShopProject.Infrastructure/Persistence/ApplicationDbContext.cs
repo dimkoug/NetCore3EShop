@@ -70,6 +70,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             product.HasOne(p => p.Brand).WithMany().HasForeignKey(p => p.BrandId).OnDelete(DeleteBehavior.Restrict);
             product.HasOne(p => p.Parent).WithMany(p => p.Children).HasForeignKey(p => p.ParentId)
                 .OnDelete(DeleteBehavior.Restrict);
+            // Two orders at the same moment must not sell the same piece.
+            product.Property(p => p.Stock).IsConcurrencyToken();
+            product.ToTable(table => table.HasCheckConstraint("CK_Products_Stock", "\"Stock\" >= 0"));
             // The order of every list in the shop. With it the first pages are fast however many products there are.
             product.HasIndex(p => new { p.Order, p.Id }).HasFilter("\"Published\" AND NOT \"Deleted\"");
             // The same for the few that the owner marked, which would otherwise be looked for among all products.
@@ -130,6 +133,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             order.HasMany(o => o.Lines).WithOne().HasForeignKey("OrderId").IsRequired();
             order.HasMany(o => o.Offers).WithOne().HasForeignKey("OrderId").IsRequired();
             order.HasOne<Customer>().WithMany().HasForeignKey(o => o.CustomerId).OnDelete(DeleteBehavior.SetNull);
+            RowVersion(order); // the owner can send an order while the customer cancels it
         });
         builder.Entity<OrderOffer>(used =>
         {

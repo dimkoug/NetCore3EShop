@@ -27,7 +27,7 @@ public sealed record ProductFilter
 
 /// <summary>A product with what offers can be limited to.</summary>
 public sealed record ProductScope(
-    int Id, string Title, decimal Price, int BrandId, IReadOnlyList<int> CategoryIds, IReadOnlyList<int> TagIds);
+    int Id, string Title, decimal Price, int BrandId, IReadOnlyList<int> CategoryIds, IReadOnlyList<int> TagIds, int? Stock = null);
 
 /// <summary>
 /// Finds products in the database. Separate from the repository because it only reads, for lists and search.

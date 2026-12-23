@@ -3,11 +3,14 @@ import { useCallback, useEffect, useState } from "react";
 
 /** The offer price is what everyone pays now, or null if that is the normal price. */
 export interface Priced { price: number; offerPrice: number | null }
-export interface ProductSummary extends Priced { id: number; title: string; brand: string; picture: string }
+export interface ProductSummary extends Priced { id: number; title: string; brand: string; picture: string; soldOut?: boolean }
 export interface ProductList { items: ProductSummary[]; totalCount: number; page: number; totalPages: number }
 export interface ProductDetails extends Priced {
     id: number; title: string; brand: string; description: string | null; pictures: string[];
     features: { name: string; value: string }[]; related: ProductSummary[]; categoryId: number | null; deliveryOptions: DeliveryOption[];
+    soldOut?: boolean;
+    /** Only when they are few. */
+    left?: number | null;
 }
 export interface DeliveryOption { method: Delivery; cost: number }
 /** Offers and featured products are at most twelve each, the best offers first. */
@@ -29,7 +32,8 @@ export interface ContentList<T> { items: T[]; totalCount: number; page: number; 
 export interface BlogCategory { id: number; title: string }
 export interface PublicOffer { id: number; title: string; description: string; end: string }
 export interface Banner { id: number; text: string | null; url: string | null; picture: string | null }
-export interface CartLine { productId: number; title: string; price: number; quantity: number; subtotal: number }
+/** `left` is how many there are, if that is not enough. */
+export interface CartLine { productId: number; title: string; price: number; quantity: number; subtotal: number; left?: number | null }
 export type Delivery = "Standard" | "Express";
 export type Payment = "BankTransfer" | "CashOnDelivery";
 export interface Choices { delivery: Delivery; payment: Payment; useCredit: boolean }
@@ -51,6 +55,21 @@ export const emptyCart: Cart = {
     deliveryMethod: "Standard", payment: "BankTransfer", useCredit: false, deliveryOptions: [], pictures: {}, pointsOffers: [],
     points: null, credit: null,
 };
+export type OrderStatus = "Received" | "Sent" | "Delivered" | "ReturnRequested" | "Returned" | "Cancelled";
+/** What was ordered, with the titles and prices of that moment. */
+export interface OrderContent {
+    lines: CartLine[]; offers: CartOffer[]; deliveryCost: number; delivery: Delivery; payment: Payment; creditUsed: number; amountDue: number;
+}
+export interface MyOrderSummary { id: number; placedAt: string; total: number; status: OrderStatus; quantity: number; titles: string[] }
+export interface Address {
+    firstName: string; lastName: string; addressLine1: string; addressLine2: string | null; zipCode: string; city: string; state: string | null;
+    country: string; email: string; phoneNumber: string | null;
+}
+export interface MyOrder {
+    id: number; placedAt: string; total: number; status: OrderStatus; deliveredAt: string | null; canCancel: boolean; canReturn: boolean;
+    address: Address; content: OrderContent | null;
+}
+
 export interface Account { points: number; credit: number; referralCode: string; birthday: string | null; groups: string[]; email: string; roles: string[] }
 
 /** A refused or failed request. The message can be shown to the visitor. */

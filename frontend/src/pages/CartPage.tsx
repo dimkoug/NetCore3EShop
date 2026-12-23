@@ -44,7 +44,7 @@ export function CartPage() {
     );
 }
 
-function Line({ line: { productId, title, price, quantity, subtotal }, picture }: { line: CartLine; picture?: string }) {
+function Line({ line: { productId, title, price, quantity, subtotal, left }, picture }: { line: CartLine; picture?: string }) {
     const { addToCart, remove } = useShop();
     const step = "size-10 rounded-md text-xl leading-none hover:bg-quiet";
     return (
@@ -54,6 +54,9 @@ function Line({ line: { productId, title, price, quantity, subtotal }, picture }
                 <div className="min-w-0 flex-1">
                     <Link to={`/product/${productId}`} className="text-base leading-tight font-semibold wrap-break-word hover:text-link hover:underline">{title}</Link>
                     <p className="text-sm text-muted">{money(price)} each</p>
+                    {typeof left === "number" && (
+                        <p className="mt-1 font-semibold text-bad">{left === 0 ? "Sold out. Remove it to order the rest." : `Only ${left} left. Take some away to order the rest.`}</p>
+                    )}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 self-start">
                     <div className="flex items-center rounded-md border border-control">

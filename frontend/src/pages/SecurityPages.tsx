@@ -1,11 +1,12 @@
 import { QRCodeSVG } from "qrcode.react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router";
-import { ApiError, request, useApi, type Security, type Token } from "../api";
+import { request, useApi, type Security, type Token } from "../api";
 import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { PasswordStrength } from "../components/PasswordStrength";
-import { messageOf, useShop, type Tokens } from "../shop";
+import { useSending } from "../components/useSending";
+import { useShop, type Tokens } from "../shop";
 import { Badge } from "../ui/Badge";
 import { Button, TextLink } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
@@ -33,29 +34,6 @@ export function SecurityPage() {
             </div>
         </Page>
     );
-}
-
-/** What sending needs: one request at a time, and the reason if it is refused. An ended sign-in leads to a new one. */
-function useSending() {
-    const { expire } = useShop();
-    const [error, setError] = useState<ApiError | Error>();
-    const [busy, setBusy] = useState(false);
-
-    async function send(work: () => Promise<void>) {
-        setBusy(true);
-        setError(undefined);
-        try {
-            await work();
-        } catch (e) {
-            if (e instanceof ApiError && e.status === 401) expire();
-            else setError(e as Error);
-        }
-        setBusy(false);
-    }
-    const fields = error instanceof ApiError ? error.fields : {};
-    /** The names of the fields that show their own messages. */
-    const message = (...shown: string[]) => error && !shown.some(name => fields[name]) ? messageOf(error) : "";
-    return { busy, fields, message, send, submit: (work: () => Promise<void>) => (event: FormEvent) => { event.preventDefault(); void send(work); } };
 }
 
 /** Always on the page: screen readers only announce changes inside an existing element. */

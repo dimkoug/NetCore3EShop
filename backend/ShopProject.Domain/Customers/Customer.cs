@@ -83,6 +83,10 @@ public class Customer : Entity
         Credit = Math.Max(0, Credit + order.CreditUsed - order.Cashback);
     }
 
+    /// <summary>Whether nothing is lost by <see cref="TakeBackOrder"/>, because the rewards are still there.</summary>
+    public bool StillHasRewardsOf(Order order) =>
+        Points + order.PointsSpent >= PointsFor(order.Goods) && Credit + order.CreditUsed >= order.Cashback;
+
     /// <summary>Undoes <see cref="AddCredit"/>, as far as the credit has not been spent.</summary>
     public void TakeBackCredit(decimal amount) => Credit = Math.Max(0, Credit - Guard.Money(amount, "Credit"));
 

@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<IRepository<FeatureAttribute>, FeatureAttributeRepository>();
         services.AddScoped<IShoppingCartRepository, ShoppingCartRepository>();
         services.AddScoped<IRepository<Order>, OrderRepository>();
+        services.AddScoped<IOrderHistory, OrderRepository>();
         services.AddScoped<IOfferRepository, OfferRepository>();
         services.AddScoped<IRepository<Offer>, OfferRepository>();
         services.AddScoped<ICustomerRepository, CustomerRepository>();

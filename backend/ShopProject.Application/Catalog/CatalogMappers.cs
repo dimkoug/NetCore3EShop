@@ -15,7 +15,7 @@ public sealed class ProductMapper(IRepository<ShopCategory> categories, IReposit
         Id = e.Id, Title = e.Title, Description = e.Description,
         ParentId = e.ParentId, ParentTitle = e.Parent?.Title,
         BrandId = e.BrandId, BrandTitle = e.Brand?.Title, Hero = e.Hero, Price = e.Price, Order = e.Order,
-        Published = e.Published, Deleted = e.Deleted, Featured = e.Featured,
+        Stock = e.Stock, Published = e.Published, Deleted = e.Deleted, Featured = e.Featured,
         SelectedCategories = [.. e.Categories.Select(c => c.Id)],
         SelectedTags = [.. e.Tags.Select(t => t.Id)],
         Media = [.. e.Media.Select(m => new MediaModel { Id = m.Id, MediaPath = m.MediaPath })],

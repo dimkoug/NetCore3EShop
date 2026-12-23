@@ -42,6 +42,28 @@ public static class OrderEmail
             rows.Append($"<tr><td>{Encode(text)}</td><td align=\"right\">{Encode(amount)}</td></tr>");
     }
 
+    /// <summary>What the customer should know after a step of the owner. Null if it is no news to them.</summary>
+    public static EmailMessage? After(OrderStep step, Order order)
+    {
+        var id = order.Id;
+        (string Subject, string Text)? news = step switch
+        {
+            OrderStep.Send => ($"Your order {id} is on its way", "We have sent your order."),
+            OrderStep.Cancel => ($"Your order {id} is cancelled",
+                "Your order is cancelled and will not be sent. If you have already paid for it, we pay the money back."),
+            OrderStep.AcceptReturn => ($"Your return of order {id} is accepted",
+                "We accept your return and pay the money back. Points and credit of the order are settled in your account."),
+            OrderStep.RefuseReturn => ($"We cannot take back your order {id}",
+                "We cannot accept the return of your order. Answer this email if you have questions."),
+            _ => null
+        };
+        return news is not { } n ? null : new EmailMessage(order.Customer.Email, n.Subject, $"""
+            <p>Hello {Encode(order.Customer.FirstName)},</p>
+            <p>{Encode(n.Text)}</p>
+            <p>Your order number is {id}.</p>
+            """);
+    }
+
     private static string Money(decimal amount) => amount.ToString("C", Culture);
 
     /// <summary>Only what HTML needs: WebUtility would also turn € into a number.</summary>

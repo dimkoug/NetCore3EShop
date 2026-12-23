@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IOwnerList<OrderModel>, OwnerList<Order, OrderModel>>();
         services.AddScoped<IOwnerList<CustomerModel>, OwnerList<Customer, CustomerModel>>();
         services.AddScoped<IProductCatalog, ProductCatalog>();
+        services.AddScoped<IStockService, StockService>();
         services.AddScoped<IProductAttributeService, ProductAttributeService>();
         services.AddScoped<IHomePageService, HomePageService>();
         services.AddScoped<IContentPages, ContentPages>();
@@ -54,6 +55,9 @@ public static class DependencyInjection
         services.AddScoped<ICategoryArranger, CategoryArranger>();
         services.AddScoped<IShoppingCartService, ShoppingCartService>();
         services.AddScoped<ICheckoutService, CheckoutService>();
+        services.AddScoped<OrderUndo>();
+        services.AddScoped<IMyOrders, OrderProgress>();
+        services.AddScoped<IOrderProgress, OrderProgress>();
         services.AddScoped<CartPricing>();
         services.AddScoped<IVoucherService, VoucherService>();
         services.AddScoped<IAccountService, AccountService>();

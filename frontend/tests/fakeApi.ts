@@ -20,6 +20,20 @@ const releases = [{ id: 6, title: "Athens store opens on Sundays", excerpt: "Lon
 
 type Reply = [status: number, body?: unknown];
 
+/** The orders of ada@example.com: 41 can still be cancelled, 40 can be returned, 30 is long ago. */
+const myOrders = () => [
+    { id: 41, placedAt: "2026-12-22T09:00:00Z", total: 703.9, status: "Received", deliveredAt: null, canCancel: true, canReturn: false },
+    { id: 40, placedAt: "2026-12-10T09:00:00Z", total: 703.9, status: "Delivered", deliveredAt: "2026-12-14T09:00:00Z", canCancel: false, canReturn: true },
+    { id: 30, placedAt: "2026-05-10T09:00:00Z", total: 703.9, status: "Delivered", deliveredAt: "2026-05-12T09:00:00Z", canCancel: false, canReturn: false },
+].map(order => ({
+    ...order,
+    address: { firstName: "Ada", lastName: "Lovelace <b>", addressLine1: "1 Main St", addressLine2: null, zipCode: "10558", city: "Athens", state: null, country: "Greece", email: "ada@example.com", phoneNumber: null },
+    content: {
+        lines: [{ productId: 1, title: "Aurora One", price: 699, quantity: 1, subtotal: 699 }], offers: [],
+        deliveryCost: 4.9, delivery: "Standard", payment: "BankTransfer", creditUsed: 0, amountDue: 703.9,
+    },
+}));
+
 /**
  * Behaves like ShopProject.Api as far as the front end can tell. `overrides` replaces single answers, `saved` are the ids
  * of products that are already in the customer's saved cart.
@@ -57,6 +71,7 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
         };
     };
     let birthday: string | null = null;
+    const orders = myOrders();
     const account = () => ({ points: 120, credit: 8, referralCode: "FRIEND22", birthday, groups: ["Gold"], email: "ada@example.com", roles: ["Client"] });
 
     // The way into the account. Its password is Passw0rd!, the code of the authenticator app 123456.
@@ -168,6 +183,20 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
         }
         if (path === "/account/security/email/confirm") return body.code === "right" ? [204] : [400, { status: 400, detail: "Invalid token." }];
         if (path.startsWith("/account/security")) return token ? security(`${method} ${path.replace("/account/security", "")}`, body) : [401];
+        if (path.startsWith("/account/orders")) {
+            if (!token) return [401];
+            if (path === "/account/orders") {
+                const items = orders.map(({ id, placedAt, total, status }) => ({ id, placedAt, total, status, quantity: 1, titles: ["Aurora One"] }));
+                return [200, { items, totalCount: 3, page: 1, totalPages: 1 }];
+            }
+            const [, , , id, step] = path.split("/");
+            const order = orders.find(o => String(o.id) === id);
+            if (!order) return [404, { status: 404 }];
+            if (!step) return [200, order];
+            if (step === "cancel" ? !order.canCancel : !order.canReturn) return [400, { status: 400, detail: "This order can no longer be changed." }];
+            Object.assign(order, { status: step === "cancel" ? "Cancelled" : "ReturnRequested", canCancel: false, canReturn: false });
+            return [204];
+        }
         if (path === "/account") return token ? [200, account()] : [401];
         if (path === "/account/birthday") {
             birthday = body.birthday;

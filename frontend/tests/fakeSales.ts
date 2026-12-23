@@ -5,7 +5,7 @@ export type Item = Record<string, unknown> & { id: number };
 export const eleni = {
     id: 12, firstName: "Eleni", lastName: "Demou <b>", addressLine1: "1 Main St", addressLine2: null, zipCode: "10558", city: "Athens",
     email: "eleni@example.com", state: null, phoneNumber: null, country: "Greece", orderTotal: 641.9, orderPlaced: "2026-12-20T22:30:15.123456Z",
-    expectedTotal: null, expectedAmountDue: null,
+    expectedTotal: null, expectedAmountDue: null, status: "Received", returnReason: null as string | null, steps: ["Send", "Cancel"],
     content: {
         lines: [
             { productId: 1, title: "Aurora One", price: 350, quantity: 2, subtotal: 700 }, { productId: 11, title: "Logo Tee", price: 0, quantity: 1, subtotal: 0 },
@@ -151,6 +151,15 @@ export function salesAnswer(stored: Record<string, Item[]>, vouchers: { code: st
         if (!Number.isInteger(body.count)) return invalid({ "$.count": ["The JSON value could not be converted."] });
         if (body.count < 1 || body.count > 500) return refused("Enter a number from 1 to 500.");
         for (let i = 0; i < body.count; i++) vouchers.push({ code: `NEW${vouchers.length + 1}`, usedAt: null });
+        return [204];
+    }
+    if (section === "orders" && part === "steps") {
+        if (!item) return [404, { status: 404 }];
+        if (!(item.steps as string[]).includes(body.step)) return refused("This is no longer possible. Look at the order again.");
+        const next: Record<string, [string, string[]]> = {
+            Send: ["Sent", ["Deliver"]], Deliver: ["Delivered", []], Cancel: ["Cancelled", []], AcceptReturn: ["Returned", []], RefuseReturn: ["Delivered", []],
+        };
+        [item.status, item.steps] = next[body.step]!;
         return [204];
     }
     const by = { orders: ["id", "firstName", "lastName", "email"], customers: ["email"] }[section];

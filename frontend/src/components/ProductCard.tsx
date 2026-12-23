@@ -17,9 +17,11 @@ export function ProductCard({ product }: { product: ProductSummary }) {
                 className="line-clamp-3 leading-tight font-semibold wrap-break-word after:absolute after:inset-0 group-hover:text-link">{product.title}</Link>
             <p className="truncate text-sm text-muted">{product.brand}</p>
             <div className="mt-auto pt-1 pb-2.5"><Price product={product} /></div>
-            <Button type="button" variant="primary" className="relative w-full px-2!" aria-label={`Add ${product.title} to cart`} onClick={() => addToCart(product)}>
-                Add to cart
-            </Button>
+            {product.soldOut ? <p className="grid min-h-control place-items-center rounded-md bg-quiet font-semibold text-muted">Sold out</p> : (
+                <Button type="button" variant="primary" className="relative w-full px-2!" aria-label={`Add ${product.title} to cart`} onClick={() => addToCart(product)}>
+                    Add to cart
+                </Button>
+            )}
         </article>
     );
 }

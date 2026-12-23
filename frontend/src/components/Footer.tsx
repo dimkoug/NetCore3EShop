@@ -23,7 +23,7 @@ export function Footer() {
                 )}
                 <Column title="Your account">
                     {session
-                        ? <FooterLink to="/account">Points and credit</FooterLink>
+                        ? <><FooterLink to="/account/orders">Your orders</FooterLink><FooterLink to="/account">Points and credit</FooterLink></>
                         : <>
                             <FooterLink to="/register">New customer</FooterLink>
                             <FooterLink to="/forgot-password">Forgotten password</FooterLink>

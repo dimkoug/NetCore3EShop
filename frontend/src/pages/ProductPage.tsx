@@ -83,14 +83,17 @@ function BuyBox({ product }: { product: ProductDetails }) {
                     <li key={method}>{`${deliveryNames[method]} ${cost === 0 ? "for free" : money(cost)}`}</li>
                 ))}
             </ul>
-            <div className="flex items-center gap-3">
-                <label htmlFor="quantity">Quantity</label>
-                <select id="quantity" value={quantity} onChange={e => setQuantity(Number(e.target.value))}
-                    className="min-h-10 rounded-md border border-control bg-panel px-2.5">
-                    {quantities.map(n => <option key={n}>{n}</option>)}
-                </select>
-            </div>
-            <Button type="button" variant="primary" className="w-full" onClick={() => addToCart(product, { quantity })}>Add to cart</Button>
+            {product.soldOut ? <p className="text-heading font-bold">Sold out</p> : <>
+                {product.left && <p className="font-semibold text-warning">{`Only ${product.left} left`}</p>}
+                <div className="flex items-center gap-3">
+                    <label htmlFor="quantity">Quantity</label>
+                    <select id="quantity" value={quantity} onChange={e => setQuantity(Number(e.target.value))}
+                        className="min-h-10 rounded-md border border-control bg-panel px-2.5">
+                        {quantities.slice(0, product.left ?? undefined).map(n => <option key={n}>{n}</option>)}
+                    </select>
+                </div>
+                <Button type="button" variant="primary" className="w-full" onClick={() => addToCart(product, { quantity })}>Add to cart</Button>
+            </>}
             <p className="text-sm text-muted">Pay by bank transfer or cash on delivery</p>
         </section>
     );

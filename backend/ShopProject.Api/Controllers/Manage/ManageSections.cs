@@ -1,7 +1,10 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using ShopProject.Application.Catalog;
 using ShopProject.Application.Common;
 using ShopProject.Application.Models;
+using ShopProject.Application.Ordering;
+using ShopProject.Domain.Ordering;
 
 namespace ShopProject.Api.Controllers.Manage;
 
@@ -13,7 +16,16 @@ public class ManageOrdersController(ICrudService<OrderModel> service, IOwnerList
 {
     /// <summary>Searches name, email and order number.</summary>
     protected override Task<PagedResult<OrderModel>> PageAsync(int page, string? q) => orders.SearchAsync(q, page, ListSizes.Page);
+
+    /// <summary>Sends, cancels and so on. An order lists the steps that are possible now.</summary>
+    [HttpPost("{id:int}/steps")]
+    public async Task<IActionResult> TakeStep(int id, OrderStepRequest request, [FromServices] IOrderProgress progress) =>
+        await progress.TakeStepAsync(id, request.Step!.Value) ? NoContent() : NotFound();
 }
+
+public sealed record OrderStepRequest([Required] OrderStep? Step);
+
+public sealed record StockRequest(int? Stock, int? Expected);
 
 public sealed record AttributeRequest(int FeatureAttributeId);
 
@@ -28,6 +40,11 @@ public class ManageProductsController(
         ids.Length > 0
             ? (await catalog.GetTitlesAsync(ids)).Select(p => new Option(p.Key, p.Value))
             : (await catalog.ListAllAsync(q, 1, ListSizes.Options)).Items.Select(p => new Option(p.Id, p.Title));
+
+    /// <summary>Sets the stock, or stops counting with null. Refused if it is no longer the expected one.</summary>
+    [HttpPut("{id:int}/stock")]
+    public async Task<IActionResult> PutStock(int id, StockRequest request, [FromServices] IStockService stock) =>
+        await stock.CorrectAsync(id, request.Stock, request.Expected) ? NoContent() : NotFound();
 
     [HttpPost("{id:int}/attributes")]
     public async Task<IActionResult> AddAttribute(int id, AttributeRequest request)

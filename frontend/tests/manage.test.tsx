@@ -288,6 +288,8 @@ describe("forms", () => {
             await router.navigate(`/manage/${section}/1`);
             await user.click(await screen.findByRole("button", save));
             await waitFor(() => expect(router.state.location.pathname).toBe(`/manage/${section}`));
+            // The address changes first. Until this form is gone, the next round could click its button again.
+            await waitFor(() => expect(screen.queryByRole("button", save)).toBeNull());
             expect(api.sent(`PUT /api/manage/${section}/1`), section).toEqual([before[section]![0]]);
         }
     });

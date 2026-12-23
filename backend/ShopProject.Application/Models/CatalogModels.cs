@@ -19,6 +19,9 @@ public class ProductModel : IModel
     /// <summary>What it costs with the offers that everyone gets. Null if that is the normal price.</summary>
     [ScaffoldColumn(false)] public decimal? OfferPrice { get; set; }
     public int Order { get; set; }
+
+    /// <summary>Null if it is not counted. Has an address of its own to change it, so what a form sends here is ignored.</summary>
+    public int? Stock { get; set; }
     public bool Published { get; set; }
     public bool Deleted { get; set; }
     public bool Featured { get; set; }

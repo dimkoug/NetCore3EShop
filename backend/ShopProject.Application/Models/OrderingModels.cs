@@ -28,6 +28,11 @@ public class OrderModel : IModel
     /// <summary>What was left to pay after credit, if the customer saw it. An order with any other amount is refused.</summary>
     [ScaffoldColumn(false)] public decimal? ExpectedAmountDue { get; set; }
 
+    /// <summary>Changes only through a step, so what a form sends here is ignored. The same goes for the next two.</summary>
+    public OrderStatus Status { get; set; }
+    public string? ReturnReason { get; set; }
+    public IReadOnlyList<OrderStep> Steps { get; set; } = [];
+
     /// <summary>What was ordered. Null for an order without products.</summary>
     public OrderContentModel? Content { get; set; }
 }
@@ -128,4 +133,7 @@ public record CartModel(IReadOnlyList<CartLineModel> Lines)
 public sealed record CartLineModel(int ProductId, string Title, decimal Price, int Quantity)
 {
     public decimal Subtotal => Price * Quantity;
+
+    /// <summary>In a cart: how many there are, if that is not enough.</summary>
+    public int? Left { get; init; }
 }

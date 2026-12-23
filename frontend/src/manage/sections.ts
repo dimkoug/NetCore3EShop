@@ -1,6 +1,7 @@
 // What can be managed: the menu, lists and forms are all made from these descriptions.
-import { money } from "../api";
+import { money, type OrderStatus } from "../api";
 import { deliveries, payments } from "../components/CartOptions";
+import { orderStatuses } from "../components/OrderContent";
 import type { Choice, Field, Values } from "./fields";
 
 export interface Section {
@@ -126,6 +127,7 @@ export const sections: Section[] = [
         columns: [
             { name: "id", label: "Order", text: item => `Order ${item.id}` }, { name: "orderPlaced", label: "Placed at (UTC)" },
             { name: "lastName", label: "Customer", text: item => `${item.firstName} ${item.lastName}` }, { name: "orderTotal", label: "Total" },
+            { name: "status", label: "Status", text: item => orderStatuses[item.status as OrderStatus] },
         ],
         fields: [
             { name: "firstName", label: "First name", kind: "text", required: true }, { name: "lastName", label: "Last name", kind: "text", required: true },
@@ -175,7 +177,8 @@ export const sections: Section[] = [
     },
     {
         path: "products", title: "Products", singular: "product", group: "Catalogue", search: "title",
-        columns: [titleColumn, { name: "brandTitle", label: "Brand" }, { name: "price", label: "Price" }, { name: "parentTitle", label: "Goes well with" }],
+        columns: [titleColumn, { name: "brandTitle", label: "Brand" }, { name: "price", label: "Price" },
+            { name: "stock", label: "Stock", text: item => item.stock === 0 ? "Sold out" : String(item.stock ?? "Not counted") }, { name: "parentTitle", label: "Goes well with" }],
         fields: [
             title, { name: "brandId", label: "Brand", kind: "select", options: "brands", required: true },
             { name: "price", label: "Price in euros", kind: "money", required: true }, order, { ...description, required: false },

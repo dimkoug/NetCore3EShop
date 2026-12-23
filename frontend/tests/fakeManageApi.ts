@@ -51,7 +51,7 @@ export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = fal
         }),
         products: named(30, "Product", {
             description: null, parentId: null, parentTitle: null, brandId: 1, brandTitle: "Brand 1", hero: "/images/demo/tee.svg", price: 1299.5,
-            offerPrice: null, order: 3, featured: true, selectedCategories: [2], selectedTags: [1], newMedia: [],
+            offerPrice: null, stock: null, order: 3, featured: true, selectedCategories: [2], selectedTags: [1], newMedia: [],
             media: [{ id: 1, mediaPath: "photo.png" }], attributes: [], children: [],
         }).map(p => p.id === 1 ? { ...p, children: [{ id: 30, title: "Product 30", parentId: 1, price: 5, published: true, deleted: false }] } : p),
         "shop-categories": ["Clothing", "Shoes", "Shirts", "Hats", "Home", "Coffee", "Old"].map((title, i) => ({
@@ -80,6 +80,12 @@ export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = fal
         if (section === "shop-categories" && id === "options")
             return [200, inOrder(tree).map(({ id, title, children }) => ({ id, title, lowest: children.length === 0 }))];
         if (section === "shop-categories" && rest[0] === "move") return [204];
+        if (section === "products" && rest[0] === "stock") {
+            const product = items!.find(i => i.id === Number(id))!;
+            if (product.stock !== body.expected) return [400, { status: 400, detail: "The stock has changed in the meantime. Look at it again." }];
+            product.stock = body.stock;
+            return [204];
+        }
         if (section === "products" && rest[0] === "attributes") {
             const product = items!.find(i => i.id === Number(id))! as Item & { attributes: { featureAttributeId: number }[] };
             const value = stored["feature-attributes"]!.find(a => a.id === body?.featureAttributeId);

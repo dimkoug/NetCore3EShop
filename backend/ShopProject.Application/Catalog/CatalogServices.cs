@@ -136,6 +136,27 @@ public sealed class CategoryArranger(IRepository<ShopCategory> categories, ICate
     }
 }
 
+/// <summary>The owner's count of a product.</summary>
+public interface IStockService
+{
+    /// <param name="stock">Null to stop counting.</param>
+    /// <param name="expected">What the owner saw.</param>
+    /// <returns>False when there is no such product.</returns>
+    /// <exception cref="DomainException">The stock is another one by now.</exception>
+    Task<bool> CorrectAsync(int productId, int? stock, int? expected, CancellationToken ct = default);
+}
+
+public sealed class StockService(IRepository<Product> products, IUnitOfWork unitOfWork) : IStockService
+{
+    public Task<bool> CorrectAsync(int productId, int? stock, int? expected, CancellationToken ct = default) => unitOfWork.RepeatOnConflictAsync(async () =>
+    {
+        if (await products.FindManyAsync([productId], ct) is not [var product]) return false;
+        product.CorrectStock(stock, expected);
+        await unitOfWork.SaveChangesAsync(ct);
+        return true;
+    }, ct);
+}
+
 /// <summary>Builds the category tree for the menu of the shop and the owner's lists.</summary>
 public interface ICategoryMenuService
 {

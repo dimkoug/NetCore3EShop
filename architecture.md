@@ -172,6 +172,34 @@ payment, review. The address is only kept in the open page. A guest's order has 
 `POST /api/orders` has the cart's id in the request. A request with an
 expired token is refused instead of becoming a guest's order.
 
+### After the order
+
+`Order.Status` starts at `Received`. `Order.Steps` says what the owner can do next, and `Order.Take` does it:
+
+| Status | Owner | Customer |
+|---|---|---|
+| `Received` | Mark as sent, cancel | Cancel |
+| `Sent` | Mark as delivered | Ask for a return |
+| `Delivered` | | Ask for a return, for 14 days |
+| `ReturnRequested` | Accept or refuse | |
+| `Returned`, `Cancelled` | | |
+
+Cancelling and accepting a return undo the order like deleting it does (`OrderUndo`), but only once. The customer gets an email.
+A customer cannot cancel an order whose points, cashback or referral reward were already spent; otherwise the same money could be
+earned again and again. The owner can. The version of the row decides when owner and customer act at the same moment.
+
+Orders older than 14 days counted as delivered when the status was introduced, because nobody had noted it.
+
+### Stock
+
+`Product.Stock` is the number of pieces that can be sold, or null if the product is not counted. `Order.Place` takes the
+goods, gifts included, in the transaction of the order; cancelling and accepting a return put them back. Carts reserve nothing:
+a cart shows what is missing, and the order is refused until it fits. `Stock` is a concurrency token, so of two orders for the last
+piece one is tried again and refused. PostgreSQL refuses a negative number as well. A gift that has run out is left out of the price.
+
+The form of a product never changes the stock. The owner sets it with a request of its own that also says which number they saw;
+if an order came in between, it is refused.
+
 ### Carts and accounts
 
 A browser finds its cart by a random id in its `localStorage`. Every account has one
@@ -428,7 +456,11 @@ already show the message.
 - A product that is unpublished while it is in a cart is still shown there; the customer only learns at checkout that
   it has to be removed.
 - The payment method is recorded, but nothing is charged.
-- Orders cannot be marked as cancelled, only deleted.
+- An order that was placed before a product was counted still puts its goods back when it is cancelled.
+- The owner gets no warning when stock runs low; the list of products shows it.
+- Only a whole order can be returned, and money is paid back outside the shop.
+- The owner is not told about a request to return an order; it shows in the list of orders.
+- An order placed as a guest is not in the account that is made later with the same email address.
 - Email addresses are not confirmed, so referral rewards could be earned with made-up accounts.
 - An abandoned cart gets its offer when the visitor returns; no email invites them back.
 - Banners are only shown on the front page, those of the place "Top".

@@ -10,6 +10,7 @@ import { CheckoutPage, OrderPlacedPage } from "./pages/CheckoutPages";
 import { BlogPage, BlogPostPage, EventPage, EventsPage, OffersPage, PressPage, PressReleasePage } from "./pages/ContentPages";
 import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { OrderPage, OrdersPage } from "./pages/OrderPages";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { ProductPage } from "./pages/ProductPage";
 import { ConfirmEmailPage, SecurityPage } from "./pages/SecurityPages";
@@ -50,6 +51,8 @@ function Shop() {
                     <Route path="order-placed" element={<OrderPlacedPage />} />
                     <Route path="sign-in" element={<SignInPage />} />
                     <Route path="account" element={<AccountPage />} />
+                    <Route path="account/orders" element={<OrdersPage />} />
+                    <Route path="account/orders/:id" element={<ById page={id => <OrderPage key={id} id={id} />} />} />
                     <Route path="account/security" element={<SecurityPage />} />
                     <Route path="confirm-email" element={<ConfirmEmailPage />} />
                     <Route path="register" element={<RegisterPage />} />

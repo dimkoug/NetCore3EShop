@@ -30,6 +30,8 @@ owners.
 | Feature, feature value | A property such as Colour, and one of its values such as Red. The code says `FeatureAttribute` |
 | Featured product | Marked by the owner. Shown on the front page, filled up with the first others |
 | Offer | A rule that lowers a price or gives something. It has a type, conditions and a way to be activated |
+| Status, step | Where an order is, and what the owner can do with it next. Cancelled and returned orders are kept, but undone |
+| Stock | Pieces that can be sold. Null means the product is not counted and can always be ordered |
 | Voucher | A code for one offer that works once |
 | Total, amount due | What the order costs; what is left of it after credit. An order needs both to be what the customer saw |
 | Visitor's cart, saved cart | The first is found by a random id in the browser; the second belongs to an account. Signing in adds the first to the second |

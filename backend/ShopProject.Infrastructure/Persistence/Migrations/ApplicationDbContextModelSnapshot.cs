@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223114119_ProductPriceIndex";
+    public override string LastMigrationId => "20261223121502_ProductStock";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -506,6 +506,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("Published")
                     .HasColumnType("boolean");
 
+                b.Property<int?>("Stock")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer");
+
                 b.Property<string>("Title")
                     .IsRequired()
                     .HasColumnType("text");
@@ -541,7 +545,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex(new[] { "Order", "Id" }, "IX_Products_Featured")
                     .HasFilter("\"Featured\" AND \"Published\" AND NOT \"Deleted\"");
 
-                b.ToTable("Products");
+                b.ToTable("Products", t =>
+                    {
+                        t.HasCheckConstraint("CK_Products_Stock", "\"Stock\" >= 0");
+                    });
             });
 
         modelBuilder.Entity("ShopProject.Domain.Catalog.ShopCategory", b =>
@@ -1090,6 +1097,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("CustomerId")
                     .HasColumnType("integer");
 
+                b.Property<DateTime?>("DeliveredAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<int>("Delivery")
                     .HasColumnType("integer");
 
@@ -1106,12 +1116,24 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("PointsSpent")
                     .HasColumnType("integer");
 
+                b.Property<string>("ReturnReason")
+                    .HasColumnType("text");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
+
                 b.Property<decimal>("Total")
                     .HasPrecision(18, 2)
                     .HasColumnType("numeric(18,2)");
 
                 b.Property<DateTime>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
 
                 b.PrimitiveCollection<List<string>>("VoucherCodes")
                     .IsRequired()

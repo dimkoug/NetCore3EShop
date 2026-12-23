@@ -96,7 +96,7 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
             ? Task.FromResult(new List<ProductScope>())
             : Context.Products.Where(p => ids.Contains(p.Id)).OrderBy(p => p.Id)
                 .Select(p => new ProductScope(p.Id, p.Title, p.Price, p.BrandId,
-                    p.Categories.Select(c => c.Id).ToList(), p.Tags.Select(t => t.Id).ToList()))
+                    p.Categories.Select(c => c.Id).ToList(), p.Tags.Select(t => t.Id).ToList(), p.Stock))
                 .AsSingleQuery().ToListAsync(ct);
 
     public async Task<List<Brand>> ListBrandsAsync(int? categoryId, CancellationToken ct = default)
@@ -173,9 +173,21 @@ internal sealed class ShoppingCartRepository(ApplicationDbContext context)
         Aggregate.FirstOrDefaultAsync(c => c.UserId == userId, ct);
 }
 
-internal sealed class OrderRepository(ApplicationDbContext context) : Repository<Order>(context), ITextSearch<Order>
+internal sealed class OrderRepository(ApplicationDbContext context) : Repository<Order>(context), ITextSearch<Order>, IOrderHistory
 {
     protected override IQueryable<Order> Aggregate => Context.Orders.Include(o => o.Lines).Include(o => o.Offers).AsSplitQuery();
+
+    public Task<(List<Order> Items, int TotalCount)> ListAsync(string userId, int page, int pageSize, CancellationToken ct = default)
+    {
+        var mine = Mine(Context.Orders.AsNoTracking(), userId);
+        return PageWithTotalAsync(mine, mine.Include(o => o.Lines).AsSplitQuery().OrderByDescending(o => o.Id), page, pageSize, ct);
+    }
+
+    public Task<Order?> FindAsync(string userId, int id, CancellationToken ct = default) =>
+        Mine(Aggregate, userId).FirstOrDefaultAsync(o => o.Id == id, ct);
+
+    private IQueryable<Order> Mine(IQueryable<Order> orders, string userId) =>
+        orders.Where(o => Context.Customers.Any(c => c.Id == o.CustomerId && c.UserId == userId));
 
     /// <summary>By name, email or order number. The indexes of the migration OwnerLists cover exactly these expressions.</summary>
     public Task<(List<Order> Items, int TotalCount)> SearchAsync(string? text, int page, int pageSize, CancellationToken ct = default)
