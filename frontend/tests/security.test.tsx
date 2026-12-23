@@ -289,6 +289,23 @@ describe("personal data", () => {
 });
 
 describe("the management area", () => {
+    test("stays closed while an owner needs two-step sign-in", async () => {
+        const api = fakeManageApi({ required: { twoFactor: false } });
+        openAsOwner("/manage/orders");
+
+        expect(await screen.findByRole("heading", { name: "Turn on two-step sign-in first" })).toBeVisible();
+        expect(screen.getByRole("link", { name: "Turn it on" })).toHaveAttribute("href", "/account/security");
+        expect(screen.queryByRole("navigation", { name: "Manage shop" })).toBeNull();
+        expect(api.calls().filter(c => c.includes("/manage/"))).toEqual([]);
+    });
+
+    test("opens once it is on", async () => {
+        fakeManageApi({ required: { twoFactor: true } });
+        openAsOwner("/manage/orders");
+        expect(await screen.findByRole("heading", { name: "Orders" })).toBeVisible();
+    });
+
+
     test("tells an owner without two-step sign-in to turn it on", async () => {
         fakeManageApi();
         openAsOwner("/manage");

@@ -49,6 +49,9 @@ method. [How offers combine](architecture.md#prices-and-offers) is explained in 
 Customers earn 1 point per euro spent on products. They see points, credit and their referral code under
 "Points and benefits" or "Account". Owners set groups and balances under Customers.
 
+The management area opens only for owners with two-step sign-in. On the first visit it shows where to turn it on; you need an
+authenticator app on your phone. Keep the recovery codes: without phone and codes nobody gets in.
+
 Delivery prices and the time zone in which offers start and end are in `.env`.
 
 ## Email
@@ -135,7 +138,7 @@ an owner.
 | `GET /api/products/{id}/reviews?page=` | Approved reviews, 10 per page, the last one first. The average is in `GET /api/products/{id}` |
 | `GET`, `PUT`, `DELETE /api/account/reviews/{productId}` `{"stars", "name", "text"}` | The customer's own review and whether they can write one; write or change it; delete it |
 | `GET /api/manage/reviews?q=&page=`, `GET`, `PUT .../{id}` | Reviews for the owner, waiting ones first. `PUT` sends the review back as it was read, with a new `status` |
-| `GET /api/account/security` | Whether two-step sign-in is on, how many recovery codes are left, and `emailConfirmed` |
+| `GET /api/account/security` | Whether two-step sign-in is on, how many recovery codes are left, `emailConfirmed`, and `twoFactorRequired` for owners who cannot manage the shop without it |
 | `POST /api/account/security/email/confirmation` | Email the link that confirms the present address again |
 | `PUT /api/account/security/password` `{"currentPassword", "newPassword"}` | New password. Answers with new tokens, as all others stop working |
 | `POST /api/account/security/email` `{"newEmail", "password"}`, `POST .../email/confirm` `{"userId", "email", "code"}` | Email a link to the new address; change it, or confirm the address of a new account, with the values in the link, without a token |

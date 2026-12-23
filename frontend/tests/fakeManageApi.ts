@@ -21,14 +21,17 @@ interface Setup {
     roles?: string[];
     /** Signing in then needs the code 123456 or the recovery code AAAA-BBBB. */
     twoStep?: boolean;
+    /** The API refuses owners without two-step sign-in, and this one has it or not. */
+    required?: { twoFactor: boolean };
 }
 
 /** The shop's fake API with the management part of ShopProject.Api in front of it. */
-export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = false }: Setup = {}) {
+export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = false, required }: Setup = {}) {
     const requests: { call: string; body: any }[] = [];
     let ended = false;
     const shop = fakeApi({
         "GET /account": () => [200, { points: 0, credit: 0, referralCode: "X", birthday: null, wantsNews: false, groups: [], email: "owner@example.com", roles }],
+        ...(required && { "GET /account/security": () => [200, { ...required, recoveryCodesLeft: 0, emailConfirmed: true, twoFactorRequired: true }] }),
     });
     const shopFetch = globalThis.fetch;
 

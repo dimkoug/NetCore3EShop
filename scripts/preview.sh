@@ -7,6 +7,8 @@ cd "$(dirname "$0")/.." || exit 1
 export API_PORT=15081 FRONTEND_PORT=15082 MAILPIT_PORT=15083 PGBOUNCER_PORT=16432
 export SEED_DEMO_DATA=true SEED_OWNER_EMAIL=owner@example.com SEED_CLIENT_EMAIL=client@example.com
 export SEED_OWNER_PASSWORD='Passw0rd!23' SEED_CLIENT_PASSWORD='Passw0rd!23'
+# The demo owner has no phone. Set it to true to try the management area as in a real shop.
+export SHOP_OWNERS_NEED_TWO_STEP="${SHOP_OWNERS_NEED_TWO_STEP:-false}"
 # Nothing may reach real people from here.
 export SMTP_HOST=mailpit SMTP_PORT=1025 SMTP_SECURITY=None SMTP_USER= SMTP_PASSWORD=
 export FRONTEND_ADDRESS=http://localhost:15082

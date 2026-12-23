@@ -8,7 +8,7 @@ using ShopProject.Application.Models;
 namespace ShopProject.Api.Controllers;
 
 /// <summary>Everyone can read tags; only shop owners can change them.</summary>
-[ApiController, Route("api/tags"), Authorize(Roles = Roles.Owner)]
+[ApiController, Route("api/tags"), OwnersOnly]
 public class TagsController(ICrudService<TagModel> tags) : ControllerBase
 {
     private const int MaxPageSize = 20;

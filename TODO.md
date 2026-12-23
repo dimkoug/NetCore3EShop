@@ -46,7 +46,7 @@ One React app for shop and management, with the API as the only backend. Details
 
 ## Security
 
-- [ ] Require two-step sign-in for owners; until then every owner should turn it on
+- [x] Require two-step sign-in for owners
 
 ## Operations
 

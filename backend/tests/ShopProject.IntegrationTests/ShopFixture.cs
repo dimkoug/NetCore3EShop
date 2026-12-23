@@ -79,6 +79,7 @@ public sealed class ShopFixture : IAsyncLifetime
             .UseSetting("Email:SiteAddress", "https://react.example")
             .UseSetting("Email:Interval", "00:00:00.2")
             .UseSetting("Shop:GuestOrdersPerHour", "1000")
+            .UseSetting("Shop:OwnersNeedTwoStep", "false")
             .ConfigureTestServices(services => services.AddLocalFileStorage(UploadPath)));
         // It sends emails and listens for orders from the start, not only after the first request.
         _ = Api.Server;

@@ -11,6 +11,9 @@ public sealed record ShopSettings
     /// <summary>In which the start and end of offers are meant.</summary>
     public string TimeZone { get; init; } = "Europe/Athens";
 
+    /// <summary>Whether the management area stays closed to owners until they have turned on two-step sign-in.</summary>
+    public bool OwnersNeedTwoStep { get; init; } = true;
+
     /// <summary>Password resets and address confirmations for one email address.</summary>
     public int AccountEmailsPerHour { get; init; } = 3;
 

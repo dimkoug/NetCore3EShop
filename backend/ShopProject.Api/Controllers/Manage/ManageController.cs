@@ -28,7 +28,7 @@ public sealed record PictureValue(string Field, string? Value, string? Stored = 
 }
 
 /// <summary>List, read, add, change and remove for one kind of item, for owners only.</summary>
-[ApiController, Authorize(Roles = Roles.Owner)]
+[ApiController, OwnersOnly]
 public abstract class ManageController<TModel>(ICrudService<TModel> service) : ControllerBase
     where TModel : class, IModel
 {

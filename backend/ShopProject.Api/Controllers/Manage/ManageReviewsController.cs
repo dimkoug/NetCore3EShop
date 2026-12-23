@@ -7,7 +7,7 @@ using ShopProject.Application.Models;
 namespace ShopProject.Api.Controllers.Manage;
 
 /// <summary>Customers write reviews; the owner decides which of them the public sees.</summary>
-[ApiController, Route("api/manage/reviews"), Authorize(Roles = Roles.Owner)]
+[ApiController, Route("api/manage/reviews"), OwnersOnly]
 public class ManageReviewsController(ICrudService<ReviewModel> reviews, IOwnerList<ReviewModel> list) : ControllerBase
 {
     /// <summary>Those that wait for a decision come first.</summary>

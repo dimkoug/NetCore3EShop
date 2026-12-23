@@ -6,7 +6,7 @@ using ShopProject.Application.Common;
 namespace ShopProject.Api.Notifications;
 
 /// <summary>Owners connect here to hear of new orders. The messages name customers, so nobody else may.</summary>
-[Authorize(Roles = Roles.Owner)]
+[OwnersOnly]
 public class OrdersHub : Hub;
 
 /// <summary>Passes every new order on to all owners who have the management area open.</summary>

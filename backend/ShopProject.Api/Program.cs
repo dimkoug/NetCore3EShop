@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -55,7 +56,8 @@ public class Program
                 if (context.Request.Path.StartsWithSegments(OrdersHubPath)) context.Token = context.Request.Query["access_token"];
                 return Task.CompletedTask;
             });
-        services.AddAuthorization();
+        services.AddAuthorization(options => options.AddPolicy(TwoStepRequirement.Policy, p => p.AddRequirements(new TwoStepRequirement())));
+        services.AddScoped<IAuthorizationHandler, TwoStepHandler>();
         services.AddScoped<EndedSessions>();
         services.AddScoped<OldCarts>();
         services.AddScoped<Reminders>();

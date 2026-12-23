@@ -364,6 +364,8 @@ has a link with `NewsKey` that ends them without a sign-in, after a click on `/u
   by the migrator from `.env`.
 - **Access:** every create, edit and delete is for owners only, as are all order pages, because orders hold personal
   details. This is set once in `ManageController`.
+- **Owners need two-step sign-in:** `OwnersOnly` marks everything for owners, and refuses those who have it off. They can sign in and
+  turn it on; `/manage` shows them only that. `SHOP_OWNERS_NEED_TWO_STEP=false` switches the rule off, as the tests and the preview do.
 - **Uploads** get a generated name, and only picture, PDF and office files are accepted, because the web server
   publishes that folder. Through the API only pictures whose content fits their type are accepted, and a picture field
   only takes the name of a stored file. The API serves them without a sign-in (`PublicFiles`), only with the content type
@@ -444,7 +446,7 @@ top of `AccountSecurityController`.
   `/account/security` sends it again. It ends no sign-in, as nothing about the way in changes.
 - **The link to a new email address** opens `/confirm-email`, which changes it only after a click, because some mail programs open
   links by themselves.
-- **Owners without two-step sign-in** see a hint on the start page of `/manage`.
+- **Owners without two-step sign-in** see on `/manage` only the way to turn it on, or a hint where the shop does not require it.
 
 ### Management area in React
 

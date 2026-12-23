@@ -10,7 +10,7 @@ namespace ShopProject.Api.Controllers.Manage;
 public sealed record Upload(string Name, string Url);
 
 /// <summary>Pictures for the content of the shop. No SVG: it can contain scripts.</summary>
-[ApiController, Route("api/manage/uploads"), Authorize(Roles = Roles.Owner)]
+[ApiController, Route("api/manage/uploads"), OwnersOnly]
 public class UploadsController(IFileStorage storage) : ControllerBase
 {
     private const int MaxMegabytes = 10;

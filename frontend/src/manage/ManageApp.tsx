@@ -29,8 +29,31 @@ const lists: Record<string, ComponentType<{ section: Section }>> = { "shop-categ
 const intros: Record<string, Intro> = { customers: Balance, offers: OfferToDo, orders: OrderSteps, reviews: ReviewText };
 const extras: Record<string, Extras> = { products: ProductExtras, orders: OrderProducts, offers: props => <><SpecialPrices {...props} /><Vouchers {...props} /></> };
 
-/** The area of the owner. Lets nobody else in, although it is the server that protects the data. */
+/** Looks once whether the API would refuse this owner. Later the area stays, with all that was typed, whatever happens to the sign-in. */
 export default function ManageApp() {
+    const { session, token } = useShop();
+    const [open, setOpen] = useState(false);
+    return open || !token || !session || !isOwner(session) ? <ManageArea /> : <TwoStepFirst token={token} onOpen={() => setOpen(true)} />;
+}
+
+function TwoStepFirst({ token, onOpen }: { token: Token; onOpen: () => void }) {
+    const { data, error } = useApi<Security>("/account/security", token);
+    const closed = data && data.twoFactorRequired && !data.twoFactor;
+    // After a failure the pages inside say what is wrong.
+    const opens = error !== undefined || (data !== undefined && !closed);
+    useEffect(() => { if (opens) onOpen(); }, [opens, onOpen]);
+    return closed ? (
+        <Page narrow>
+            <title>Two-step sign-in - Asp Core E-shop</title>
+            <PageHeader title="Turn on two-step sign-in first" />
+            <p className="mb-6">Here are the orders and the data of your customers, so a password alone does not open this area. You need an app on your phone that shows codes.</p>
+            <ButtonLink variant="primary" to="/account/security">Turn it on</ButtonLink>
+        </Page>
+    ) : null;
+}
+
+/** The area of the owner. Lets nobody else in, although it is the server that protects the data. */
+function ManageArea() {
     const { session, token, expire, signOut } = useShop();
     const { pathname, search } = useLocation();
     const [account] = useState(session?.email);

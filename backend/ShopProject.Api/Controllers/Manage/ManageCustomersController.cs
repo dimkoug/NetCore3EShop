@@ -6,7 +6,7 @@ using ShopProject.Application.Customers;
 namespace ShopProject.Api.Controllers.Manage;
 
 /// <summary>Customers register themselves; the owner looks after their groups and benefits.</summary>
-[ApiController, Route("api/manage/customers"), Authorize(Roles = Roles.Owner)]
+[ApiController, Route("api/manage/customers"), OwnersOnly]
 public class ManageCustomersController(ICrudService<CustomerModel> customers, IOwnerList<CustomerModel> list) : ControllerBase
 {
     /// <param name="q">A part of the email address.</param>

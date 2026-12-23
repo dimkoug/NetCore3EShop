@@ -16,7 +16,8 @@ using ShopProject.Infrastructure.Sessions;
 
 namespace ShopProject.Api.Controllers;
 
-public sealed record SecurityModel(bool TwoFactor, int RecoveryCodesLeft, bool EmailConfirmed);
+/// <param name="TwoFactorRequired">Whether the account can do less without two-step sign-in, see <see cref="OwnersOnlyAttribute"/>.</param>
+public sealed record SecurityModel(bool TwoFactor, int RecoveryCodesLeft, bool EmailConfirmed, bool TwoFactorRequired);
 
 public sealed record AuthenticatorModel(string SharedKey, string Uri);
 
@@ -53,10 +54,11 @@ public class AccountSecurityController(
     private const int RecoveryCodes = 10;
 
     [HttpGet]
-    public async Task<SecurityModel> Get()
+    public async Task<SecurityModel> Get([FromServices] ShopSettings settings)
     {
         var user = await UserAsync();
-        return new SecurityModel(user.TwoFactorEnabled, await userManager.CountRecoveryCodesAsync(user), user.EmailConfirmed);
+        return new SecurityModel(user.TwoFactorEnabled, await userManager.CountRecoveryCodesAsync(user), user.EmailConfirmed,
+            settings.OwnersNeedTwoStep && User.IsInRole(Roles.Owner));
     }
 
     /// <summary>Ends all other sign-ins.</summary>
