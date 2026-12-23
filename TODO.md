@@ -17,7 +17,8 @@ One React app for shop and management, with the API as the only backend. Details
 - [x] Account pages: password, email, two-step sign-in, personal data
 - [x] Remove the MVC shop
 - [x] Final review, with a trial update of a shop from `master` that has orders, carts and pictures
-- [ ] Merge to `master`, push, rebuild the shop
+- [x] Merge to `master` and push
+- [ ] Rebuild the shop
 
 ## Offers
 

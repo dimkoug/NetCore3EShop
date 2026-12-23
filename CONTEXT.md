@@ -59,6 +59,7 @@ MVC project is gone. The plan was `docs/superpowers/plans/2026-12-22-react-every
 | Account pages in React | Done |
 | Removal of the MVC project | Done |
 | Final review, trial update of a shop from `master` | Done |
-| Merge to `master`, push, rebuild of the user's shop | Waits for the user |
+| Merge to `master`, push | Done |
+| Rebuild of the user's shop | Waits for the user |
 
 New features after that are in `TODO.md`, with a list of what is done, partly done and open.
