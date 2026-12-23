@@ -10,9 +10,10 @@ export function Footer() {
     );
     return (
         <footer className="on-header bg-header text-on-header">
-            <div className="page-width grid grid-cols-2 gap-x-6 gap-y-7 px-4! pt-7 pb-9 sm:px-8! md:grid-cols-4">
+            <div className="page-width grid grid-cols-2 gap-x-6 gap-y-7 px-4! pt-7 pb-9 sm:px-8! md:grid-cols-3 lg:grid-cols-5">
                 <Column title="Shop">
                     <FooterLink to="/products">All products</FooterLink>
+                    <FooterLink to="/offers">Offers</FooterLink>
                     <FooterLink to="/cart">Your cart</FooterLink>
                 </Column>
                 {!!categories.data?.length && (
@@ -28,9 +29,15 @@ export function Footer() {
                             <FooterLink to="/forgot-password">Forgotten password</FooterLink>
                         </>}
                 </Column>
+                <Column title="News">
+                    <FooterLink to="/blog">Blog</FooterLink>
+                    <FooterLink to="/events">Events</FooterLink>
+                    <FooterLink to="/press">Press releases</FooterLink>
+                </Column>
                 <Column title="Ordering">
                     <li className="py-1">With an account or as a guest</li>
                     <li className="py-1">Bank transfer or cash on delivery</li>
+                    <FooterLink to="/privacy">Privacy policy</FooterLink>
                 </Column>
             </div>
         </footer>

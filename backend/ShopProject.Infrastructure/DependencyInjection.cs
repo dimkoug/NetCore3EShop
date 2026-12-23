@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<ICustomerRepository, CustomerRepository>();
         services.AddScoped<ITextSearch<Order>, OrderRepository>();
         services.AddScoped<ITextSearch<Customer>, CustomerRepository>();
+        services.AddScoped<IPublicContent, PublicContent>();
         services.AddScoped<IRepository<BlogCategory>, BlogCategoryRepository>();
         services.AddScoped<IRepository<BlogPost>, BlogPostRepository>();
         services.AddScoped<IRepository<Event>, EventRepository>();

@@ -39,15 +39,23 @@ public class AdministrationTests(ShopFixture shop)
                 db.Add(new Product(new ProductDetails($"Pagetest {i:00}", null, 1, 1, 1, 0, i % 2 == 0, false, false)));
             return await db.SaveChangesAsync();
         });
-        var browser = await shop.SignedInBrowserAsync(ShopFixture.Owner);
+        try
+        {
+            var browser = await shop.SignedInBrowserAsync(ShopFixture.Owner);
 
-        Assert.DoesNotContain("Pagetest 51", await browser.GetStringAsync("/Products"));
-        var first = await browser.GetStringAsync("/Products?q=pageTEST");
-        Assert.Contains("Pagetest 01", first);
-        Assert.Contains("<td>Aurora One</td>", first); // its parent
-        Assert.DoesNotContain("Pagetest 51", first);
-        Assert.Contains("href=\"/Products?q=pageTEST&amp;pageNumber=2\"", first);
-        Assert.Contains("Pagetest 51", await browser.GetStringAsync("/Products?q=pageTEST&pageNumber=2"));
+            Assert.DoesNotContain("Pagetest 51", await browser.GetStringAsync("/Products"));
+            var first = await browser.GetStringAsync("/Products?q=pageTEST");
+            Assert.Contains("Pagetest 01", first);
+            Assert.Contains("<td>Aurora One</td>", first); // its parent
+            Assert.DoesNotContain("Pagetest 51", first);
+            Assert.Contains("href=\"/Products?q=pageTEST&amp;pageNumber=2\"", first);
+            Assert.Contains("Pagetest 51", await browser.GetStringAsync("/Products?q=pageTEST&pageNumber=2"));
+        }
+        finally
+        {
+            // They would come first in the lists that other tests look at.
+            await shop.QueryAsync(db => db.Products.Where(p => p.Title.StartsWith("Pagetest")).ExecuteDeleteAsync());
+        }
     }
 
     [Fact]

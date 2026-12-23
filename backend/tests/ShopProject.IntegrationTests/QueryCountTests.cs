@@ -169,6 +169,67 @@ public class QueryCountTests(ShopFixture shop, ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task Content_pages_of_the_api_need_the_same_number_of_queries_however_much_there_is()
+    {
+        var counter = new QueryCounter();
+        await using var api = shop.Api.WithWebHostBuilder(web =>
+            web.ConfigureTestServices(services => services.AddSingleton<IInterceptor>(counter)));
+        var visitor = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        List<Entity> added = [];
+
+        try
+        {
+            await AddDataAsync(1);
+            var before = await MeasureAsync();
+            await AddDataAsync(8);
+            var after = await MeasureAsync();
+
+            foreach (var (url, count) in before) output.WriteLine($"{count,3} -> {after[url],3}  {url}");
+            Assert.All(before.Values, count => Assert.InRange(count, 1, 3));
+            Assert.Equal(before, after);
+        }
+        finally
+        {
+            await shop.QueryAsync(async db =>
+            {
+                foreach (var item in Enumerable.Reverse(added)) db.Remove((await db.FindAsync(item.GetType(), item.Id))!);
+                return await db.SaveChangesAsync();
+            });
+        }
+
+        async Task<Dictionary<string, int>> MeasureAsync()
+        {
+            var counts = new Dictionary<string, int>();
+            foreach (var url in new[] { "blog", $"blog?categoryId={added[0].Id}", "blog/categories", "events", "press-releases", "offers", "banners?location=TOP" })
+            {
+                counter.Count = 0;
+                (await visitor.GetAsync($"/api/{url}")).EnsureSuccessStatusCode();
+                counts[url] = counter.Count;
+            }
+            return counts;
+        }
+
+        async Task AddDataAsync(int count) => await shop.QueryAsync(async db =>
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var category = new BlogCategory { Title = "Content count", Published = true };
+                var media = new Media { MediaPath = "count.png" };
+                var post = new BlogPost { Title = "Content count", Description = "-", Published = true };
+                post.Categories.Add(category);
+                post.Media.Add(media);
+                var item = new Event { Title = "Content count", Description = "-", EventLocationId = 1, Published = true };
+                item.Media.Add(media);
+                var release = new PressRelease { Title = "Content count", Description = "-", MediaPath = "count.png", Published = true };
+                var banner = new Banner { Location = LocationType.TOP, Code = "Content count", Published = true };
+                db.AddRange(category, media, post, item, release, banner);
+                added.AddRange([category, media, post, item, release, banner]);
+            }
+            return await db.SaveChangesAsync();
+        });
+    }
+
+    [Fact]
     public async Task The_empty_public_product_page_does_not_load_the_products()
     {
         var counter = new QueryCounter();

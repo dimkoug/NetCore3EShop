@@ -5,8 +5,8 @@ namespace ShopProject.Infrastructure.Persistence.Repositories;
 /// <summary>What every list with pages and a search needs.</summary>
 internal static class ListQueries
 {
-    public static async Task<(List<T> Items, int TotalCount)> PageWithTotalAsync<T>(
-        IQueryable<T> matches, IQueryable<T> sorted, int page, int pageSize, CancellationToken ct)
+    public static async Task<(List<T> Items, int TotalCount)> PageWithTotalAsync<TMatch, T>(
+        IQueryable<TMatch> matches, IQueryable<T> sorted, int page, int pageSize, CancellationToken ct)
     {
         var total = await matches.CountAsync(ct);
         return (await TakePageAsync(sorted, page, pageSize, ct), total);

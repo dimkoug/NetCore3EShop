@@ -20,6 +20,8 @@ of customers, nothing that `git log` or `architecture.md` already tells.
 
 ## Lessons
 
+- **Tests that share a database must take away what they add.** The order of the test classes differs between computers, so leftover
+  products made other tests fail on one and not on another.
 - **The same total is not the same order.** Two orders at the same moment can both want the last credit or the last gift, and
   neither shows in the total. So the amount due and the offers are compared as well, and React sends both amounts.
 - **A row version does not cover the rows below it.** Changing the quantity of a cart item leaves the row of its cart alone,

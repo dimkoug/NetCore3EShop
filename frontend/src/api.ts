@@ -15,6 +15,19 @@ export interface Home { departments: Department[]; offers: ProductSummary[]; fea
 export interface Department { id: number; title: string; categories: { id: number; title: string; picture: string }[] }
 export interface Category { id: number; title: string; children: Category[] }
 export interface Filter { title: string; values: string[] }
+export interface Security { twoFactor: boolean; recoveryCodesLeft: number }
+
+/** Texts of owners are plain text, whatever is in them. A day has no time: 2026-12-20. */
+export interface ContentSummary { id: number; title: string; excerpt: string; picture: string | null; date: string }
+export interface ContentDetails { id: number; title: string; text: string; pictures: string[]; date: string }
+/** Start and end are as the owner typed them, in the time of the place. */
+export interface EventTimes { start: string; end: string; location: string | null; over: boolean }
+export type EventSummary = Omit<ContentSummary, "date"> & EventTimes;
+export type EventDetails = Omit<ContentDetails, "date"> & EventTimes;
+export interface ContentList<T> { items: T[]; totalCount: number; page: number; totalPages: number }
+export interface BlogCategory { id: number; title: string }
+export interface PublicOffer { id: number; title: string; description: string; end: string }
+export interface Banner { id: number; text: string | null; url: string | null; picture: string | null }
 export interface CartLine { productId: number; title: string; price: number; quantity: number; subtotal: number }
 export type Delivery = "Standard" | "Express";
 export type Payment = "BankTransfer" | "CashOnDelivery";

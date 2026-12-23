@@ -358,6 +358,30 @@ image is built.
 - Search, filters and page number are in the address, so results can be shared and the back button works. The list is at
   `/products`; until there was a front page it was at `/`, so old addresses with a search are sent on.
 
+### Content for visitors
+
+Blog, events, press releases, offers and banners come from `ContentController` through `IContentPages`. `PublicContent` reads only
+what is published and not deleted, so no page can forget that.
+
+- **Lists** have 12 items and only the beginning of each text. The newest come first, by id, which the primary key serves.
+- **Events** that are not over come first, compared with the time of the shop. Their times are shown as typed.
+- **A blog category** includes those below it. Below a hidden category everything is hidden.
+- **Offers** are those that everyone can use now without a code or voucher. The answer has only title, description and end, so
+  that nothing about codes, groups or limits gets out.
+- **Texts** are plain text, whatever the owner types. A banner only links to a page of the shop or to `http(s)`.
+
+### Account pages
+
+`/account/security` has the password, email address, two-step sign-in, the download of personal data and the end of the account, on
+top of `AccountSecurityController`.
+
+- **New tokens:** a change that ends all sign-ins answers with tokens for this one. `renewSession` stores them, so the page stays.
+- **Recovery codes** are shown once and stay until the customer says that they are saved.
+- **The QR code** is drawn in the browser (`qrcode.react`), so the key goes to nobody else.
+- **The link to a new email address** opens `/confirm-email`, which changes it only after a click, because some mail programs open
+  links by themselves.
+- **Owners without two-step sign-in** see a hint on the start page of `/manage`.
+
 ### Management area in React
 
 `/manage` is for owners and is loaded on its own, so customers do not download it. `src/manage/sections.ts` describes each
@@ -426,7 +450,8 @@ already show the message.
 - Orders cannot be marked as cancelled, only deleted.
 - Email addresses are not confirmed, so referral rewards could be earned with made-up accounts.
 - An abandoned cart gets its offer when the visitor returns; no email invites them back.
-- The public pages for blog, events, press releases and offers are empty, and the React shop has none.
+- The public pages for blog, events, press releases and offers are empty in the MVC shop; the React shop has them.
+- Banners are only shown on the front page of the React shop, those of the place "Top".
 - Without signing in, the two shops have separate carts.
 - Carts of visitors who never come back are not deleted.
 - Customers who register in the React shop get no email to confirm their address.

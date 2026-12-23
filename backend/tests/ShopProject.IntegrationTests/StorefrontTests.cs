@@ -5,9 +5,22 @@ using ShopProject.Domain.Catalog;
 
 namespace ShopProject.IntegrationTests;
 
-public class StorefrontTests(ShopFixture shop)
+public class StorefrontTests(ShopFixture shop) : IAsyncLifetime
 {
     private static int _order;
+    private int _lastProduct, _lastCategory;
+
+    public async ValueTask InitializeAsync() => (_lastProduct, _lastCategory) = await shop.QueryAsync(async db =>
+        (await db.Products.MaxAsync(p => p.Id), await db.ShopCategories.MaxAsync(c => c.Id)));
+
+    /// <summary>Other tests expect only the demo shop, and the order of the classes is not the same everywhere.</summary>
+    public async ValueTask DisposeAsync() => await shop.QueryAsync(async db =>
+    {
+        // Related products first: a product with others below it cannot be deleted.
+        await db.Products.Where(p => p.Id > _lastProduct && p.ParentId > _lastProduct).ExecuteDeleteAsync();
+        await db.Products.Where(p => p.Id > _lastProduct).ExecuteDeleteAsync();
+        return await db.ShopCategories.Where(c => c.Id > _lastCategory).ExecuteDeleteAsync();
+    });
 
     private static Dictionary<string, string> Customer() => new()
     {

@@ -115,6 +115,8 @@ an owner.
 | `GET /api/products?q=&attribute=&categoryId=&page=&pageSize=` | Search. `attribute` can be repeated. A category includes those below it. |
 | `GET /api/products/{id}` | One product |
 | `GET /api/categories`, `GET /api/filters?categoryId=` | Category tree, feature values to filter by |
+| `GET /api/blog?categoryId=&page=`, `/api/events?page=`, `/api/press-releases?page=`, each with `/{id}` | Published content, 12 per page with the beginning of each text; one item with all of it. Events that are not over come first |
+| `GET /api/blog/categories`, `GET /api/offers`, `GET /api/banners?location=TOP` | Blog categories; running offers that everyone can use without a code; banners of one place (`TOP`, `BOTTOM`, `LEFT`, `RIGHT`) |
 | `POST /api/carts`, `GET /api/carts/{id}` | New cart, its contents |
 | `POST /api/carts/{id}/items` `{"productId": 1, "quantity": 2}`, `DELETE /api/carts/{id}/items/{productId}?quantity=` | Some more (at most 10 at once), some less; one if `quantity` is missing. After signing in, the answer to any change can have another `id`: use that one from then on |
 | `PUT /api/carts/{id}/choices` `{"delivery": "Express", "payment": "BankTransfer", "useCredit": false}` | Delivery (`Standard`, `Express`) and payment (`BankTransfer`, `CashOnDelivery`) |

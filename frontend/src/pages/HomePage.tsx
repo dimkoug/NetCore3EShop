@@ -1,5 +1,6 @@
 import { Link, Navigate, useLocation } from "react-router";
-import { money, useApi, type Department, type Home, type ProductSummary, type Token } from "../api";
+import { money, useApi, type Banner, type Department, type Home, type ProductSummary, type Token } from "../api";
+import { Banners } from "../components/Banners";
 import { Balance } from "../components/Balance";
 import { LoadError } from "../components/LoadError";
 import { ProductRow } from "../components/ProductRow";
@@ -18,8 +19,10 @@ export function HomePage() {
 
 function FrontPage() {
     const { data, error, retry } = useApi<Home>("/home");
+    const banners = useApi<Banner[]>("/banners?location=TOP");
     if (error) return <LoadError retry={retry} />;
-    if (!data) return <title>Asp Core E-shop</title>;
+    // Waits for the banners too, or they would push the products down. Without them the page is still of use.
+    if (!data || banners.loading) return <title>Asp Core E-shop</title>;
 
     const { offers, featured } = data;
     // Few offers would leave half a row empty, so the featured products stand beside them.
@@ -31,6 +34,7 @@ function FrontPage() {
             {offers.length > 0 ? <Hero offers={offers.slice(0, 2)} /> : <h1 className="sr-only">Asp Core E-shop</h1>}
             <div className={`page-width relative space-y-2.5 pb-9 sm:space-y-4.5 ${offers.length > 0 ? "-mt-13 sm:-mt-40" : "pt-2.5 sm:pt-5"}`}>
                 <Panels departments={data.departments} />
+                <Banners banners={banners.data ?? []} />
                 <div className={`space-y-2.5 sm:space-y-4.5 ${together ? "xl:flex xl:gap-4.5 xl:space-y-0" : ""}`}>
                     {offers.length > 0 && (
                         <ProductRow id="offers" title="On offer" products={offers} shown={together ? offers.length : inRow(offers)}

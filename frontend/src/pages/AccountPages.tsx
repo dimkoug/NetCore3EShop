@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ApiError, money, request, type Account as AccountData, type Token } from "../api";
 import { Balance } from "../components/Balance";
+import { day } from "../components/dates";
 import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { PasswordStrength } from "../components/PasswordStrength";
@@ -13,7 +14,7 @@ import { PageHeader } from "../ui/PageHeader";
 import { Panel } from "../ui/Panel";
 
 /** Set by the page that needed the visitor to sign in. */
-interface Origin { from?: string; expired?: boolean; newPassword?: boolean }
+interface Origin { from?: string; expired?: boolean; newPassword?: boolean; deleted?: boolean }
 
 /** Below the form of somebody without an account yet: the reason to have one. */
 function Benefits() {
@@ -32,6 +33,7 @@ export function SignInPage() {
                 <PageHeader title="Sign in" />
                 {origin?.expired && <p>Please sign in again to continue.</p>}
                 {origin?.newPassword && <p role="status">Your password is changed. Sign in with the new one.</p>}
+                {origin?.deleted && <p role="status">Your account is deleted.</p>}
                 <SignInForm />
                 <p><TextLink to="/forgot-password">Forgot your password?</TextLink></p>
                 <p>New here? <TextLink to="/register" state={origin}>Create an account</TextLink></p>
@@ -157,11 +159,11 @@ function Account({ token }: { token: Token }) {
     const facts: [string, string][] = [];
     if (account.groups.length) facts.push(["Member of", account.groups.join(", ")]);
     facts.push(["Referral code", account.referralCode]);
-    if (account.birthday) facts.push(["Birthday", longDate.format(new Date(account.birthday))]);
+    if (account.birthday) facts.push(["Birthday", day(account.birthday)]);
     return (
         <Page>
             <title>Points and benefits - Asp Core E-shop</title>
-            <PageHeader title="Points and benefits" />
+            <PageHeader title="Points and benefits" actions={<ButtonLink to="/account/security">Sign-in and security</ButtonLink>} />
             <div className="grid items-start gap-2.5 sm:gap-4.5 md:grid-cols-2">
                 <Panel title="What you can spend">
                     <dl className="grid grid-cols-2 gap-3">
@@ -199,6 +201,3 @@ function Account({ token }: { token: Token }) {
         </Page>
     );
 }
-
-// The server sends a date without a time, which counts as UTC.
-const longDate = new Intl.DateTimeFormat("en-IE", { dateStyle: "long", timeZone: "UTC" });

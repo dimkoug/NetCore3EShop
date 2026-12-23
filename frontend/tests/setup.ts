@@ -1,10 +1,13 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { hub } from "./fakeHub";
 
 // The management area listens for orders on all its pages, and jsdom has nothing to connect to.
 vi.mock("@microsoft/signalr", () => import("./fakeHub"));
+
+// scripts/check.sh compiles .NET at the same time, and everything here then takes longer than on a computer at rest.
+configure({ asyncUtilTimeout: 5000 });
 
 // Like Chrome, which returns a promise. React must not take it for the clean-up of an effect.
 window.scrollTo = (() => Promise.resolve()) as unknown as typeof window.scrollTo;

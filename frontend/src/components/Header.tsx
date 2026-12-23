@@ -23,6 +23,7 @@ export function Header() {
                     <div className="page-width flex items-center gap-x-5 sm:gap-x-6.5">
                         <CategoryMenu />
                         <Departments />
+                        <More />
                     </div>
                 </div>
             )}
@@ -100,6 +101,19 @@ function SearchForm({ text, department }: { text: string; department: string }) 
                 className="min-w-0 flex-1 px-3.5 outline-none placeholder:text-muted" />
             <button aria-label="Search" className="on-sun grid w-13 shrink-0 place-items-center rounded-lg bg-sun text-sun-ink -outline-offset-4! hover:brightness-95"><SearchIcon className="size-5.5" /></button>
         </form>
+    );
+}
+
+/** On smaller screens the departments need the room; the footer has these links too. */
+function More() {
+    return (
+        <nav aria-label="More from the shop" className="shrink-0 max-lg:hidden">
+            <ul className="flex gap-x-6.5">
+                {[["/offers", "Offers"], ["/blog", "Blog"], ["/events", "Events"]].map(([to, title]) => (
+                    <li key={to}><Link to={to!} className="flex h-10 items-center font-medium underline-offset-4 -outline-offset-3! hover:underline">{title}</Link></li>
+                ))}
+            </ul>
+        </nav>
     );
 }
 

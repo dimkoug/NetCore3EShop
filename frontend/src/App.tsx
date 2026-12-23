@@ -7,9 +7,12 @@ import { AccountPage, ForgotPasswordPage, RegisterPage, ResetPasswordPage, SignI
 import { CartPage } from "./pages/CartPage";
 import { CatalogPage } from "./pages/CatalogPage";
 import { CheckoutPage, OrderPlacedPage } from "./pages/CheckoutPages";
+import { BlogPage, BlogPostPage, EventPage, EventsPage, OffersPage, PressPage, PressReleasePage } from "./pages/ContentPages";
 import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { PrivacyPage } from "./pages/PrivacyPage";
 import { ProductPage } from "./pages/ProductPage";
+import { ConfirmEmailPage, SecurityPage } from "./pages/SecurityPages";
 import { ShopProvider } from "./shop";
 
 // Customers never need it, so it is loaded on its own.
@@ -47,9 +50,19 @@ function Shop() {
                     <Route path="order-placed" element={<OrderPlacedPage />} />
                     <Route path="sign-in" element={<SignInPage />} />
                     <Route path="account" element={<AccountPage />} />
+                    <Route path="account/security" element={<SecurityPage />} />
+                    <Route path="confirm-email" element={<ConfirmEmailPage />} />
                     <Route path="register" element={<RegisterPage />} />
                     <Route path="forgot-password" element={<ForgotPasswordPage />} />
                     <Route path="reset-password" element={<ResetPasswordPage />} />
+                    <Route path="offers" element={<OffersPage />} />
+                    <Route path="blog" element={<BlogPage />} />
+                    <Route path="blog/:id" element={<ById page={id => <BlogPostPage id={id} />} />} />
+                    <Route path="events" element={<EventsPage />} />
+                    <Route path="events/:id" element={<ById page={id => <EventPage id={id} />} />} />
+                    <Route path="press" element={<PressPage />} />
+                    <Route path="press/:id" element={<ById page={id => <PressReleasePage id={id} />} />} />
+                    <Route path="privacy" element={<PrivacyPage />} />
                     <Route path="*" element={<NotFoundPage />} />
                 </Routes>
             </main>

@@ -7,5 +7,5 @@ export default defineConfig({
     plugins: [react(), tailwindcss()],
     // Small files would otherwise become data: addresses, which the policy in nginx.conf refuses.
     build: { assetsInlineLimit: 0 },
-    test: { environment: "jsdom", setupFiles: "tests/setup.ts" },
+    test: { environment: "jsdom", setupFiles: "tests/setup.ts", testTimeout: 30_000 },
 });

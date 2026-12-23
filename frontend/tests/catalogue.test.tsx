@@ -25,7 +25,12 @@ const titles = (name: string) => [...listNamed(name).children].map(li => li.quer
 async function drag(title: string, to: string, index: number) {
     const item = screen.getByRole("link", { name: title }).closest("li")!;
     const from = item.parentElement!, target = listNamed(to), oldIndex = [...from.children].indexOf(item);
-    const { options } = lists.find(l => l.list === from)!;
+    // SortableJS gets its lists in an effect, which can run a moment after the links are there.
+    const { options } = await waitFor(() => {
+        const found = lists.find(l => l.list === from);
+        expect(found).toBeDefined();
+        return found!;
+    });
     options.onStart({ item });
     item.remove();
     target.insertBefore(item, target.children[index] ?? null);

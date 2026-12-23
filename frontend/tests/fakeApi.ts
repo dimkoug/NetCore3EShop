@@ -8,6 +8,16 @@ const products = [
 const categories = [{ id: 1, title: "Clothing", parent: null }, { id: 2, title: "Shoes", parent: 1 }];
 const features = [{ title: "Colour", values: ["Black", "Red"], category: 2 }];
 
+const posts = [
+    { id: 3, title: "Greek coffee in five minutes", excerpt: "Cold water, fine grind…", picture: "/uploaded_files/briki.png", date: "2026-12-20" },
+    { id: 2, title: "How to choose a laptop", excerpt: "Weight, battery and memory.", picture: null, date: "2026-12-01" },
+];
+const events = [
+    { id: 4, title: "Coffee tasting", excerpt: "Three origins.", picture: null, start: "2027-01-05T18:00:00", end: "2027-01-05T20:00:00", location: "Athens store", over: false },
+    { id: 5, title: "Winter fair", excerpt: "It was fun.", picture: null, start: "2026-11-30T10:00:00", end: "2026-12-02T18:00:00", location: null, over: true },
+];
+const releases = [{ id: 6, title: "Athens store opens on Sundays", excerpt: "Longer hours.", picture: null, date: "2026-12-10" }];
+
 type Reply = [status: number, body?: unknown];
 
 /**
@@ -49,6 +59,32 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
     let birthday: string | null = null;
     const account = () => ({ points: 120, credit: 8, referralCode: "FRIEND22", birthday, groups: ["Gold"], email: "ada@example.com", roles: ["Client"] });
 
+    // The way into the account. Its password is Passw0rd!, the code of the authenticator app 123456.
+    let password = "Passw0rd!", twoFactor = false, issued = 0;
+    const tokens = () => ({ accessToken: `renewed-${++issued}`, refreshToken: `renewed-refresh-${issued}`, expiresIn: 3600 });
+    const recoveryCodes = ["AAAA-1111", "BBBB-2222"];
+    function security(call: string, body: any): Reply {
+        const refused = (detail: string): Reply => [400, { status: 400, detail }];
+        if (call === "GET ") return [200, { twoFactor, recoveryCodesLeft: twoFactor ? 2 : 0 }];
+        if (call === "GET /personal-data") return [200, { Email: "ada@example.com" }];
+        if (call === "POST /two-factor" && body.code !== "123456") return refused("This code is not right.");
+        if ((body.currentPassword ?? body.password) !== password) return refused("Incorrect password.");
+        switch (call) {
+            case "PUT /password":
+                if (body.newPassword.length < 10) return [400, { status: 400, errors: { NewPassword: ["The password is too short."] } }];
+                password = body.newPassword;
+                return [200, tokens()];
+            case "POST /email": return body.newEmail === "ada@example.com" ? refused("This is already your email address.") : [204];
+            case "POST /authenticator": return twoFactor ? refused("Two-step sign-in is already on.")
+                : [200, { sharedKey: "abcd efgh", uri: "otpauth://totp/Shop:ada?secret=ABCDEFGH&issuer=Shop&digits=6" }];
+            case "POST /two-factor": twoFactor = true; return [200, { recoveryCodes, ...tokens() }];
+            case "DELETE /two-factor": twoFactor = false; return [200, tokens()];
+            case "POST /recovery-codes": return [200, { recoveryCodes: ["CCCC-3333"] }];
+            case "DELETE ": return [204];
+            default: return [404, { status: 404 }];
+        }
+    }
+
     function answer(method: string, url: URL, body: any, token: string | null): Reply {
         const asked = url.pathname.replace("/api", "");
         const override = overrides[`${method} ${asked}`];
@@ -72,6 +108,24 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
                 departments: [{ id: 1, title: "Clothing", categories: [{ id: 2, title: "Shoes", picture: "/images/demo/shoe.svg" }] }],
                 offers: [], featured: products,
             }];
+        // Lists have the beginning of a text, the page of one item has all of it and all pictures.
+        const list = (items: unknown[]): Reply => [200, { items, totalCount: items.length, page: Number(url.searchParams.get("page") ?? 1), pageSize: 12, totalPages: 1 }];
+        const details = ({ excerpt, picture, ...rest }: { excerpt: string; picture: string | null }): Reply =>
+            [200, { ...rest, text: `All of it.\n${excerpt}`, pictures: picture ? [picture] : [] }];
+        if (path === "/blog/categories") return [200, [{ id: 1, title: "Guides" }, { id: 2, title: "Coffee guides" }]];
+        if (path === "/blog") {
+            const asked = url.searchParams.get("categoryId");
+            if (asked && !["1", "2"].includes(asked)) return [404, { status: 404 }];
+            return list(asked === "2" ? posts.slice(0, 1) : posts);
+        }
+        if (path === "/events") return list(events);
+        if (path === "/press-releases") return list(releases);
+        const [, kind, id] = path.split("/");
+        const found = ({ blog: posts, events, "press-releases": releases } as Record<string, { id: number; excerpt: string; picture: string | null }[]>)[kind!]
+            ?.find(item => String(item.id) === id);
+        if (found) return details(found);
+        if (path === "/offers") return [200, [{ id: 1, title: "Tech weeks", description: "Lower prices on electronics.", end: "2027-01-13T00:00:00" }]];
+        if (path === "/banners") return [200, []];
         if (path === "/categories") {
             const below = (parent: number | null): unknown[] =>
                 categories.filter(c => c.parent === parent).map(({ id, title }) => ({ id, title, children: below(id) }));
@@ -111,6 +165,8 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
             redeemed = method === "PUT";
             return [200, cart(token)];
         }
+        if (path === "/account/security/email/confirm") return body.code === "right" ? [204] : [400, { status: 400, detail: "Invalid token." }];
+        if (path.startsWith("/account/security")) return token ? security(`${method} ${path.replace("/account/security", "")}`, body) : [401];
         if (path === "/account") return token ? [200, account()] : [401];
         if (path === "/account/birthday") {
             birthday = body.birthday;

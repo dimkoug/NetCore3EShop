@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useBlocker, useLocation, useNavigationType, useParams } from "react-router";
-import { ApiError, request, type Options, type Token } from "../api";
+import { ApiError, request, useApi, type Options, type Security, type Token } from "../api";
 import { Page } from "../components/Page";
 import { SignInForm } from "../components/SignInForm";
 import { isOwner, useShop } from "../shop";
@@ -208,10 +208,23 @@ function Menu({ onSignOut }: { onSignOut: () => void }) {
     );
 }
 
+/** Whoever gets into this account has the whole shop. Without an answer there is no hint, and nothing else is missing. */
+function TwoStepHint({ token }: { token: Token }) {
+    const { data } = useApi<Security>("/account/security", token);
+    if (!data || data.twoFactor) return null;
+    return (
+        <Panel className="mb-4">
+            <p>Your password alone opens this area. <TextLink to="/account/security">Turn on two-step sign-in</TextLink> to protect the shop and the data of your customers.</p>
+        </Panel>
+    );
+}
+
 function StartPage() {
+    const { token } = useShop();
     return <>
         <title>Manage Asp Core E-shop</title>
         <PageHeader title="Manage shop" />
+        {token && <TwoStepHint token={token} />}
         <div className="grid items-start gap-4 lg:grid-cols-3">
             {groups.map(({ name, sections }) => (
                 <Panel key={name} title={name}>

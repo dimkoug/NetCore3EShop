@@ -49,8 +49,9 @@ finished both front ends work side by side on one database, and a change to one 
 | API for managing everything, accounts, live orders, emails, pictures | Done |
 | Shop in React with the new look, front page, checkout | Done |
 | Management area in React (`/manage`) | Done |
-| Public pages for blog, events, press releases and offers | Next |
-| Account pages in React, removal of the MVC project | To do |
+| Public pages for blog, events, press releases and offers | Done |
+| Account pages in React | Done |
+| Removal of the MVC project | Next |
 | Merge to `master`, push, rebuild of the user's shop | At the very end, when everything is checked |
 
 New features after that are in `TODO.md`, with a list of what is done, partly done and open.

@@ -13,8 +13,8 @@ One React app for shop and management, with the API as the only backend. Details
 - [x] Management area: frame, sign-in and the ten simple sections
 - [x] Management area: products, category tree, features
 - [x] Management area: orders, offers, customers, live messages
-- [ ] Public pages for blog, events, press releases and offers, with their API
-- [ ] Account pages: password, email, two-step sign-in, personal data
+- [x] Public pages for blog, events, press releases and offers, with their API
+- [x] Account pages: password, email, two-step sign-in, personal data
 - [ ] Remove the MVC shop
 - [ ] Final review, merge to `master`, push, rebuild the shop
 
@@ -30,6 +30,8 @@ One React app for shop and management, with the API as the only backend. Details
 - [ ] Card payments: bank transfer and cash on delivery are only recorded with the order
 - [ ] Set a real mail server in `.env` before opening the shop; until then emails only show at http://localhost:5083
 - [ ] Delete carts of visitors who never came back
+- [ ] Write the privacy policy before opening the shop: `/privacy` only says that there is none yet
+- [ ] The category menu (`CategoryMenuService`) also shows categories that are not published or are deleted
 
 ## After the move to React, in this order
 
@@ -296,9 +298,9 @@ Supported offer types:
 |---|---|---|---|
 | ⬜ | Page builder | Reusable content blocks |  |
 | ⬜ | Landing pages | Campaign-specific pages |  |
-| 🟡 | Blog | Articles, authors and categories | Articles and categories can be managed; no public pages, no authors |
+| 🟡 | Blog | Articles, authors and categories | Articles and categories, with public pages in the React shop; no authors |
 | ✅ | Navigation | Dynamic mega menus | Menu made from the category tree |
-| 🟡 | Banners | Scheduled and personalized banners | By place; not scheduled, not in the React shop yet |
+| 🟡 | Banners | Scheduled and personalized banners | By place, but only "Top" is shown, on the front page; not scheduled |
 | ⬜ | SEO | Metadata, canonical URLs, redirects, structured data |  |
 | ⬜ | Sitemap | Automatic XML sitemap generation |  |
 | ⬜ | Email marketing | Campaigns and automated sequences |  |

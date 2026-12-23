@@ -3,7 +3,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import { ApiError, emptyCart, request, useApi, type Account, type Cart, type Category, type Choices, type Token } from "./api";
 
 interface Session { email: string; roles: string[]; accessToken: string; refreshToken: string; expiresAt: number }
-interface Tokens { accessToken: string; refreshToken: string; expiresIn: number }
+export interface Tokens { accessToken: string; refreshToken: string; expiresIn: number }
 interface Notice { kind: "status" | "alert"; text: string; toCart?: boolean }
 
 const cartKey = "cart";
@@ -93,13 +93,26 @@ function useShopState() {
         setSession(null);
     }, []);
 
+    /** After a change that ended all sign-ins, this one included, and answered with new tokens for it. */
+    const renewSession = useCallback((tokens: Tokens) => {
+        if (!session) return;
+        const next = sessionWith(session, tokens);
+        store(next);
+        setSession(next);
+    }, [session]);
+
+    /** For an account that no longer exists: its cart went with it. */
+    const forget = useCallback(() => {
+        localStorage.removeItem(cartKey);
+        expire();
+    }, [expire]);
+
     /** The cart stays with the account; the next visitor of this browser starts with a new one. */
     const signOut = useCallback(() => {
         // Makes copies of the tokens useless. This browser forgets them at once, also when the server cannot be reached.
         if (token) request("/auth/logout", { method: "POST", token }).catch(() => {});
-        localStorage.removeItem(cartKey);
-        expire();
-    }, [expire, token]);
+        forget();
+    }, [forget, token]);
 
     // Header, menu, footer and the paths to products all need the same tree.
     const { data, error, retry } = useApi<Category[]>("/categories");
@@ -107,9 +120,9 @@ function useShopState() {
 
     return useMemo(
         () => ({
-            categories, cart, session, token, notice, setNotice, addToCart, remove, choose, enterCode, removeCode, redeem, reloadCart, signIn, expire, signOut,
+            categories, cart, session, token, notice, setNotice, addToCart, remove, choose, enterCode, removeCode, redeem, reloadCart, signIn, renewSession, expire, forget, signOut,
         }),
-        [categories, cart, session, token, notice, addToCart, remove, choose, enterCode, removeCode, redeem, reloadCart, signIn, expire, signOut]);
+        [categories, cart, session, token, notice, addToCart, remove, choose, enterCode, removeCode, redeem, reloadCart, signIn, renewSession, expire, forget, signOut]);
 }
 
 const sessionWith = ({ email, roles }: Pick<Session, "email" | "roles">, { accessToken, refreshToken, expiresIn }: Tokens): Session =>
