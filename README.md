@@ -20,7 +20,7 @@ docker compose up -d --build
 | Emails that the shops send | http://localhost:5083 |
 | PostgreSQL through PgBouncer | localhost:6432 |
 
-Sign in to the MVC shop with the owner account from `.env` to manage the shop. While the management area is open, a
+Sign in with the owner account from `.env` to manage the shop, in the MVC shop or at `/manage` of the React shop. While the management area is open, a
 message appears the moment a customer places an order in either shop. Visitors who register become clients; owner accounts
 are only created by the migrator.
 
@@ -136,7 +136,7 @@ an owner.
 | `/api/tags` | Read, and for owners create, change and delete |
 | SignalR hub `/api/hubs/orders` | For owners: `OrderPlaced` `{"orderId", "customerName", "total"}` for every new order. A WebSocket takes the token as `?access_token=`; the connection closes when the token expires |
 | `GET /images/...`, `GET /uploaded_files/...` | Pictures and documents, without a token |
-| `GET`, `POST /api/manage/{section}`, `GET`, `PUT`, `DELETE /api/manage/{section}/{id}` | What the management area of the MVC shop edits, 50 per page (`?page=`; `?q=` searches products and orders). Sections such as `products`, `shop-categories` or `blog-posts`; further actions are next to them in `Controllers/Manage`. Customers can only be read and changed. |
+| `GET`, `POST /api/manage/{section}`, `GET`, `PUT`, `DELETE /api/manage/{section}/{id}` | What the management area of the MVC shop edits, 50 per page (`?page=`; `?q=` searches products, orders and customers). Sections such as `products`, `shop-categories` or `blog-posts`; further actions are next to them in `Controllers/Manage`. Customers can only be read and changed. `offers/templates` has the ready-made offers |
 | `POST /api/manage/uploads` (form field `file`) | A picture (JPG, PNG, GIF, WebP, AVIF, at most 10 MB) for those items; answers with its `name` and `url`. In a picture field null keeps the stored one and an empty text takes it away |
 
 Cart requests need no token, but with one they include the offers for that customer. Send the token as `Authorization: Bearer <accessToken>`. Refused requests answer with "problem details"; the text in

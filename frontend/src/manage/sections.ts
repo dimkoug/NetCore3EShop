@@ -1,6 +1,7 @@
 // What can be managed: the menu, lists and forms are all made from these descriptions.
 import { money } from "../api";
-import type { Field, Values } from "./fields";
+import { deliveries, payments } from "../components/CartOptions";
+import type { Choice, Field, Values } from "./fields";
 
 export interface Section {
     /** Part of the address, here and in the API. */
@@ -8,12 +9,15 @@ export interface Section {
     title: string;
     singular: string;
     group: "Sales" | "Catalogue" | "Content";
-    /** The first one names the item and leads to its form. */
-    columns: { name: string; label: string }[];
+    /** The first one names the item and leads to its form. `kind` is for what the form does not have, `text` for what is put together. */
+    columns: { name: string; label: string; kind?: Field["kind"]; text?: (item: Values) => string }[];
     fields: Field[];
     /** Values of something new, where they are not empty. */
-    defaults?: Values;
-    search?: boolean;
+    defaults?: Values | (() => Values);
+    /** False where the API only lets owners read and change: nothing can be added or deleted. */
+    canAdd?: boolean;
+    /** What the search looks at, for lists that have one. */
+    search?: string;
 }
 
 const title: Field = { name: "title", label: "Title", kind: "text", required: true };
@@ -28,9 +32,149 @@ const titleColumn = { name: "title", label: "Title" };
 
 const order: Field = { name: "order", label: "Order", kind: "number", required: true, help: "Lower numbers come first." };
 
+const choices = (texts: Record<string, string>): Choice[] => Object.entries(texts).map(([value, label]) => ({ value, label }));
+
+// The names and texts of an offer are those of OfferModel and OfferText in the application layer.
+const activations: Record<string, string> = {
+    Automatic: "Automatically", CouponCode: "With a coupon code", Voucher: "With a single-use voucher", AssignedCustomer: "For selected customers",
+    Points: "By paying with points", PaymentMethod: "By choosing a payment method",
+};
+const when = (name: string, ...values: string[]) => (item: Values) => values.includes(String(item[name]));
+const hasSteps = when("type", "ItemDiscount", "Basket");
+const inPart = (part: Field["part"], ...fields: Field[]) => fields.map((field): Field => ({ ...field, part }));
+const scope = (prefix: "required" | "rewarded", showWhen: Field["showWhen"]): Field[] => [
+    { name: `${prefix}Products`, label: "Products", kind: "picker", source: "products", multiple: true, showWhen },
+    { name: `${prefix}Categories`, label: "Categories", kind: "select", options: "shop-categories", multiple: true, showWhen },
+    { name: `${prefix}Brands`, label: "Brands", kind: "select", options: "brands", multiple: true, showWhen },
+    { name: `${prefix}Tags`, label: "Tags", kind: "select", options: "tags", multiple: true, showWhen },
+];
+
+const offerFields: Field[] = [
+    title, description,
+    { name: "startDate", label: "Starts at", kind: "datetime", required: true }, { name: "endDate", label: "Ends at", kind: "datetime", required: true },
+    ...inPart({ title: "What it gives" },
+        {
+            name: "type", label: "Type", kind: "select", required: true,
+            options: [
+                ...choices({
+                    ItemDiscount: "Discount on products", BuyXGetY: "Buy some, get some free or cheaper", Bundle: "Bundle: a discount when bought together",
+                    CrossSell: "Buy one thing, get others cheaper", Gift: "Free gift", MixAndMatch: "Mix and match: any few for one price",
+                    Basket: "Discount on the whole cart", Cashback: "Cashback: credit for a later order", Delivery: "Cheaper or free delivery",
+                    Referral: "Reward for bringing in a new customer",
+                }),
+                // The prices themselves have no form yet.
+                { value: "SpecialPrices", label: "Special price per product", kept: true },
+            ],
+        },
+        {
+            name: "discount", label: "Discount", kind: "select", required: true, options: choices({ Percentage: "Percentage off", Amount: "Amount off", FixedPrice: "New price" }),
+            showWhen: when("type", "ItemDiscount", "Bundle", "CrossSell", "Basket", "Cashback", "Delivery"),
+        },
+        {
+            name: "value", label: "Percentage or amount", kind: "money", empty: 0, help: "100 percent means free.",
+            showWhen: when("type", "ItemDiscount", "BuyXGetY", "Bundle", "CrossSell", "MixAndMatch", "Basket", "Cashback", "Delivery", "Referral"),
+            requiredWhen: item => !(hasSteps(item) && item.tiers),
+        },
+        {
+            name: "tiers", label: "Steps", kind: "text", showWhen: hasSteps,
+            help: "Instead of one percentage or amount: from which number of products, or from which spend for the whole cart. Example: 3: 5, 5: 10",
+        },
+        { name: "buyQuantity", label: "Products to buy", kind: "number", required: true, showWhen: when("type", "BuyXGetY", "MixAndMatch") },
+        { name: "getQuantity", label: "Products that get the discount", kind: "number", required: true, showWhen: when("type", "BuyXGetY") },
+        {
+            name: "oncePerOrder", label: "Only once per order", kind: "checkbox", showWhen: when("type", "BuyXGetY", "Bundle", "CrossSell", "Gift", "MixAndMatch"),
+        },
+        { name: "delivery", label: "Way of delivery", kind: "select", none: "Any", options: choices(deliveries), showWhen: when("type", "Delivery") }),
+    ...inPart({ title: "What has to be bought", help: "For a bundle, one product of every entry is needed. Otherwise any one of them is enough." },
+        ...scope("required", when("type", "Bundle", "CrossSell", "Gift"))),
+    ...inPart({ title: "What gets the discount, or the gift", help: "Leave everything open for all products. A gift has to be a product." },
+        ...scope("rewarded", when("type", "ItemDiscount", "BuyXGetY", "CrossSell", "Gift", "MixAndMatch"))),
+    ...inPart({ title: "Conditions" },
+        { name: "minQuantity", label: "Minimum number of products", kind: "number", empty: 0 },
+        { name: "minSpend", label: "Minimum spend", kind: "money", empty: 0 },
+        {
+            name: "audience", label: "For", kind: "select", required: true,
+            options: choices({
+                Everyone: "Everyone", FirstOrder: "Customers without an order", ReturningCustomer: "Customers who ordered before", CustomerGroup: "A customer group",
+                Birthday: "Customers in the week of their birthday", AbandonedCart: "Visitors who come back to an abandoned cart",
+            }),
+        },
+        {
+            name: "group", label: "Customer group", kind: "text", required: true, showWhen: when("audience", "CustomerGroup"),
+            help: "The name of the group, as you gave it to customers under Customers.",
+        },
+        { name: "idleHours", label: "Hours without a change", kind: "number", required: true, showWhen: when("audience", "AbandonedCart") }),
+    ...inPart({ title: "Activation" },
+        { name: "activation", label: "Activated", kind: "select", required: true, options: choices(activations) },
+        { name: "code", label: "Coupon code", kind: "text", required: true, showWhen: when("activation", "CouponCode") },
+        {
+            name: "customerIds", label: "Customers", kind: "picker", source: "customers", multiple: true, showWhen: when("activation", "AssignedCustomer"),
+        },
+        { name: "pointsCost", label: "Points it costs", kind: "number", required: true, showWhen: when("activation", "Points") },
+        { name: "payment", label: "Payment method", kind: "select", required: true, options: choices(payments), showWhen: when("activation", "PaymentMethod") },
+        { name: "usesPerCustomer", label: "Uses per customer", kind: "number", help: "Leave empty for no limit." },
+        { name: "maxUses", label: "Uses in total", kind: "number", help: "Leave empty for no limit." }),
+    ...visibility,
+];
+
+/** Midnight of a day, as the inputs write it. */
+const midnight = (year: number, month: number, day: number) => new Date(Date.UTC(year, month, day)).toISOString().slice(0, 19);
+
 export const sections: Section[] = [
     {
-        path: "products", title: "Products", singular: "product", group: "Catalogue", search: true,
+        path: "orders", title: "Orders", singular: "order", group: "Sales", search: "name, email or number",
+        columns: [
+            { name: "id", label: "Order", text: item => `Order ${item.id}` }, { name: "orderPlaced", label: "Placed at (UTC)" },
+            { name: "lastName", label: "Customer", text: item => `${item.firstName} ${item.lastName}` }, { name: "orderTotal", label: "Total" },
+        ],
+        fields: [
+            { name: "firstName", label: "First name", kind: "text", required: true }, { name: "lastName", label: "Last name", kind: "text", required: true },
+            { name: "addressLine1", label: "Address", kind: "text", required: true }, { name: "addressLine2", label: "Address line 2", kind: "text" },
+            { name: "zipCode", label: "Zip code", kind: "text", required: true }, { name: "city", label: "City", kind: "text", required: true },
+            { name: "state", label: "State", kind: "text" }, { name: "country", label: "Country", kind: "text", required: true },
+            { name: "email", label: "Email", kind: "text", required: true }, { name: "phoneNumber", label: "Phone number", kind: "text" },
+            {
+                name: "orderTotal", label: "Total", kind: "money", required: true,
+                help: "If the order has products, the total follows from them and cannot be changed.",
+            },
+            { name: "orderPlaced", label: "Placed at (UTC)", kind: "datetime", required: true },
+        ],
+        defaults: () => ({ orderPlaced: new Date().toISOString().slice(0, 19) }),
+    },
+    {
+        path: "customers", title: "Customers", singular: "customer", group: "Sales", search: "email", canAdd: false,
+        columns: [
+            { name: "email", label: "Email" }, { name: "groups", label: "Groups" }, { name: "orderCount", label: "Orders", kind: "number" },
+            { name: "points", label: "Points", kind: "number" }, { name: "credit", label: "Credit", kind: "money" },
+        ],
+        fields: [
+            {
+                name: "groups", label: "Groups, separated by commas", kind: "text", help: "For example Gold, B2B. Offers can be limited to a group.",
+            },
+            { name: "birthday", label: "Birthday", kind: "date" },
+            { name: "pointsChange", label: "Add points (or take them with a minus)", kind: "number", empty: 0 },
+            { name: "creditChange", label: "Add credit (or take it with a minus)", kind: "money", empty: 0, negative: true },
+        ],
+    },
+    {
+        path: "offers", title: "Offers", singular: "offer", group: "Sales",
+        columns: [
+            titleColumn, { name: "summary", label: "Offer" },
+            { name: "activation", label: "Activated", text: item => `${activations[String(item.activation)]}${item.code ? `: ${item.code}` : ""}` },
+            { name: "startDate", label: "Starts at" }, { name: "endDate", label: "Ends at" },
+        ],
+        fields: offerFields,
+        // Dates are meant in the time zone of the shop, so they are only ever handled as they are written.
+        defaults: () => {
+            const today = new Date(), day = [today.getMonth(), today.getDate()] as const;
+            return {
+                type: "ItemDiscount", discount: "Percentage", audience: "Everyone", activation: "Automatic",
+                startDate: midnight(today.getFullYear(), ...day), endDate: midnight(today.getFullYear(), day[0] + 1, day[1]),
+            };
+        },
+    },
+    {
+        path: "products", title: "Products", singular: "product", group: "Catalogue", search: "title",
         columns: [titleColumn, { name: "brandTitle", label: "Brand" }, { name: "price", label: "Price" }, { name: "parentTitle", label: "Goes well with" }],
         fields: [
             title, { name: "brandId", label: "Brand", kind: "select", options: "brands", required: true },
@@ -137,14 +281,22 @@ export const groups = (["Sales", "Catalogue", "Content"] as const)
     .map(name => ({ name, sections: sections.filter(s => s.group === name) }))
     .filter(g => g.sections.length > 0);
 
-const dateAndTime = new Intl.DateTimeFormat("en-IE", { dateStyle: "medium", timeStyle: "short" });
+const dateAndTime = new Intl.DateTimeFormat("en-IE", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+/** A time as the API wrote it, not moved to the time zone of the browser. Its label says which one is meant. */
+export const timeText = (time: string) => dateAndTime.format(new Date(time.replace(/Z?$/, "Z")));
+
+/** How a value of an item is shown. */
+export const kindOf = (section: Section, name: string) =>
+    section.columns.find(c => c.name === name)?.kind ?? section.fields.find(f => f.name === name)?.kind;
 
 /** A value of an item as text for people. */
 export function textOf(section: Section, name: string, item: Values) {
-    const field = section.fields.find(f => f.name === name), value = item[name];
+    const field = section.fields.find(f => f.name === name), value = item[name], kind = kindOf(section, name);
+    const text = section.columns.find(c => c.name === name)?.text;
+    if (text) return text(item);
     if (value === null || value === undefined || value === "") return "";
-    if (field?.kind === "money") return money(Number(value));
-    if (field?.kind === "datetime") return dateAndTime.format(new Date(String(value)));
+    if (kind === "money") return money(Number(value));
+    if (kind === "datetime") return timeText(String(value));
     if (field?.kind === "select" && typeof field.options !== "string") return field.options.find(o => o.value === value)?.label ?? String(value);
     return String(value);
 }

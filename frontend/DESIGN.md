@@ -61,6 +61,8 @@ navy header. **Yellow leads the eye once per view, red means cheaper, blue can b
 - Below that: a bar in `header` with the name and a button "Menu" that opens the same list under the bar, like `CategoryMenu`.
 - Lists: `PageHeader` with the main action, then one panel with search, `Table` and `Pager`. Forms: at most 48rem wide, two
   columns where the form has 36rem, long texts across both, buttons below at the left with the main one first. No yellow.
+- A new order is announced in a white box above the page, at the bottom right, on a small screen across the bottom. It stays until
+  it is closed or the order is opened.
 
 ## Avoid
 

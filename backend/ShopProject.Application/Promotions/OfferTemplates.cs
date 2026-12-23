@@ -74,12 +74,28 @@ public static class OfferTemplates
         [
             T("Automatic", "Applied to every cart by itself", "Type=Basket Value=10 Activation=Automatic"),
             T("Coupon code", "Customers enter WELCOME10", "Type=Basket Value=10 Activation=CouponCode Code=WELCOME10"),
-            T("Unique voucher", "Single-use generated codes", "Type=Basket Value=10 Activation=Voucher", "Save the offer, then generate the codes on its details page."),
+            T("Unique voucher", "Single-use generated codes", "Type=Basket Value=10 Activation=Voucher", "Save the offer, then open it to generate the codes."),
             T("Customer assignment", "Assigned to specific accounts", "Type=Basket Value=10 Activation=AssignedCustomer", "Choose the customers."),
             T("Loyalty points", "€20 off for 500 points", "Type=Basket Discount=Amount Value=20 Activation=Points PointsCost=500"),
             T("Payment method", "2% off when paying by bank transfer", "Type=Basket Value=2 Activation=PaymentMethod Payment=BankTransfer")
         ])
     ];
+
+    /// <summary>The values of the form by the name of the field, with those that every template has.</summary>
+    /// <param name="now">In the time zone of the shop, like the dates of an offer.</param>
+    public static Dictionary<string, string> Values(OfferTemplate template, DateTime now)
+    {
+        var values = new Dictionary<string, string>(template.Fields)
+        {
+            ["Title"] = template.Title, ["Description"] = template.Example, ["Published"] = "true"
+        };
+        if (values.Remove("Hours", out var hours))
+        {
+            values["StartDate"] = now.ToString("yyyy-MM-ddTHH:mm");
+            values["EndDate"] = now.AddHours(int.Parse(hours)).ToString("yyyy-MM-ddTHH:mm");
+        }
+        return values;
+    }
 
     private static OfferTemplate T(string title, string example, string fields, string? toDo = null) =>
         new(title, example, fields.Split(' ').Select(f => f.Split('=')).ToDictionary(f => f[0], f => f[1]), toDo);

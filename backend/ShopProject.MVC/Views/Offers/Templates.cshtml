@@ -6,19 +6,9 @@
     ViewData["Title"] = "Ready-made offers";
     var now = Settings.LocalNow(Clock);
 
-    Dictionary<string, string> Values(OfferTemplate template)
-    {
-        var values = new Dictionary<string, string>(template.Fields)
-        {
-            ["Title"] = template.Title, ["Description"] = template.Example, ["Published"] = "true", ["template"] = template.Title
-        };
-        if (values.Remove("Hours", out var hours))
-        {
-            values["StartDate"] = now.ToString("yyyy-MM-ddTHH:mm");
-            values["EndDate"] = now.AddHours(int.Parse(hours)).ToString("yyyy-MM-ddTHH:mm");
-        }
-        return values;
-    }
+    // The name of the template tells the form what the owner still has to do.
+    Dictionary<string, string> Values(OfferTemplate template) =>
+        new(OfferTemplates.Values(template, now)) { ["template"] = template.Title };
 }
 
 <p>Choose one to open a form that is already filled in. Any kind of offer can be combined with any way to activate it.</p>

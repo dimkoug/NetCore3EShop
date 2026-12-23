@@ -44,7 +44,7 @@ public class ManageApiTests(ShopFixture shop)
     [
         (HttpMethod.Get, "brands/options"), (HttpMethod.Get, "shop-categories/options"), (HttpMethod.Get, "shop-categories/tree"),
         (HttpMethod.Post, "shop-categories/1/move"), (HttpMethod.Get, "products/options"), (HttpMethod.Post, "products/1/attributes"),
-        (HttpMethod.Delete, "products/1/attributes/1"), (HttpMethod.Get, "offers/1/vouchers"), (HttpMethod.Post, "offers/1/vouchers"),
+        (HttpMethod.Delete, "products/1/attributes/1"), (HttpMethod.Get, "offers/templates"), (HttpMethod.Get, "offers/1/vouchers"), (HttpMethod.Post, "offers/1/vouchers"),
         (HttpMethod.Get, "customers"), (HttpMethod.Get, "customers/1"), (HttpMethod.Put, "customers/1"),
         (HttpMethod.Get, "customers/options"), (HttpMethod.Post, "uploads")
     ]);
@@ -376,6 +376,33 @@ public class ManageApiTests(ShopFixture shop)
             await owner.PostAsJsonAsync("/api/manage/products/999999/attributes", new { featureAttributeId = red }));
         await AssertStatusAsync(HttpStatusCode.NotFound, await owner.DeleteAsync($"/api/manage/products/999999/attributes/{red}"));
         await owner.DeleteAsync($"/api/manage/products/{product}");
+    }
+
+    [Fact]
+    public async Task Ready_made_offers_fill_in_the_fields_of_an_offer()
+    {
+        var owner = await OwnerAsync();
+
+        var templates = (await GetAsync(owner, "offers/templates")).EnumerateArray()
+            .SelectMany(g => g.GetProperty("templates").EnumerateArray()).ToDictionary(t => t.GetProperty("title").GetString()!);
+
+        Assert.Equal(45, templates.Count);
+        // Every name is that of a field of an offer, so that none is lost on the way to the form.
+        var offer = (await GetAsync(owner, "offers")).GetProperty("items")[0];
+        Assert.All(templates.Values.SelectMany(t => t.GetProperty("values").EnumerateObject()), v => Assert.True(offer.TryGetProperty(v.Name, out _), v.Name));
+        var brand = templates["Brand discount"];
+        Assert.Equal("Choose the brands.", brand.GetProperty("toDo").GetString());
+        Assert.Equal("10% off all products of a brand", brand.GetProperty("example").GetString());
+        Assert.Equal(("Brand discount", "10% off all products of a brand", "true", "ItemDiscount", "10"), (Value(brand, "title"),
+            Value(brand, "description"), Value(brand, "published"), Value(brand, "type"), Value(brand, "value")));
+
+        // Starts now in the time zone of the shop, whatever that of the server or the browser is.
+        var (start, end) = (DateTime.Parse(Value(templates["Flash sale"], "startDate")), DateTime.Parse(Value(templates["Flash sale"], "endDate")));
+        Assert.Equal(TimeSpan.FromHours(24), end - start);
+        var now = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Europe/Athens"));
+        Assert.InRange(start, now.AddMinutes(-2), now);
+
+        static string Value(JsonElement template, string name) => template.GetProperty("values").GetProperty(name).GetString()!;
     }
 
     [Fact]

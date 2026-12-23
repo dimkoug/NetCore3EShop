@@ -1,8 +1,8 @@
 import { vi } from "vitest";
 import { fakeApi } from "./fakeApi";
+import { sales, salesAnswer, type Item } from "./fakeSales";
 
 type Reply = [status: number, body?: unknown];
-type Item = Record<string, unknown> & { id: number };
 interface Node { id: number; title: string; published: boolean; deleted: boolean; children: Node[] }
 
 const pageSize = 50;
@@ -33,7 +33,9 @@ export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = fal
     const shopFetch = globalThis.fetch;
 
     const text = "Some text";
+    const vouchers = [{ code: "USED1", usedAt: "2026-12-21T09:05:00Z" }, { code: "FREE1", usedAt: null }] as { code: string; usedAt: string | null }[];
     const stored: Record<string, Item[]> = {
+        ...sales(),
         brands: named(120, "Brand"),
         tags: named(3, "Tag"),
         "event-locations": named(2, "Hall"),
@@ -68,6 +70,10 @@ export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = fal
     function answer(method: string, url: URL, body: any): Reply {
         const [section = "", id, ...rest] = url.pathname.replace("/api/manage/", "").split("/");
         if (section === "uploads") return [200, { name: "stored.png", url: "/uploaded_files/stored.png" }];
+        if (["orders", "customers", "offers"].includes(section)) {
+            const reply = salesAnswer(stored, vouchers, method, [section, id!, ...rest], url, body);
+            if (reply) return reply;
+        }
         const items = stored[section];
         if (section === "shop-categories" && id === "tree") return [200, tree];
         if (section === "shop-categories" && id === "options")
@@ -139,7 +145,7 @@ export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = fal
     });
 
     return {
-        requests, stored, shop, tree,
+        requests, stored, vouchers, shop, tree,
         calls: () => requests.map(r => r.call),
         /** What was sent, for example by "PUT /api/manage/brands/1". */
         sent: (call: string) => requests.filter(r => r.call === call).map(r => r.body),

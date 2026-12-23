@@ -48,8 +48,8 @@ finished both front ends work side by side on one database, and a change to one 
 |---|---|
 | API for managing everything, accounts, live orders, emails, pictures | Done |
 | Shop in React with the new look, front page, checkout | Done |
-| Management area in React (`/manage`) | Frame, simple sections and catalogue done; next sales |
-| Public pages for blog, events, press releases and offers | To do |
+| Management area in React (`/manage`) | Done |
+| Public pages for blog, events, press releases and offers | Next |
 | Account pages in React, removal of the MVC project | To do |
 | Merge to `master`, push, rebuild of the user's shop | At the very end, when everything is checked |
 

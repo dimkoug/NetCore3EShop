@@ -12,7 +12,7 @@ One React app for shop and management, with the API as the only backend. Details
 - [x] New look with Tailwind CSS, front page
 - [x] Management area: frame, sign-in and the ten simple sections
 - [x] Management area: products, category tree, features
-- [ ] Management area: orders, offers, customers, live messages
+- [x] Management area: orders, offers, customers, live messages
 - [ ] Public pages for blog, events, press releases and offers, with their API
 - [ ] Account pages: password, email, two-step sign-in, personal data
 - [ ] Remove the MVC shop

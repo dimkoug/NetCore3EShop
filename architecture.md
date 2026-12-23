@@ -359,13 +359,19 @@ section: its columns, fields and place in the menu. `ListPage` and `FormPage` ma
 - **Leaving a changed form** asks first, also for the back button. That needs a router that knows its routes (`routes.tsx`).
 - **Pictures** are uploaded as soon as they are chosen; the form then saves their names. A picture whose form is never saved
   stays in the volume.
-
 - **Category tree** (`CategoryTree`, SortableJS): SortableJS moves elements that belong to React. So after a drop the element is put
   back first, and then React moves it by changing the tree. A refused move restores the tree from before.
 - **Pictures and features of a product** (`ProductExtras`) are saved at once and load the product on their own, so that the form
   above keeps what was typed.
 
-Still to come here: orders, offers and customers. Until then owners manage those in the MVC shop.
+- **Offers:** `showWhen` of a field says for which type, audience or activation it is there. Hidden fields are not sent. The
+  ready-made offers come from the API (`OfferTemplates`), because it knows the time of the shop. They are links that fill in the form.
+- **Times** are shown as the API wrote them, never moved to the time zone of the browser: offers are meant in that of the
+  shop, orders and vouchers in UTC.
+- **Customers** can only be read and changed (`canAdd: false`). Points and credit are entered as a change, not as a new balance.
+- **Live orders** (`LiveOrders`) keep one connection for the whole area and connect again after every end, at the latest after
+  30 seconds, with a renewed token if needed. A refused sign-in opens the same dialog as any other request. The numbers
+  of announced orders are remembered, so none is announced twice.
 
 ## MVC front end
 

@@ -2,15 +2,27 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "../api";
 import { messageOf } from "../shop";
 import { Button } from "../ui/Button";
-import { Choice, Field as Input } from "../ui/Field";
+import { Choice as Box, Field as Input } from "../ui/Field";
 import { pictureAddress, useManage, useManageApi, type Option, type Upload } from "./manageApi";
 
 export type Values = Record<string, unknown>;
 
-/** One field of a form. `options` is a list, or the section whose items can be chosen, with `lowest` only categories for products. */
-export type Field = { name: string; label: string; help?: string; required?: boolean; showWhen?: (values: Values) => boolean } & (
-    | { kind: "text" | "textarea" | "number" | "money" | "checkbox" | "datetime" | "picture" | "pictures" }
-    | { kind: "select"; options: string | { value: string; label: string }[]; multiple?: boolean; lowest?: boolean }
+/** A choice with `kept` stays where it is already chosen, but cannot be chosen anew. */
+export interface Choice { value: string; label: string; kept?: boolean }
+
+/**
+ * One field of a form. `requiredWhen` is for fields that are only required together with others. `part` puts fields that follow
+ * each other under one title. For numbers, `empty` is what an empty field means, and `negative` allows amounts below 0. For
+ * lists, `options` are the choices, or the section whose items can be chosen, with `lowest` only categories for products;
+ * `none` is the name of no choice.
+ */
+export type Field = {
+    name: string; label: string; help?: string; required?: boolean; part?: { title: string; help?: string };
+    showWhen?: (values: Values) => boolean; requiredWhen?: (values: Values) => boolean;
+} & (
+    | { kind: "text" | "textarea" | "checkbox" | "date" | "datetime" | "picture" | "pictures" }
+    | { kind: "number" | "money"; empty?: number; negative?: boolean }
+    | { kind: "select"; options: string | Choice[]; multiple?: boolean; lowest?: boolean; none?: string }
     | { kind: "picker"; source: "products" | "customers"; multiple?: boolean });
 
 const isMany = (field: Field) => field.kind === "pictures" || ("multiple" in field && field.multiple === true);
@@ -20,7 +32,7 @@ export const emptyValue = (field: Field) => field.kind === "checkbox" ? false : 
 
 /** The value for the API. While somebody types, numbers are texts, or "1." could not become "1.5". */
 export function valueToSend(field: Field, value: unknown) {
-    if (field.kind === "number" || field.kind === "money") return value === "" || value === null ? null : Number(value);
+    if (field.kind === "number" || field.kind === "money") return value === "" || value === null ? field.empty ?? null : Number(value);
     return value === "" && !field.required ? null : value;
 }
 
@@ -51,15 +63,17 @@ export function FieldInput(props: InputProps) {
             return <Input {...text} as="textarea" value={String(value ?? "")} onChange={e => onChange(e.target.value)} />;
         case "number":
         case "money":
-            return <Input {...text} type="number" step={field.kind === "money" ? 0.01 : 1} min={field.kind === "money" ? 0 : undefined} value={String(value ?? "")} onChange={e => onChange(e.target.value)} />;
+            return <Input {...text} type="number" step={field.kind === "money" ? 0.01 : 1} min={field.kind === "money" && !field.negative ? 0 : undefined} value={String(value ?? "")} onChange={e => onChange(e.target.value)} />;
+        case "date":
+            return <Input {...text} type="date" value={String(value ?? "")} onChange={e => onChange(e.target.value)} />;
         case "datetime":
             // The input knows no seconds. A stored time keeps them until it is changed.
             return <Input {...text} type="datetime-local" value={String(value ?? "").slice(0, 16)} onChange={e => onChange(e.target.value && `${e.target.value}:00`)} />;
         case "checkbox":
-            return <Choice type="checkbox" name={field.name} help={field.help} error={error} checked={value === true} onChange={e => onChange(e.target.checked)}>{field.label}</Choice>;
+            return <Box type="checkbox" name={field.name} help={field.help} error={error} checked={value === true} onChange={e => onChange(e.target.checked)}>{field.label}</Box>;
         case "select":
             if (typeof field.options === "string") return <OptionsOfSection {...props} section={field.options} without={self?.section === field.options ? self.id : undefined} />;
-            return <Select {...props} options={field.options.map(o => ({ id: o.value, title: o.label }))} />;
+            return <FixedOptions {...props} choices={field.options} />;
         case "picker":
             return <Picker {...props} source={field.source} />;
         case "picture":
@@ -70,6 +84,11 @@ export function FieldInput(props: InputProps) {
 }
 
 type Choices = { id: string | number; title: string }[];
+
+function FixedOptions({ choices, ...props }: InputProps & { choices: Choice[] }) {
+    const [atStart] = useState(props.value);
+    return <Select {...props} options={choices.filter(c => !c.kept || c.value === atStart).map(c => ({ id: c.value, title: c.label }))} />;
+}
 
 function OptionsOfSection({ section, without, ...props }: InputProps & { section: string; without?: number }) {
     const { data, error, retry } = useManageApi<Option[]>(`/${section}/options`);
@@ -92,7 +111,7 @@ function Select({ field, value, error, onChange, options }: InputProps & { optio
     return (
         <Input as="select" label={field.label} name={field.name} help={field.help} error={error} optional={!field.required} value={chosen ?? ""}
             onChange={e => onChange(e.target.value === "" ? null : typeof options![0]!.id === "number" ? Number(e.target.value) : e.target.value)}>
-            <option value="">{field.required ? "Choose…" : "None"}</option>
+            <option value="">{field.required ? "Choose…" : "none" in field && field.none || "None"}</option>
             {chosen !== null && !options?.some(o => o.id === chosen) && <option value={chosen}>{options ? `Number ${chosen}` : "Loading…"}</option>}
             {options?.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
         </Input>
@@ -106,8 +125,8 @@ function Checkboxes({ field, value, error, onChange, options }: Omit<InputProps,
             <div className="max-h-56 overflow-y-auto rounded-md border border-control px-3 py-1">
                 {options?.length === 0 && <p className="py-1.5 text-muted">There is nothing to choose yet.</p>}
                 {options?.map(({ id, title }) => (
-                    <Choice key={id} type="checkbox" checked={value.includes(id)}
-                        onChange={e => onChange(e.target.checked ? [...value, id] : value.filter(v => v !== id))}><span className="wrap-anywhere">{title}</span></Choice>
+                    <Box key={id} type="checkbox" checked={value.includes(id)}
+                        onChange={e => onChange(e.target.checked ? [...value, id] : value.filter(v => v !== id))}><span className="wrap-anywhere">{title}</span></Box>
                 ))}
             </div>
         </Group>

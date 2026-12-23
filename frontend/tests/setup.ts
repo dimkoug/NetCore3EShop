@@ -1,6 +1,10 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+import { hub } from "./fakeHub";
+
+// The management area listens for orders on all its pages, and jsdom has nothing to connect to.
+vi.mock("@microsoft/signalr", () => import("./fakeHub"));
 
 // Like Chrome, which returns a promise. React must not take it for the clean-up of an effect.
 window.scrollTo = (() => Promise.resolve()) as unknown as typeof window.scrollTo;
@@ -33,4 +37,5 @@ afterEach(() => {
     localStorage.clear();
     sessionStorage.clear();
     vi.unstubAllGlobals();
+    hub.reset();
 });

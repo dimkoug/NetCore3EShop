@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
+import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode, type SubmitEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "../api";
 import { messageOf } from "../shop";
@@ -7,26 +7,34 @@ import { FormError } from "../ui/Field";
 import { PageHeader } from "../ui/PageHeader";
 import { Panel } from "../ui/Panel";
 import { DeleteDialog } from "./DeleteDialog";
-import { emptyValue, FieldInput, valueFromAddress, valueToSend, type Values } from "./fields";
+import { emptyValue, FieldInput, valueFromAddress, valueToSend, type Field, type Values } from "./fields";
 import { NotLoaded } from "./ListPage";
 import { useManage, useManageApi, type Item } from "./manageApi";
 import { nameOf, type Section } from "./sections";
 
+/** Above a form, without the item for something new. */
+export type Intro = ComponentType<{ item?: Item }>;
+/** Below the form of an item that is already saved. */
+export type Extras = ComponentType<{ id: number; item: Item }>;
+
 /** Something new. The address can fill in fields: `?title=Fair`. */
-export function NewPage({ section }: { section: Section }) {
+export function NewPage({ section, Intro }: { section: Section; Intro?: Intro }) {
     const [params] = useSearchParams();
-    const [start] = useState(() => Object.fromEntries(section.fields.map(field =>
-        [field.name, params.has(field.name) ? valueFromAddress(field, params) : section.defaults?.[field.name] ?? emptyValue(field)])));
-    return <Form section={section} title={`New ${section.singular}`} start={start} />;
+    const [start] = useState(() => {
+        const defaults = typeof section.defaults === "function" ? section.defaults() : section.defaults;
+        return Object.fromEntries(section.fields.map(field =>
+            [field.name, params.has(field.name) ? valueFromAddress(field, params) : defaults?.[field.name] ?? emptyValue(field)]));
+    });
+    return <Form section={section} title={`New ${section.singular}`} start={start} intro={Intro && <Intro />} />;
 }
 
-/** `children` come below the form, once it is there. */
-export function EditPage({ section, id, children }: { section: Section; id: number; children?: ReactNode }) {
+export function EditPage({ section, id, Intro, Extras }: { section: Section; id: number; Intro?: Intro; Extras?: Extras }) {
     const { data: item, error, retry } = useManageApi<Item>(`/${section.path}/${id}`);
     const title = `Edit ${section.singular}`;
     if (item) return <>
-        <Form section={section} title={title} item={item} start={Object.fromEntries(section.fields.map(f => [f.name, item[f.name] ?? emptyValue(f)]))} />
-        {children}
+        <Form section={section} title={title} item={item} start={Object.fromEntries(section.fields.map(f => [f.name, item[f.name] ?? emptyValue(f)]))}
+            intro={Intro && <Intro item={item} />} />
+        {Extras && <Extras id={id} item={item} />}
     </>;
     return <>
         <PageHeader title={title} />
@@ -36,7 +44,7 @@ export function EditPage({ section, id, children }: { section: Section; id: numb
     </>;
 }
 
-function Form({ section, title, item, start }: { section: Section; title: string; item?: Item; start: Values }) {
+function Form({ section, title, item, start, intro }: { section: Section; title: string; item?: Item; start: Values; intro?: ReactNode }) {
     const { send, setUnsaved } = useManage();
     const navigate = useNavigate();
     const from = useLocation().state as { list?: string } | null;
@@ -49,7 +57,14 @@ function Form({ section, title, item, start }: { section: Section; title: string
     const [uploads, setUploads] = useState(0);
     const [deleting, setDeleting] = useState(false);
 
-    const visible = section.fields.filter(field => field.showWhen?.(values) ?? true);
+    const visible = section.fields.filter(field => field.showWhen?.(values) ?? true)
+        .map(field => field.requiredWhen ? { ...field, required: field.requiredWhen(values) } : field);
+    const parts: Field[][] = [];
+    for (const field of visible) {
+        const last = parts.at(-1);
+        if (last && last[0]!.part === field.part) last.push(field);
+        else parts.push([field]);
+    }
     const toSend = (from: Values) => Object.fromEntries(section.fields.map(field => [field.name, valueToSend(field, from[field.name])]));
     const unsaved = uploads > 0 || JSON.stringify(toSend(values)) !== JSON.stringify(toSend(first));
     useEffect(() => setUnsaved(unsaved), [unsaved, setUnsaved]);
@@ -73,7 +88,7 @@ function Form({ section, title, item, start }: { section: Section; title: string
         const body: Values = { ...item, ...toSend(values) };
         // To the API null means that the form says nothing about the picture, and an empty text takes it away.
         for (const { kind, name } of section.fields) if (kind === "picture" && item?.[name] && !body[name]) body[name] = "";
-        for (const field of section.fields) if (!visible.includes(field)) delete body[field.name];
+        for (const field of section.fields) if (!visible.some(f => f.name === field.name)) delete body[field.name];
 
         sending.current = true;
         setBusy(true);
@@ -82,7 +97,7 @@ function Form({ section, title, item, start }: { section: Section; title: string
             const id = item
                 ? (await send(`/${section.path}/${item.id}`, { method: "PUT", body }), item.id)
                 : (await send<{ id: number }>(`/${section.path}`, { method: "POST", body })).id;
-            const text = `“${nameOf(section, body)}” is saved.`;
+            const text = `“${nameOf(section, { ...body, id })}” is saved.`;
             if (next === "stay") done(`/manage/${section.path}/${id}`, text, true);
             else if (next === "new") done(`/manage/${section.path}/new`, text, !item);
             else done(list, text);
@@ -97,32 +112,50 @@ function Form({ section, title, item, start }: { section: Section; title: string
     return <>
         <title>{`${title} - Manage Asp Core E-shop`}</title>
         <PageHeader title={title} />
+        {intro}
         <Panel className="max-w-3xl">
-            <form onSubmit={save} className="@container">
-                <div className="grid items-start gap-x-5 gap-y-4 @min-[36rem]:grid-cols-2">
-                    {visible.map(field => (
-                        <div key={field.name} className={`min-w-0 ${wide.includes(field.kind) ? "@min-[36rem]:col-span-2" : field.name === "published" ? "@min-[36rem]:col-start-1" : ""}`}>
-                            <FieldInput field={field} value={values[field.name]} error={byField[field.name]}
-                                self={item && { section: section.path, id: item.id }}
-                                onChange={value => setValues(all => ({ ...all, [field.name]: value }))}
-                                onBusy={started => setUploads(n => n + (started ? 1 : -1))} />
+            <form onSubmit={save} className="@container space-y-7">
+                {parts.map(fields => (
+                    <Part key={fields[0]!.part?.title ?? fields[0]!.name} part={fields[0]!.part}>
+                        <div className="grid items-start gap-x-5 gap-y-4 @min-[36rem]:grid-cols-2">
+                            {fields.map(field => (
+                                <div key={field.name} className={`min-w-0 ${wide.includes(field.kind) ? "@min-[36rem]:col-span-2" : field.name === "published" ? "@min-[36rem]:col-start-1" : ""}`}>
+                                    <FieldInput field={field} value={values[field.name]} error={byField[field.name]}
+                                        self={item && { section: section.path, id: item.id }}
+                                        onChange={value => setValues(all => ({ ...all, [field.name]: value }))}
+                                        onBusy={started => setUploads(n => n + (started ? 1 : -1))} />
+                                </div>
+                            ))}
                         </div>
-                    ))}
-                </div>
+                    </Part>
+                ))}
                 {/* Beside the buttons, because the top of a long form is out of sight. */}
-                <div className="mt-5 space-y-4">
+                <div className="space-y-4">
                     <FormError message={message} />
                     <div className="flex flex-wrap gap-3">
                         <Button variant="primary" busy={busy || uploads > 0}>Save</Button>
                         <Button value="stay" busy={busy || uploads > 0}>Save and keep editing</Button>
-                        <Button value="new" busy={busy || uploads > 0}>Save and add another</Button>
-                        {item && <Button type="button" variant="quiet" className="sm:ml-auto" busy={busy} onClick={() => setDeleting(true)}>Delete</Button>}
+                        {section.canAdd !== false && <Button value="new" busy={busy || uploads > 0}>Save and add another</Button>}
+                        {item && section.canAdd !== false && <Button type="button" variant="quiet" className="sm:ml-auto" busy={busy} onClick={() => setDeleting(true)}>Delete</Button>}
                     </div>
                 </div>
             </form>
         </Panel>
         {deleting && <DeleteDialog section={section} item={item!} onClose={() => setDeleting(false)} onDeleted={text => done(list, text)} />}
     </>;
+}
+
+/** Fields under one title. Some have the same names as those of another part, such as "Products". */
+function Part({ part, children }: { part?: Field["part"]; children: ReactNode }) {
+    const id = useId();
+    if (!part) return children;
+    return (
+        <fieldset className="min-w-0" aria-describedby={part.help && id}>
+            <legend className="mb-2 text-heading font-bold tracking-[-0.015em]">{part.title}</legend>
+            {part.help && <p id={id} className="mb-3 text-muted">{part.help}</p>}
+            {children}
+        </fieldset>
+    );
 }
 
 /** These take the whole width of the form. */
