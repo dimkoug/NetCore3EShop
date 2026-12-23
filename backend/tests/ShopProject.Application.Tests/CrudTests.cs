@@ -106,4 +106,17 @@ public class CrudTests
         Assert.Equal("Smartphones", Assert.Single(Assert.Single(root.Children).Children).Title);
         Assert.Equal(["Electronics", "Phones", "Smartphones"], root.WithAllBelow().Select(c => c.Title));
     }
+
+    /// <summary>What is below a hidden category could not be reached through it, so it is hidden too.</summary>
+    [Fact]
+    public async Task Category_menu_leaves_out_hidden_categories_but_owners_see_all()
+    {
+        var categories = new InMemoryCategories(
+            new(1, "Electronics", null), new(2, "Draft", 1) { Visible = false }, new(3, "Below draft", 2), new(4, "Phones", 1));
+
+        Assert.Equal(["Electronics", "Phones"], Titles(await new CategoryMenuService(categories).GetAsync()));
+        Assert.Equal(["Electronics", "Draft", "Below draft", "Phones"], Titles(await new CategoryMenuService(categories).GetAllAsync()));
+
+        static IEnumerable<string> Titles(IEnumerable<CategoryMenuItem> menu) => menu.SelectMany(c => c.WithAllBelow()).Select(c => c.Title);
+    }
 }

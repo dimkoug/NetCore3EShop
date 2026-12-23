@@ -179,6 +179,7 @@ saved cart (`ShoppingCart.UserId`). `ShoppingCartService.SignInAsync` runs after
 registering: it adds the visitor's cart to the saved one, deletes it and gives the browser the id of the saved cart. So a
 signed-in customer has the same cart on every device. Quantities add up, and delivery and payment are
 those of the visitor's cart. Signing out takes the id away from the browser; the cart stays with the account.
+`OldCartWorker` deletes a visitor's cart 90 days after its last change.
 
 The React app calls it through `POST /api/carts/mine`.
 
@@ -426,6 +427,5 @@ already show the message.
 - Email addresses are not confirmed, so referral rewards could be earned with made-up accounts.
 - An abandoned cart gets its offer when the visitor returns; no email invites them back.
 - Banners are only shown on the front page, those of the place "Top".
-- Carts of visitors who never come back are not deleted.
 - Customers who register get no email to confirm their address.
 - `RequestLimits` counts in memory: it starts again after a restart, and several copies of `api` would each count for themselves.

@@ -316,6 +316,24 @@ public class CategoryClosureTests(ShopFixture shop)
                 .Prepend(c.GetProperty("title").GetString()!));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public Task Only_owners_see_a_hidden_category(bool published, bool deleted) => WithBranchAsync(async (owner, ids) =>
+    {
+        await shop.QueryAsync(db => db.ShopCategories.Where(c => ids.Values.Contains(c.Id)).ExecuteUpdateAsync(set => set
+            .SetProperty(c => c.Published, c => c.Id != ids["b"] || published).SetProperty(c => c.Deleted, c => c.Id == ids["b"] && deleted)));
+
+        Assert.Equal(["a", "c"], await ChildrenAsync("/api/categories"));
+        Assert.Equal(["a", "b", "c"], await ChildrenAsync("/api/manage/shop-categories/tree"));
+        Assert.Contains((await owner.GetFromJsonAsync<JsonElement>("/api/manage/shop-categories/options")).EnumerateArray(),
+            o => o.GetProperty("id").GetInt32() == ids["b"]);
+
+        async Task<IEnumerable<string?>> ChildrenAsync(string address) =>
+            [.. (await owner.GetFromJsonAsync<JsonElement>(address)).EnumerateArray().Single(c => c.GetProperty("id").GetInt32() == ids["top"])
+                .GetProperty("children").EnumerateArray().Select(c => c.GetProperty("title").GetString())];
+    });
+
     [Fact]
     public Task Owners_move_a_category_on_the_page_of_all_categories() => WithBranchAsync(async (owner, ids) =>
     {

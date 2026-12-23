@@ -3,7 +3,7 @@ using ShopProject.Infrastructure.Email;
 
 namespace ShopProject.Api.Notifications;
 
-/// <summary>Sends the emails of both shops in the background.</summary>
+/// <summary>Sends the emails in the background.</summary>
 public sealed class EmailWorker(IServiceScopeFactory scopes, EmailSettings settings, ILogger<EmailWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

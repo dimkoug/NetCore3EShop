@@ -29,9 +29,9 @@ One React app for shop and management, with the API as the only backend. Details
 
 - [ ] Card payments: bank transfer and cash on delivery are only recorded with the order
 - [ ] Set a real mail server in `.env` before opening the shop; until then emails only show at http://localhost:5083
-- [ ] Delete carts of visitors who never came back
+- [x] Delete carts of visitors who never came back (after 90 days without a change)
 - [ ] Write the privacy policy before opening the shop: `/privacy` only says that there is none yet
-- [ ] The category menu (`CategoryMenuService`) also shows categories that are not published or are deleted
+- [x] The category menu leaves out categories that are not published or are deleted, and all below them
 
 ## After the move to React, in this order
 

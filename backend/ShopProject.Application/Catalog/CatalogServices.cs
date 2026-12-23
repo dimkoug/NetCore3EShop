@@ -130,18 +130,26 @@ public sealed class CategoryArranger(IRepository<ShopCategory> categories, ICate
     }
 }
 
-/// <summary>Builds the category tree for the menus of both shops and the owner's lists.</summary>
+/// <summary>Builds the category tree for the menu of the shop and the owner's lists.</summary>
 public interface ICategoryMenuService
 {
+    /// <summary>What customers see: without hidden categories and all below them.</summary>
     Task<IReadOnlyList<CategoryMenuItem>> GetAsync(CancellationToken ct = default);
+
+    /// <summary>For the owner: hidden categories too.</summary>
+    Task<IReadOnlyList<CategoryMenuItem>> GetAllAsync(CancellationToken ct = default);
 }
 
 public sealed class CategoryMenuService(ICategoryTree categories) : ICategoryMenuService
 {
-    public async Task<IReadOnlyList<CategoryMenuItem>> GetAsync(CancellationToken ct = default)
+    public Task<IReadOnlyList<CategoryMenuItem>> GetAsync(CancellationToken ct = default) => BuildAsync(c => c.Visible, ct);
+
+    public Task<IReadOnlyList<CategoryMenuItem>> GetAllAsync(CancellationToken ct = default) => BuildAsync(_ => true, ct);
+
+    private async Task<IReadOnlyList<CategoryMenuItem>> BuildAsync(Func<CategoryPlace, bool> included, CancellationToken ct)
     {
         // One query for the whole tree; grouping by parent avoids a query per category.
-        var byParent = (await categories.ListPlacesAsync(ct)).ToLookup(c => c.ParentId);
+        var byParent = (await categories.ListPlacesAsync(ct)).Where(included).ToLookup(c => c.ParentId);
         return Build(null);
 
         List<CategoryMenuItem> Build(int? parentId) =>

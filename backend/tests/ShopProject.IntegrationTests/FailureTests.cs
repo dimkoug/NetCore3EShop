@@ -31,5 +31,7 @@ public class FailureTests(ShopFixture shop)
     {
         public Task<IReadOnlyList<CategoryMenuItem>> GetAsync(CancellationToken ct = default) =>
             throw new InvalidOperationException("secret detail");
+
+        public Task<IReadOnlyList<CategoryMenuItem>> GetAllAsync(CancellationToken ct = default) => GetAsync(ct);
     }
 }

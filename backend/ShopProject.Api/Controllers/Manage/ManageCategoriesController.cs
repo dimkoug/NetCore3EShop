@@ -25,14 +25,14 @@ public class ManageCategoriesController(ICrudService<ShopCategoryModel> service,
     /// <summary>In tree order: each category followed by those below it.</summary>
     [HttpGet("options")]
     public async Task<IEnumerable<CategoryOption>> Options() =>
-        (await menu.GetAsync()).SelectMany(c => c.WithAllBelow())
+        (await menu.GetAllAsync()).SelectMany(c => c.WithAllBelow())
             .Select(c => new CategoryOption(c.Id, c.Title, c.Children.Count == 0));
 
     [HttpGet("tree")]
     public async Task<IReadOnlyList<CategoryNode>> Tree()
     {
         var all = (await Service.GetAllPlainAsync()).ToDictionary(c => c.Id);
-        return Build(await menu.GetAsync());
+        return Build(await menu.GetAllAsync());
 
         List<CategoryNode> Build(IReadOnlyList<CategoryMenuItem> items) =>
             [.. items.Where(c => all.ContainsKey(c.Id)).Select(c =>
