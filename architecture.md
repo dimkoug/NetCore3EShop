@@ -126,6 +126,9 @@ At checkout:
 Deleting an order (`OrderAdministration`) undoes all of this, also in one transaction. Rewards that were already spent
 are the shop's loss: balances stop at zero.
 
+Offers for a group reach customers to whom the owner gave it, and those whose `LoyaltyLevel` has its name. The level is not stored: it
+follows from the orders of the last 12 months each time a price is worked out. So a cancelled order or the passing of time needs no work.
+
 Product lists show an offer price only where everyone gets it for a single piece, without conditions.
 
 ## How a request is handled

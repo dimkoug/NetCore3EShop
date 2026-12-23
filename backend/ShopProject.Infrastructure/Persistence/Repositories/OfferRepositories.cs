@@ -44,11 +44,37 @@ internal sealed class CustomerRepository(ApplicationDbContext context) : Reposit
     public Task<Customer?> FindByUserAsync(string userId, CancellationToken ct = default) =>
         Context.Customers.FirstOrDefaultAsync(c => c.UserId == userId, ct);
 
-    public Task<List<NewsReader>> ListNewsReadersAsync(int offerId, string? group, int count, CancellationToken ct = default)
+    public Task<string?> FindLevelAsync(int customerId, DateTime now, CancellationToken ct = default)
+    {
+        var spent = CountingOrders(now).Where(o => o.CustomerId == customerId);
+        return Context.LoyaltyLevels.Where(l => l.MinSpend <= spent.Sum(o => o.Total - o.DeliveryCost))
+            .OrderByDescending(l => l.MinSpend).Select(l => l.Title).FirstOrDefaultAsync(ct);
+    }
+
+    private IQueryable<Order> CountingOrders(DateTime now)
+    {
+        var since = LoyaltyLevel.CountsSince(now);
+        return Context.Orders.Where(o => o.PlacedAt >= since && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned);
+    }
+
+    public async Task<List<NewsReader>> ListNewsReadersAsync(int offerId, string? group, int count, DateTime now, CancellationToken ct = default)
     {
         var customers = Context.Customers.Where(c => c.WantsNews && !Context.Vouchers.Any(v => v.OfferId == offerId && v.CustomerId == c.Id));
-        if (group is not null) customers = customers.Where(c => c.Groups.Any(g => g.ToLower() == group.ToLower()));
-        return customers.Join(Context.Users.Where(u => u.EmailConfirmed), c => c.UserId, u => u.Id, (c, u) => new { c.Id, u.Email, c.NewsKey })
+        if (group is not null)
+        {
+            var levels = await Context.LoyaltyLevels.AsNoTracking().OrderBy(l => l.MinSpend).ToListAsync(ct);
+            if (levels.FindIndex(l => l.Title.Equals(group, StringComparison.OrdinalIgnoreCase)) is >= 0 and var i)
+            {
+                // Added up once for all customers. Whoever has reached the next level belongs to that one instead.
+                var (from, below) = (levels[i].MinSpend, i + 1 < levels.Count ? levels[i + 1].MinSpend : (decimal?)null);
+                var earned = CountingOrders(now).GroupBy(o => o.CustomerId)
+                    .Where(o => o.Sum(x => x.Total - x.DeliveryCost) >= from && (below == null || o.Sum(x => x.Total - x.DeliveryCost) < below))
+                    .Select(o => o.Key);
+                customers = customers.Where(c => c.Groups.Any(g => g.ToLower() == group.ToLower()) || earned.Contains(c.Id));
+            }
+            else customers = customers.Where(c => c.Groups.Any(g => g.ToLower() == group.ToLower()));
+        }
+        return await customers.Join(Context.Users.Where(u => u.EmailConfirmed), c => c.UserId, u => u.Id, (c, u) => new { c.Id, u.Email, c.NewsKey })
             .OrderBy(r => r.Id).Take(count).Select(r => new NewsReader(r.Id, r.Email!, r.NewsKey!)).ToListAsync(ct);
     }
 

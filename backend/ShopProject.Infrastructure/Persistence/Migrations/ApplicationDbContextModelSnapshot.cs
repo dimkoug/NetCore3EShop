@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223140024_CustomerNews";
+    public override string LastMigrationId => "20261223140912_LoyaltyLevels";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1085,6 +1085,39 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Customers");
+            });
+
+        modelBuilder.Entity("ShopProject.Domain.Customers.LoyaltyLevel", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<decimal>("MinSpend")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MinSpend")
+                    .IsUnique();
+
+                b.HasIndex("Title")
+                    .IsUnique();
+
+                b.ToTable("LoyaltyLevels");
             });
 
         modelBuilder.Entity("ShopProject.Domain.Customers.SavedAddress", b =>

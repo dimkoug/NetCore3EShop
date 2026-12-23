@@ -61,7 +61,8 @@ public sealed class AccountService(
     {
         var c = await FindOrAddAsync(userId, email, ct);
         await unitOfWork.SaveChangesAsync(ct);
-        return new AccountModel(c.Points, c.Credit, c.ReferralCode, c.Birthday, c.Groups, c.WantsNews);
+        return new AccountModel(c.Points, c.Credit, c.ReferralCode, c.Birthday,
+            c.GroupsWith(await customers.FindLevelAsync(c.Id, clock.GetUtcNow().UtcDateTime, ct)), c.WantsNews);
     }
 
     public async Task EnterBirthdayAsync(string userId, string email, DateOnly birthday, CancellationToken ct = default)

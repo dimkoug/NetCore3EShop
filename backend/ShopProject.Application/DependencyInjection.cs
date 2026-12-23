@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<ICrudService<OrderModel>, OrderAdministration>();
         services.AddCrud<Offer, OfferModel, OfferMapper>();
         services.AddCrud<Customer, CustomerModel, CustomerMapper>();
+        services.AddCrud<LoyaltyLevel, LoyaltyLevelModel, LoyaltyLevelMapper>();
         services.AddCrud<Appointment, AppointmentModel, AppointmentMapper>();
         services.AddCrud<Banner, BannerModel, BannerMapper>();
         services.AddCrud<BlogCategory, BlogCategoryModel, BlogCategoryMapper>();

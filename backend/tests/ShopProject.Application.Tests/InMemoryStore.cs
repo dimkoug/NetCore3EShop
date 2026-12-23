@@ -104,8 +104,10 @@ internal sealed class InMemoryOffers : InMemoryRepository<Offer>, IOfferReposito
 
 internal sealed class InMemoryCustomers : InMemoryRepository<Customer>, ICustomerRepository
 {
-    public Task<List<NewsReader>> ListNewsReadersAsync(int offerId, string? group, int count, CancellationToken ct = default) =>
+    public Task<List<NewsReader>> ListNewsReadersAsync(int offerId, string? group, int count, DateTime now, CancellationToken ct = default) =>
         Task.FromResult(new List<NewsReader>());
+
+    public Task<string?> FindLevelAsync(int customerId, DateTime now, CancellationToken ct = default) => Task.FromResult<string?>(null);
 
     public Task<Customer?> FindByNewsKeyAsync(string key, CancellationToken ct = default) => Task.FromResult<Customer?>(null);
 

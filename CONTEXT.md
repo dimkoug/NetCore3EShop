@@ -34,6 +34,7 @@ owners.
 | Variant, main product | The same thing in another colour or size, and the one of them that lists show |
 | Review | Stars and a text from a customer who received the product. Public only after the owner approved it |
 | Stock | Pieces that can be sold. Null means the product is not counted and can always be ordered |
+| Loyalty level | A group such as Gold that customers belong to while they spend enough within a year |
 | Voucher | A code for one offer that works once |
 | News (`WantsNews`) | Emails about offers, vouchers, birthdays and left carts, which a customer has to choose |
 | Total, amount due | What the order costs; what is left of it after credit. An order needs both to be what the customer saw |

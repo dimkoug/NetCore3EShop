@@ -32,3 +32,6 @@ public class ManageCustomersController(ICrudService<CustomerModel> customers, IO
         return await customers.UpdateAsync(model) ? NoContent() : NotFound();
     }
 }
+
+[Route("api/manage/loyalty-levels")]
+public class ManageLoyaltyLevelsController(ICrudService<LoyaltyLevelModel> service) : ManageController<LoyaltyLevelModel>(service);

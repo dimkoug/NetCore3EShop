@@ -73,6 +73,13 @@ internal sealed class EfUnitOfWork(ApplicationDbContext context, ILogger<EfUnitO
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException
         {
+            SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_LoyaltyLevels_Title" or "IX_LoyaltyLevels_MinSpend"
+        })
+        {
+            throw new DomainException("There is already a level with this name or amount.", e);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException
+        {
             ConstraintName: "CK_ShopCategories_Circle" or "CK_BlogCategories_Circle"
         })
         {

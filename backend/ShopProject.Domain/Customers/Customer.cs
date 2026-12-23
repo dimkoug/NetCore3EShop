@@ -21,7 +21,7 @@ public class Customer : Entity
     public string UserId { get; private set; } = "";
     public string Email { get; private set; } = "";
 
-    /// <summary>For example "Gold" or "B2B". Given by the owner.</summary>
+    /// <summary>For example "B2B". Given by the owner; a <see cref="LoyaltyLevel"/> comes on top, see <see cref="GroupsWith"/>.</summary>
     public List<string> Groups { get; private set; } = [];
     public DateOnly? Birthday { get; private set; }
 
@@ -70,6 +70,10 @@ public class Customer : Entity
 
     public void SetGroups(IEnumerable<string> groups) =>
         Groups = [.. groups.Select(g => g.Trim()).Where(g => g.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    /// <param name="level">What the customer has earned, if anything.</param>
+    public IReadOnlyList<string> GroupsWith(string? level) =>
+        level is null || Groups.Contains(level, StringComparer.OrdinalIgnoreCase) ? Groups : [.. Groups, level];
 
     /// <summary>For the owner. A change instead of a new balance, so that an order at the same moment is not undone.</summary>
     public void ChangeBalance(int points, decimal credit)

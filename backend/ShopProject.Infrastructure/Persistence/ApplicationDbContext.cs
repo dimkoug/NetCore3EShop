@@ -32,6 +32,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<Voucher> Vouchers => Set<Voucher>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<LoyaltyLevel> LoyaltyLevels => Set<LoyaltyLevel>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Wish> Wishes => Set<Wish>();
     public DbSet<SavedAddress> SavedAddresses => Set<SavedAddress>();
@@ -163,6 +164,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 rule => ToJson(rule), json => JsonSerializer.Deserialize<OfferRule>(json, JsonSerializerOptions.Default)!,
                 new ValueComparer<OfferRule>((a, b) => ToJson(a) == ToJson(b), rule => ToJson(rule).GetHashCode(), rule => rule));
             RowVersion(offer);
+        });
+        builder.Entity<LoyaltyLevel>(level =>
+        {
+            level.HasIndex(l => l.Title).IsUnique();
+            level.HasIndex(l => l.MinSpend).IsUnique(); // or nobody could say which of the two is higher
         });
         builder.Entity<Voucher>(voucher =>
         {

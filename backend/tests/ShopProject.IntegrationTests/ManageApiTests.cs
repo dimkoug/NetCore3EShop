@@ -20,7 +20,7 @@ public class ManageApiTests(ShopFixture shop)
         ["brands"] = "Brands", ["features"] = "Features", ["feature-attributes"] = "FeatureAttributes", ["tags"] = "Tags",
         ["blog-posts"] = "BlogPosts", ["blog-categories"] = "BlogCategories", ["events"] = "Events",
         ["event-locations"] = "EventLocations", ["appointments"] = "Appointments", ["press-releases"] = "PressReleases",
-        ["banners"] = "Banners", ["media"] = "Media"
+        ["banners"] = "Banners", ["media"] = "Media", ["loyalty-levels"] = "LoyaltyLevels"
     };
 
     public static TheoryData<string> Sections => [.. Tables.Keys];

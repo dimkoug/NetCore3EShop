@@ -349,6 +349,21 @@ describe("ready-made offers", () => {
     });
 });
 
+describe("loyalty levels", () => {
+    test("are listed, and one can be added", async () => {
+        const api = fakeManageApi();
+        const { user } = openAsOwner("/manage/loyalty-levels");
+        expect((await row(/Gold/))[0]).toMatch(/500/);
+
+        await user.click(screen.getAllByRole("link", { name: "Add loyalty level" })[0]!);
+        await user.type(await screen.findByLabelText("Title"), "Platinum");
+        await user.type(screen.getByLabelText("Spent within a year"), "2000.50");
+        await user.click(button("Save"));
+
+        await waitFor(() => expect(api.sent("POST /api/manage/loyalty-levels")).toEqual([{ title: "Platinum", minSpend: 2000.5 }]));
+    });
+});
+
 describe("vouchers", () => {
     test("are listed with their use, and more can be made once per click", async () => {
         const api = fakeManageApi();

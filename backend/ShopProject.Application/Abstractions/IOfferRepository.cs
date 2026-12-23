@@ -29,9 +29,12 @@ public interface ICustomerRepository : IRepository<Customer>
     /// <param name="userId">The id of the account.</param>
     Task<Customer?> FindByUserAsync(string userId, CancellationToken ct = default);
 
+    /// <summary>The highest <see cref="LoyaltyLevel"/> that the customer's orders reach, or null.</summary>
+    Task<string?> FindLevelAsync(int customerId, DateTime now, CancellationToken ct = default);
+
     /// <summary>Customers who want emails, at a confirmed address, and have no voucher for this offer yet.</summary>
-    /// <param name="group">Only this group, or null for all.</param>
-    Task<List<NewsReader>> ListNewsReadersAsync(int offerId, string? group, int count, CancellationToken ct = default);
+    /// <param name="group">Only this group, given or earned, or null for all.</param>
+    Task<List<NewsReader>> ListNewsReadersAsync(int offerId, string? group, int count, DateTime now, CancellationToken ct = default);
 
     /// <summary>Whoever has this key in the links that end the emails.</summary>
     Task<Customer?> FindByNewsKeyAsync(string key, CancellationToken ct = default);

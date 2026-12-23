@@ -51,7 +51,7 @@ public sealed class VoucherService(
             // The same request at the same moment meets the unique index, and then finds that nobody is left.
             var sent = await unitOfWork.RepeatOnConflictAsync(async () =>
             {
-                var readers = await customers.ListNewsReadersAsync(offerId, group, MaxAtOnce, ct);
+                var readers = await customers.ListNewsReadersAsync(offerId, group, MaxAtOnce, clock.GetUtcNow().UtcDateTime, ct);
                 foreach (var reader in readers)
                 {
                     var voucher = new Voucher(offerId, reader.CustomerId);

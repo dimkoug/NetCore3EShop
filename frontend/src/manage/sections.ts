@@ -162,11 +162,22 @@ export const sections: Section[] = [
         ],
         fields: [
             {
-                name: "groups", label: "Groups, separated by commas", kind: "text", help: "For example Gold, B2B. Offers can be limited to a group.",
+                name: "groups", label: "Groups, separated by commas", kind: "text", help: "For example B2B. Offers can be limited to a group. Loyalty levels come on top by themselves.",
             },
             { name: "birthday", label: "Birthday", kind: "date" },
             { name: "pointsChange", label: "Add points (or take them with a minus)", kind: "number", empty: 0 },
             { name: "creditChange", label: "Add credit (or take it with a minus)", kind: "money", empty: 0, negative: true },
+        ],
+    },
+    {
+        path: "loyalty-levels", title: "Loyalty levels", singular: "loyalty level", group: "Sales",
+        columns: [titleColumn, { name: "minSpend", label: "Spent within a year" }],
+        fields: [
+            { ...title, help: "Customers who reach it belong to the group of this name. Offers can be limited to it." },
+            {
+                name: "minSpend", label: "Spent within a year", kind: "money", required: true,
+                help: "In euros, for products of the last 12 months without delivery. Only the highest level that somebody reaches counts.",
+            },
         ],
     },
     {

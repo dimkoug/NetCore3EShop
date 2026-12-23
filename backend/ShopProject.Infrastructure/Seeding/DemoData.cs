@@ -1,4 +1,5 @@
 using ShopProject.Domain.Catalog;
+using ShopProject.Domain.Customers;
 using ShopProject.Domain.Content;
 using ShopProject.Domain.Ordering;
 using ShopProject.Domain.Promotions;
@@ -127,6 +128,7 @@ internal sealed class DemoData(ApplicationDbContext context, DateTime now)
 
     private void AddOffers()
     {
+        context.Add(new LoyaltyLevel("VIP", 10_000));
         var weeks = new Offer(new OfferDetails("Tech weeks", "Lower prices on selected electronics.",
             now.Date.AddDays(-7), now.Date.AddDays(21), true, false));
         weeks.SetPrice(_products["Helios Lite"].Id, 219m);

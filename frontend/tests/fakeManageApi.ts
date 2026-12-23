@@ -36,6 +36,7 @@ export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = fal
     const vouchers = [{ code: "USED1", usedAt: "2026-12-21T09:05:00Z" }, { code: "FREE1", usedAt: null }] as { code: string; usedAt: string | null }[];
     const stored: Record<string, Item[]> = {
         ...sales(),
+        "loyalty-levels": [{ id: 1, title: "Gold", minSpend: 500 }],
         brands: named(120, "Brand"),
         tags: named(3, "Tag"),
         "event-locations": named(2, "Hall"),
