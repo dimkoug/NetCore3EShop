@@ -59,6 +59,8 @@ One React app for shop and management, with the API as the only backend. Details
 
 # All features
 
+Being built since 2026-12-23, in waves: `docs/superpowers/plans/2026-12-23-all-features.md`.
+
 The complete wish list, checked against the code on 2026-12-23. ✅ done, 🟡 partly, ⬜ open.
 "Partly" says what is there; the rest of the row is still open.
 
