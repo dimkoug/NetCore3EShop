@@ -1,0 +1,200 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, Navigate, NavLink, Route, Routes, useBlocker, useLocation, useParams } from "react-router";
+import { ApiError, request, type Options } from "../api";
+import { Page } from "../components/Page";
+import { SignInForm } from "../components/SignInForm";
+import { isOwner, useShop } from "../shop";
+import { Button, ButtonLink, TextLink } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
+import { MenuIcon } from "../ui/icons";
+import { PageHeader } from "../ui/PageHeader";
+import { Panel } from "../ui/Panel";
+import { useMenu } from "../ui/useMenu";
+import { EditPage, NewPage } from "./FormPage";
+import { ListPage } from "./ListPage";
+import { ManageContext } from "./manageApi";
+import { groups, sections, type Section } from "./sections";
+
+/** The area of the owner. Lets nobody else in, although it is the server that protects the data. */
+export default function ManageApp() {
+    const { session, token, expire, signOut } = useShop();
+    const { pathname, search } = useLocation();
+    const [account] = useState(session?.email);
+
+    // When the server no longer accepts the sign-in, the page stays with all that was typed, and a dialog asks for a new one.
+    const [expired, setExpired] = useState(false);
+    const [asking, setAsking] = useState(false);
+    useEffect(() => {
+        if (session) setExpired(false);
+    }, [session]);
+
+    const latest = useRef(token);
+    useLayoutEffect(() => { latest.current = token; }, [token]);
+    const send = useCallback(async <T,>(path: string, options?: Omit<Options, "token">) => {
+        const used = latest.current;
+        try {
+            return await request<T>(`/manage${path}`, { ...options, token: used });
+        } catch (error) {
+            if (!(error instanceof ApiError) || error.status !== 401) throw error;
+            // A late answer about the old sign-in says nothing about a new one.
+            if (latest.current === used) {
+                setExpired(true);
+                setAsking(true);
+                expire();
+            }
+            throw new ApiError(401, "You were signed out. Sign in and try again.");
+        }
+    }, [expire]);
+
+    const unsaved = useRef(false);
+    const [signingOut, setSigningOut] = useState(false);
+    const blocker = useBlocker(({ currentLocation: from, nextLocation: to }) =>
+        unsaved.current && (from.pathname !== to.pathname || from.search !== to.search));
+    useEffect(() => {
+        const ask = (event: Event) => {
+            if (unsaved.current) event.preventDefault();
+        };
+        window.addEventListener("beforeunload", ask);
+        return () => window.removeEventListener("beforeunload", ask);
+    }, []);
+
+    const signedIn = session !== null;
+    const manage = useMemo(() => ({ signedIn, send, setUnsaved: (value: boolean) => { unsaved.current = value; } }), [signedIn, send]);
+
+    if (!session && !expired) return account
+        ? <Navigate to="/" replace />
+        : <Navigate to="/sign-in" replace state={{ from: pathname + search }} />;
+    if (session && !isOwner(session)) return (
+        <Page narrow>
+            <title>Only for the owner - Asp Core E-shop</title>
+            <PageHeader title="Only for the owner of the shop" />
+            <p className="mb-6">You are signed in as <span className="wrap-anywhere">{session.email}</span>, which is the account of a customer.</p>
+            <ButtonLink variant="primary" to="/">Back to the shop</ButtonLink>
+        </Page>
+    );
+
+    const stay = () => {
+        blocker.reset?.();
+        setSigningOut(false);
+    };
+    const leave = () => {
+        unsaved.current = false;
+        if (signingOut) signOut();
+        else blocker.proceed?.();
+    };
+    return (
+        <ManageContext value={manage}>
+            <div className="dense flex-1 md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
+                <Menu onSignOut={() => unsaved.current ? setSigningOut(true) : signOut()} />
+                <main className="min-w-0 px-2.5 py-4 sm:p-5">
+                    <Done />
+                    <Routes>
+                        <Route index element={<StartPage />} />
+                        <Route path=":section" element={<InSection page={section => <ListPage key={section.path} section={section} />} />} />
+                        <Route path=":section/:id" element={<InSection page={(section, id, visit) => id === "new"
+                            ? <NewPage key={visit} section={section} />
+                            : /^\d{1,9}$/.test(id) ? <EditPage key={visit} section={section} id={Number(id)} /> : <NotFound />} />} />
+                        <Route path="*" element={<NotFound />} />
+                    </Routes>
+                </main>
+                {(blocker.state === "blocked" || signingOut) && (
+                    <Dialog title="Leave without saving?" onClose={stay}>
+                        <p className="mb-4">Your changes on this page are not saved.</p>
+                        <div className="flex flex-wrap gap-3">
+                            <Button type="button" variant="primary" onClick={stay} data-autofocus>Keep editing</Button>
+                            <Button type="button" onClick={leave}>Leave without saving</Button>
+                        </div>
+                    </Dialog>
+                )}
+                {!session && asking && (
+                    <Dialog title="Sign in again" onClose={() => setAsking(false)}>
+                        <p className="mb-4">Your sign-in has ended. What you typed is still here.</p>
+                        <SignInForm account={account} />
+                    </Dialog>
+                )}
+            </div>
+        </ManageContext>
+    );
+}
+
+/** What was just done. Always on the page: screen readers only announce changes inside an existing element. */
+function Done() {
+    const state = useLocation().state as { done?: string } | null;
+    return (
+        <div role="status">
+            {state?.done && <p className="mb-4 rounded-md bg-good/15 px-4 py-2.5 font-semibold wrap-anywhere text-good">{state.done}</p>}
+        </div>
+    );
+}
+
+function InSection({ page }: { page: (section: Section, id: string, visit: string) => ReactNode }) {
+    const { section: path, id = "" } = useParams();
+    // Every visit to a form starts anew, also when it leads to the same address, as after "Save and add another".
+    const { key } = useLocation();
+    const section = sections.find(s => s.path === path);
+    return section ? page(section, id, key) : <NotFound />;
+}
+
+const entry = "block rounded-md px-3 py-1.5 text-on-header-muted hover:bg-strip hover:text-on-header aria-[current=page]:bg-action aria-[current=page]:font-semibold aria-[current=page]:text-action-ink max-md:py-2.5";
+
+/** Beside the page, or on a small screen below a bar with a button. */
+function Menu({ onSignOut }: { onSignOut: () => void }) {
+    const { open, setOpen, menu, button } = useMenu();
+    return (
+        <header ref={menu} className="on-header relative bg-header text-on-header">
+            <div className="md:sticky md:top-0 md:max-h-dvh md:overflow-y-auto">
+                <div className="flex items-center justify-between gap-4 px-2.5 py-2 sm:px-5 md:px-3 md:pt-4">
+                    <Link to="/manage" className="rounded-sm px-3 py-1 text-[1.125rem] font-extrabold tracking-[-0.03em] max-md:px-0">Asp Core E-shop</Link>
+                    <button ref={button} type="button" aria-expanded={open} aria-controls="manage-menu" onClick={() => setOpen(!open)}
+                        className="flex min-h-11 items-center gap-1.5 rounded-sm font-bold underline-offset-4 hover:underline md:hidden">
+                        <MenuIcon className="size-5" />
+                        Menu
+                    </button>
+                </div>
+                <div id="manage-menu" className={`bg-header px-3 pb-4 max-md:absolute max-md:inset-x-0 max-md:top-full max-md:z-10 max-md:max-h-[75dvh] max-md:overflow-y-auto max-md:overscroll-contain max-md:shadow-over ${open ? "" : "max-md:hidden"}`}>
+                    <nav aria-label="Manage shop">
+                        {groups.map(({ name, sections }) => (
+                            <section key={name} className="mt-3">
+                                <h2 className="px-3 pb-1 text-[0.875rem] font-bold tracking-normal">{name}</h2>
+                                <ul>{sections.map(s => <li key={s.path}><NavLink to={`/manage/${s.path}`} className={entry}>{s.title}</NavLink></li>)}</ul>
+                            </section>
+                        ))}
+                    </nav>
+                    <div className="mt-4 border-t border-on-header-muted/35 pt-3">
+                        <Link to="/" className={entry}>View shop</Link>
+                        <button type="button" onClick={onSignOut} className={`${entry} w-full text-left`}>Sign out</button>
+                    </div>
+                </div>
+            </div>
+        </header>
+    );
+}
+
+function StartPage() {
+    return <>
+        <title>Manage Asp Core E-shop</title>
+        <PageHeader title="Manage shop" />
+        <div className="grid items-start gap-4 lg:grid-cols-3">
+            {groups.map(({ name, sections }) => (
+                <Panel key={name} title={name}>
+                    <ul className="divide-y divide-line">
+                        {sections.map(s => (
+                            <li key={s.path} className="flex items-center justify-between gap-4 py-1">
+                                <TextLink alone to={`/manage/${s.path}`}>{s.title}</TextLink>
+                                <ButtonLink variant="quiet" to={`/manage/${s.path}/new`} aria-label={`Add ${s.singular}`}>Add</ButtonLink>
+                            </li>
+                        ))}
+                    </ul>
+                </Panel>
+            ))}
+        </div>
+    </>;
+}
+
+function NotFound() {
+    return <>
+        <title>Page not found - Manage Asp Core E-shop</title>
+        <PageHeader title="Page not found" />
+        <Panel><p>The address may be mistyped. <TextLink to="/manage">Go to the start page</TextLink></p></Panel>
+    </>;
+}

@@ -341,9 +341,27 @@ image is built.
 - `src/shop.tsx` holds what all pages share: cart, sign-in and the last message.
 - `src/pages` has one component per page, `src/components` what they share.
 - `src/ui` has the building blocks without any knowledge of the shop, such as buttons, fields and tables, for the shop and
-  for the management area to come. `DESIGN.md` says when to use which.
+  the management area. `DESIGN.md` says when to use which.
 - Search, filters and page number are in the address, so results can be shared and the back button works. The list is at
   `/products`; until there was a front page it was at `/`, so old addresses with a search are sent on.
+
+### Management area in React
+
+`/manage` is for owners and is loaded on its own, so customers do not download it. `src/manage/sections.ts` describes each
+section: its columns, fields and place in the menu. `ListPage` and `FormPage` make lists and forms from that, and
+`fields.tsx` has one input for each kind of field.
+
+- **Who gets in:** the app asks `/api/account` for the roles when somebody signs in, and only uses them to decide what it
+  offers. The API checks the role with every request.
+- **Ended sign-in:** a request answered with 401 opens a dialog above the page. What was typed stays, and lists load again
+  after the sign-in. So pages use `send` and `useManageApi` of `manageApi.ts`, not `request`.
+- **Saving** sends the item back with what the form does not show, such as `order`; otherwise saving would reset it.
+- **Leaving a changed form** asks first, also for the back button. That needs a router that knows its routes (`routes.tsx`).
+- **Pictures** are uploaded as soon as they are chosen; the form then saves their names. A picture whose form is never saved
+  stays in the volume.
+
+Still to come here: products, shop categories, features, orders, offers and customers. Until then owners manage those in
+the MVC shop.
 
 ## MVC front end
 
@@ -370,7 +388,7 @@ as a development tool and do not deploy it. New behaviour starts with a failing 
 ## Adding things
 
 **A simple kind of content:** entity (Domain), `DbSet` and mapping (Infrastructure), model, mapper and one `AddCrud`
-line (Application), a one-line controller, views and an entry in `CmsMenu` (MVC), then a migration.
+line (Application), a one-line controller in `ManageSections.cs` (API), an entry in `sections.ts` (React), then a migration.
 
 **A business rule:** a test in `Domain.Tests`, then the check in the entity's method. Controllers need no change; they
 already show the message.

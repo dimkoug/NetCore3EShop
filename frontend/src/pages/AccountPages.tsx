@@ -5,8 +5,9 @@ import { Balance } from "../components/Balance";
 import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { PasswordStrength } from "../components/PasswordStrength";
-import { messageOf, useAccount, useShop } from "../shop";
-import { Button, TextLink } from "../ui/Button";
+import { SignInForm, useAccountForm } from "../components/SignInForm";
+import { isOwner, messageOf, useAccount, useShop } from "../shop";
+import { Button, ButtonLink, TextLink } from "../ui/Button";
 import { Field, FormError } from "../ui/Field";
 import { PageHeader } from "../ui/PageHeader";
 import { Panel } from "../ui/Panel";
@@ -14,57 +15,27 @@ import { Panel } from "../ui/Panel";
 /** Set by the page that needed the visitor to sign in. */
 interface Origin { from?: string; expired?: boolean; newPassword?: boolean }
 
-function useAccountForm(submit: (email: string, password: string) => Promise<void>) {
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const [error, setError] = useState("");
-    const [busy, setBusy] = useState(false);
-
-    async function onSubmit(event: FormEvent) {
-        event.preventDefault();
-        setBusy(true);
-        setError("");
-        try {
-            await submit(email.trim(), password);
-        } catch (e) {
-            setError(messageOf(e));
-            setBusy(false);
-        }
-    }
-    return { email, setEmail, password, setPassword, error, busy, onSubmit };
-}
-
 /** Below the form of somebody without an account yet: the reason to have one. */
 function Benefits() {
     return <p className="mt-6 border-t border-line pt-5 text-muted">With an account you collect points, and can use your credit and the offers for your account.</p>;
 }
 
 export function SignInPage() {
-    const { session, signIn } = useShop();
+    const { session } = useShop();
     const origin = useLocation().state as Origin | null;
-    const form = useAccountForm(async (email, password) => {
-        try {
-            await signIn(email, password);
-        } catch (e) {
-            throw e instanceof ApiError && e.status === 401 ? new ApiError(401, "Email or password is wrong.") : e;
-        }
-    });
 
     if (session) return <Navigate to={origin?.from ?? "/"} replace />;
     return (
         <Page narrow>
-            <form onSubmit={form.onSubmit} className="space-y-4">
+            <div className="space-y-4">
                 <title>Sign in - Asp Core E-shop</title>
                 <PageHeader title="Sign in" />
                 {origin?.expired && <p>Please sign in again to continue.</p>}
                 {origin?.newPassword && <p role="status">Your password is changed. Sign in with the new one.</p>}
-                <FormError message={form.error} />
-                <Field label="Email" name="email" type="email" autoComplete="username" value={form.email} onChange={e => form.setEmail(e.target.value)} />
-                <Field label="Password" name="password" type="password" autoComplete="current-password" value={form.password} onChange={e => form.setPassword(e.target.value)} />
-                <Button variant="primary" className="w-full" busy={form.busy}>Sign in</Button>
+                <SignInForm />
                 <p><TextLink to="/forgot-password">Forgot your password?</TextLink></p>
                 <p>New here? <TextLink to="/register" state={origin}>Create an account</TextLink></p>
-            </form>
+            </div>
             <Benefits />
         </Page>
     );
@@ -163,7 +134,7 @@ export function AccountPage() {
 }
 
 function Account({ token }: { token: Token }) {
-    const { expire, signOut } = useShop();
+    const { session, expire, signOut } = useShop();
     const { data, error, expired, retry } = useAccount(token);
     const [changed, setChanged] = useState<AccountData>();
     const [message, setMessage] = useState("");
@@ -220,8 +191,11 @@ function Account({ token }: { token: Token }) {
                     </Panel>
                 )}
             </div>
-            {/* On a phone the header has no room for it. */}
-            <Button type="button" className="mt-4 w-full sm:hidden" onClick={signOut}>Sign out</Button>
+            {/* On a phone the header has no room for these. */}
+            <div className="mt-4 space-y-3 sm:hidden">
+                {isOwner(session) && <ButtonLink to="/manage" className="w-full">Manage shop</ButtonLink>}
+                <Button type="button" className="w-full" onClick={signOut}>Sign out</Button>
+            </div>
         </Page>
     );
 }

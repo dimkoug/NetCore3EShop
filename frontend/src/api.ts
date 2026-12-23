@@ -37,11 +37,12 @@ export const emptyCart: Cart = {
     deliveryMethod: "Standard", payment: "BankTransfer", useCredit: false, deliveryOptions: [], pictures: {}, pointsOffers: [],
     points: null, credit: null,
 };
-export interface Account { points: number; credit: number; referralCode: string; birthday: string | null; groups: string[] }
+export interface Account { points: number; credit: number; referralCode: string; birthday: string | null; groups: string[]; email: string; roles: string[] }
 
 /** A refused or failed request. The message can be shown to the visitor. */
 export class ApiError extends Error {
-    constructor(readonly status: number, message: string) {
+    /** `reason` is a word for the program, `fields` are the messages by the name of the field they are about. */
+    constructor(readonly status: number, message: string, readonly reason?: string, readonly fields: Record<string, string> = {}) {
         super(message);
     }
 }
@@ -49,50 +50,61 @@ export class ApiError extends Error {
 /** Answers with the access token, after renewing it if it is about to expire. */
 export type Token = () => Promise<string>;
 
-interface Options { method?: string; body?: unknown; token?: Token; signal?: AbortSignal }
+export interface Options { method?: string; body?: unknown; token?: Token; signal?: AbortSignal }
 
 export async function request<T>(path: string, { method = "GET", body, token, signal }: Options = {}): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    // The browser itself describes a form with files, including the mark between its parts.
+    const isForm = body instanceof FormData;
+    if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
     if (token) headers["Authorization"] = `Bearer ${await token()}`;
 
     const response = await fetch(`/api${path}`, {
-        method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body),
+        method, headers, signal, body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
     const text = await response.text();
-    if (!response.ok) throw new ApiError(response.status, reason(text));
+    if (!response.ok) throw problem(response.status, text);
     return (text ? JSON.parse(text) : undefined) as T;
 }
 
 /** Takes the explanation out of a "problem details" answer. */
-function reason(text: string) {
+function problem(status: number, text: string) {
     try {
-        const problem = JSON.parse(text) as { detail?: string; errors?: Record<string, string[]> };
-        const errors = Object.values(problem.errors ?? {}).flat();
-        if (errors.length) return errors.join(" ");
-        if (problem.detail) return problem.detail;
+        const { detail, reason, errors = {} } = JSON.parse(text) as { detail?: string; reason?: string; errors?: Record<string, string[]> };
+        // The server writes "Title" or, for a value it could not read, "$.title".
+        const fields = Object.fromEntries(Object.entries(errors).map(([name, messages]) =>
+            [name.replace(/^\$\./, "").replace(/^./, first => first.toLowerCase()), messages.join(" ")]));
+        const message = Object.values(fields).join(" ") || detail;
+        if (message) return new ApiError(status, message, reason, fields);
     } catch { /* not JSON, for example an error page of nginx */ }
-    return "Something went wrong. Please try again.";
+    return new ApiError(status, unknownReason);
 }
+const unknownReason = "Something went wrong. Please try again.";
 
 /** Loads something to show. While the next address loads, the previous data stays available. */
 export function useApi<T>(path: string, token?: Token) {
+    return useLoaded(path, useCallback((signal: AbortSignal) => request<T>(path, { signal, token }), [path, token]));
+}
+
+/** `path` says what `load` loads, or is null while there is nothing to load. */
+export function useLoaded<T>(path: string | null, load: (signal: AbortSignal) => Promise<T>) {
     const [attempt, setAttempt] = useState(0);
     const [state, setState] = useState<{ key?: string; data?: T; error?: ApiError }>({});
     const key = `${attempt} ${path}`;
 
     useEffect(() => {
+        if (path === null) return;
         const controller = new AbortController();
-        request<T>(path, { signal: controller.signal, token }).then(
+        load(controller.signal).then(
             data => setState({ key, data }),
             error => {
                 if (controller.signal.aborted) return;
-                setState({ key, error: error instanceof ApiError ? error : new ApiError(0, reason("")) });
+                setState({ key, error: error instanceof ApiError ? error : new ApiError(0, unknownReason) });
             });
         return () => controller.abort();
-    }, [key, path, token]);
+    }, [key, path, load]);
 
-    const loading = state.key !== key;
+    const loading = path !== null && state.key !== key;
     return {
         data: state.data, loading, error: loading ? undefined : state.error,
         retry: useCallback(() => setAttempt(n => n + 1), []),

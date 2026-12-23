@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Route, Routes, useLocation, useParams } from "react-router";
 import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
@@ -12,6 +12,9 @@ import { NotFoundPage } from "./pages/NotFoundPage";
 import { ProductPage } from "./pages/ProductPage";
 import { ShopProvider } from "./shop";
 
+// Customers never need it, so it is loaded on its own.
+const ManageApp = lazy(() => import("./manage/ManageApp"));
+
 export function App() {
     const { pathname } = useLocation();
     useEffect(() => {
@@ -20,6 +23,17 @@ export function App() {
 
     return (
         <ShopProvider>
+            <Routes>
+                <Route path="manage/*" element={<Suspense><ManageApp /></Suspense>} />
+                <Route path="*" element={<Shop />} />
+            </Routes>
+        </ShopProvider>
+    );
+}
+
+function Shop() {
+    return (
+        <>
             <Header />
             <Notice />
             <main className="flex flex-1 flex-col">
@@ -40,7 +54,7 @@ export function App() {
                 </Routes>
             </main>
             <Footer />
-        </ShopProvider>
+        </>
     );
 }
 

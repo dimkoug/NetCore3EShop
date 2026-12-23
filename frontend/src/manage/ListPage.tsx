@@ -1,0 +1,107 @@
+import { useState, type FormEvent, type ReactNode } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
+import type { ApiError } from "../api";
+import { Badge } from "../ui/Badge";
+import { Button, ButtonLink, TextLink } from "../ui/Button";
+import { EmptyState } from "../ui/EmptyState";
+import { PageHeader } from "../ui/PageHeader";
+import { Pager } from "../ui/Pager";
+import { Panel } from "../ui/Panel";
+import { Table, type Column } from "../ui/Table";
+import { DeleteDialog } from "./DeleteDialog";
+import { pictureAddress, useManageApi, type Item, type ItemList } from "./manageApi";
+import { nameOf, textOf, type Section } from "./sections";
+
+/** The items of a section, page by page. Page and search are in the address. */
+export function ListPage({ section }: { section: Section }) {
+    const [params] = useSearchParams();
+    const { search } = useLocation();
+    const navigate = useNavigate();
+    const asked = Number(params.get("page")), q = section.search ? params.get("q") ?? "" : "";
+    const query = new URLSearchParams();
+    if (Number.isInteger(asked) && asked > 1) query.set("page", String(asked));
+    if (q) query.set("q", q);
+    const { data, error, loading, retry } = useManageApi<ItemList>(`/${section.path}${query.size ? `?${query}` : ""}`);
+    const [deleting, setDeleting] = useState<Item>();
+
+    const columns = section.columns.map(({ name, label }, i): Column<Item> => {
+        const kind = section.fields.find(f => f.name === name)?.kind;
+        const show = (item: Item): ReactNode => kind === "picture" && item[name]
+            ? <img src={pictureAddress(String(item[name]))} alt="" loading="lazy" className="inline-block size-10 rounded-sm bg-picture object-contain" />
+            : textOf(section, name, item);
+        if (i > 0) return { title: label, cell: show, nowrap: kind === "datetime" };
+        return {
+            title: label,
+            cell: item => (
+                // The form leads back to this page of the list.
+                <TextLink alone to={`/manage/${section.path}/${item.id}`} state={{ list: search }}>
+                    {kind === "picture" && <>{show(item)} </>}{nameOf(section, item)}
+                </TextLink>
+            ),
+        };
+    });
+    if (section.fields.some(f => f.name === "published")) columns.push({ title: "State", nowrap: true, cell: item => <State item={item} /> });
+    columns.push({
+        title: "Actions", nowrap: true,
+        cell: item => <Button type="button" variant="quiet" aria-label={`Delete ${nameOf(section, item)}`} onClick={() => setDeleting(item)}>Delete</Button>,
+    });
+
+    const add = <ButtonLink variant="primary" to={`/manage/${section.path}/new`}>Add {section.singular}</ButtonLink>;
+    return <>
+        <title>{`${section.title} - Manage Asp Core E-shop`}</title>
+        <PageHeader title={section.title} actions={add} />
+        {error && error.status !== 401 ? <NotLoaded error={error} retry={retry} /> : (
+            <div aria-busy={loading}>
+                {section.search && <Search key={q} text={q} section={section} />}
+                {data && (data.totalCount === 0
+                    ? <EmptyState title={q ? "Nothing found" : `No ${section.title.toLowerCase()} yet`} action={!q && add} />
+                    : (
+                        <Panel>
+                            {data.items.length > 0 && <Table caption={section.title} columns={columns} rows={data.items} rowKey={item => item.id} />}
+                            <Pager page={data.page} totalPages={data.totalPages} />
+                        </Panel>
+                    ))}
+            </div>
+        )}
+        {deleting && (
+            <DeleteDialog section={section} item={deleting} onClose={() => setDeleting(undefined)} onDeleted={done => {
+                setDeleting(undefined);
+                retry();
+                navigate(search, { replace: true, state: { done } });
+            }} />
+        )}
+    </>;
+}
+
+/** What the public sees of it. */
+function State({ item }: { item: Item }) {
+    if (item.deleted) return <Badge tone="bad">Deleted</Badge>;
+    return item.published ? <Badge tone="good">Published</Badge> : <Badge>Hidden</Badge>;
+}
+
+function Search({ text, section }: { text: string; section: Section }) {
+    const navigate = useNavigate();
+    function search(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        const q = String(new FormData(event.currentTarget).get("q")).trim();
+        navigate(q ? `?${new URLSearchParams({ q })}` : "?");
+    }
+    return (
+        <form role="search" onSubmit={search} className="mb-3 flex max-w-md gap-2">
+            <input name="q" type="search" defaultValue={text} aria-label={`Search ${section.title.toLowerCase()}`}
+                className="min-h-control min-w-0 flex-1 rounded-md border border-control bg-panel px-3" />
+            <Button>Search</Button>
+        </form>
+    );
+}
+
+export function NotLoaded({ error, retry }: { error: ApiError; retry: () => void }) {
+    return (
+        <div role="alert">
+            <Panel>
+                <p className="mb-3 font-semibold">This could not be loaded. {error.message}</p>
+                <Button type="button" onClick={retry}>Try again</Button>
+            </Panel>
+        </div>
+    );
+}

@@ -44,7 +44,7 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
         };
     };
     let birthday: string | null = null;
-    const account = () => ({ points: 120, credit: 8, referralCode: "FRIEND22", birthday, groups: ["Gold"] });
+    const account = () => ({ points: 120, credit: 8, referralCode: "FRIEND22", birthday, groups: ["Gold"], email: "ada@example.com", roles: ["Client"] });
 
     function answer(method: string, url: URL, body: any, token: string | null): Reply {
         const asked = url.pathname.replace("/api", "");

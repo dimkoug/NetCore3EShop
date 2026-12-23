@@ -45,7 +45,7 @@ navy header. **Yellow leads the eye once per view, red means cheaper, blue can b
 | `Button`, `ButtonLink` | `primary` for the main step, and for "Add to cart" on every card; `secondary` for the rest; `quiet` in rows and beside others; `danger` only for the step that deletes. `busy` while sending, never `disabled` |
 | `TextLink` | Inside text and in table cells; `alone` where it stands by itself |
 | `Panel` | A part of a page on a white sheet, with a title and actions if it needs them |
-| `Field`, `Choice`, `FormError` | Every input; `as="select"` or `"textarea"`. Both can have `help` and `error`. An error of one field goes there, a refused form to `FormError` above it |
+| `Field`, `Choice`, `FormError` | Every input; `as="select"` or `"textarea"`. Both can have `help` and `error`. An error of one field goes there, a refused form to `FormError` above it, in the management area beside the buttons |
 | `Dialog` | One short question or a small form. Render it to open it; `onClose` asks to stop rendering it, and it stays open if you do not. `busy` while its action runs. `data-autofocus` marks what gets the first focus |
 | `Table` | Lists of data. The first column names the row; becomes cards where it has less than 42rem. `numeric` for numbers and prices, `nowrap` for dates, states and buttons |
 | `Badge` | A state in one or two words |
@@ -60,7 +60,7 @@ navy header. **Yellow leads the eye once per view, red means cheaper, blue can b
   full width, and lists and forms on white panels.
 - Below that: a bar in `header` with the name and a button "Menu" that opens the same list under the bar, like `CategoryMenu`.
 - Lists: `PageHeader` with the main action, then one panel with search, `Table` and `Pager`. Forms: at most 48rem wide, two
-  columns from 40rem, long texts across both, buttons below at the left with the main one first. No yellow.
+  columns where the form has 36rem, long texts across both, buttons below at the left with the main one first. No yellow.
 
 ## Avoid
 

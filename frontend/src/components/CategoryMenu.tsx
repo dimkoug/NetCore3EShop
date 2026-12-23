@@ -1,39 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import { NavLink, useLocation } from "react-router";
+import { NavLink } from "react-router";
 import type { Category } from "../api";
 import { useShop } from "../shop";
 import { Button } from "../ui/Button";
 import { MenuIcon } from "../ui/icons";
+import { useMenu } from "../ui/useMenu";
 
 /** The button and, below the header, all categories at once: nothing has to be unfolded, whatever their depth. */
 export function CategoryMenu() {
-    const [open, setOpen] = useState(false);
-    const menu = useRef<HTMLDivElement>(null);
-    const button = useRef<HTMLButtonElement>(null);
-    const location = useLocation();
-    useEffect(() => setOpen(false), [location]);
-
-    // It covers the page, so it has to go when the visitor turns to something else.
-    useEffect(() => {
-        if (!open) return;
-        const leave = (event: Event) => {
-            if (!menu.current!.contains(event.target as Node)) setOpen(false);
-        };
-        const escape = (event: KeyboardEvent) => {
-            if (event.key !== "Escape") return;
-            setOpen(false);
-            button.current!.focus();
-        };
-        document.addEventListener("pointerdown", leave);
-        document.addEventListener("focusin", leave);
-        document.addEventListener("keydown", escape);
-        return () => {
-            document.removeEventListener("pointerdown", leave);
-            document.removeEventListener("focusin", leave);
-            document.removeEventListener("keydown", escape);
-        };
-    }, [open]);
-
+    const { open, setOpen, menu, button } = useMenu();
     return (
         <div ref={menu}>
             <button ref={button} type="button" aria-expanded={open} aria-controls="categories" onClick={() => setOpen(!open)}

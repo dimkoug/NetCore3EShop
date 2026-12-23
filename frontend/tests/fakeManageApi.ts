@@ -1,0 +1,113 @@
+import { vi } from "vitest";
+import { fakeApi } from "./fakeApi";
+
+type Reply = [status: number, body?: unknown];
+type Item = Record<string, unknown> & { id: number };
+
+const pageSize = 50;
+const named = (count: number, name: string, more: object = {}): Item[] =>
+    Array.from({ length: count }, (_, i) => ({ id: i + 1, title: `${name} ${i + 1}`, published: true, deleted: false, ...more }));
+
+/** Signed in as the owner, as if the page had been reloaded. */
+export function rememberOwner(roles = ["Owner"]) {
+    sessionStorage.setItem("session", JSON.stringify({
+        email: "owner@example.com", accessToken: "token-1", refreshToken: "refresh-1", expiresAt: Date.now() + 3_600_000, roles,
+    }));
+}
+
+interface Setup {
+    overrides?: Record<string, (body: any) => Reply | Promise<Reply>>;
+    roles?: string[];
+    /** Signing in then needs the code 123456 or the recovery code AAAA-BBBB. */
+    twoStep?: boolean;
+}
+
+/** The shop's fake API with the management part of ShopProject.Api in front of it. */
+export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = false }: Setup = {}) {
+    const requests: { call: string; body: any }[] = [];
+    let ended = false;
+    const shop = fakeApi({
+        "GET /account": () => [200, { points: 0, credit: 0, referralCode: "X", birthday: null, groups: [], email: "owner@example.com", roles }],
+    });
+    const shopFetch = globalThis.fetch;
+
+    const text = "Some text";
+    const stored: Record<string, Item[]> = {
+        brands: named(120, "Brand"),
+        tags: named(3, "Tag"),
+        "event-locations": named(2, "Hall"),
+        appointments: named(1, "Meeting", { description: text, startDate: "2026-12-24T10:30:15" }),
+        media: [{ id: 1, mediaPath: "photo.png", published: true, deleted: false }],
+        banners: [{ id: 1, location: "TOP", url: "/products", order: 7, code: null, imagePath: "banner.png", published: true, deleted: false }],
+        "press-releases": named(1, "Release", { description: text, mediaPath: null }),
+        "blog-categories": named(3, "Topic", { parentId: null, parentTitle: null, hero: null, order: 0 }),
+        "blog-posts": named(1, "Post", { description: text, order: 4, selectedCategories: [1], selectedTags: [2], newMedia: [] }),
+        events: named(1, "Concert", {
+            description: text, eventLocationId: 2, eventLocationTitle: "Hall 2", startDate: "2026-12-24T20:00:00",
+            endDate: "2026-12-24T23:00:00", selectedTags: [], newMedia: [],
+        }),
+        products: named(30, "Product"),
+    };
+
+    function answer(method: string, url: URL, body: any): Reply {
+        const [section = "", id, ...rest] = url.pathname.replace("/api/manage/", "").split("/");
+        if (section === "uploads") return [200, { name: "stored.png", url: "/uploaded_files/stored.png" }];
+        const items = stored[section];
+        if (!items || rest.length) return [404, { status: 404 }];
+
+        if (id === "options") {
+            const ids = url.searchParams.getAll("ids").map(Number), q = url.searchParams.get("q")?.toLowerCase() ?? "";
+            const found = ids.length ? items.filter(i => ids.includes(i.id)) : items.filter(i => String(i.title).toLowerCase().includes(q));
+            return [200, found.slice(0, section === "products" ? 20 : undefined).map(i => ({ id: i.id, title: i.title }))];
+        }
+        if (id === undefined && method === "GET") {
+            const page = Number(url.searchParams.get("page") ?? 1);
+            return [200, {
+                items: items.slice((page - 1) * pageSize, page * pageSize), totalCount: items.length, page, totalPages: Math.ceil(items.length / pageSize),
+            }];
+        }
+        if (id === undefined) {
+            const added = { ...body, id: Math.max(0, ...items.map(i => i.id)) + 1 };
+            items.push(added);
+            return [201, { id: added.id }];
+        }
+        const index = items.findIndex(i => i.id === Number(id));
+        if (index < 0) return [404, { status: 404 }];
+        if (method === "GET") return [200, items[index]];
+        if (method === "PUT") items[index] = { ...body, id: Number(id) };
+        else items.splice(index, 1);
+        return [204];
+    }
+
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+        const url = new URL(input, "http://shop");
+        const method = init.method ?? "GET";
+        const send = ([status, reply]: Reply) => new Response(reply === undefined ? null : JSON.stringify(reply), { status });
+
+        if (url.pathname === "/api/auth/login") {
+            const { password, code, recoveryCode } = JSON.parse(init.body as string);
+            requests.push({ call: "POST /api/auth/login", body: JSON.parse(init.body as string) });
+            if (password === "Passw0rd!" && twoStep && code !== "123456" && recoveryCode !== "AAAA-BBBB")
+                return send([401, code || recoveryCode
+                    ? { reason: "code-wrong", detail: "This code is not right." }
+                    : { reason: "code-required", detail: "Enter the code from your authenticator app." }]);
+            if (password === "Passw0rd!") ended = false;
+        }
+        if (!url.pathname.startsWith("/api/manage/")) return shopFetch(input, init);
+
+        const body = init.body instanceof FormData ? init.body : init.body ? JSON.parse(init.body as string) : undefined;
+        requests.push({ call: `${method} ${url.pathname}${url.search}`, body });
+        if (ended || !new Headers(init.headers).get("Authorization")?.startsWith("Bearer token-")) return send([401]);
+        const override = overrides[`${method} ${url.pathname.replace("/api/manage", "")}`];
+        return send(override ? await override(body) : answer(method, url, body));
+    });
+
+    return {
+        requests, stored, shop,
+        calls: () => requests.map(r => r.call),
+        /** What was sent, for example by "PUT /api/manage/brands/1". */
+        sent: (call: string) => requests.filter(r => r.call === call).map(r => r.body),
+        /** From now on the sign-in is refused, until the owner signs in again. */
+        endSession: () => { ended = true; },
+    };
+}

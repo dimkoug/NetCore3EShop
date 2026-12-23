@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import type { Category } from "../api";
-import { useShop } from "../shop";
+import { isOwner, useShop } from "../shop";
 import { CartIcon, DownIcon, SearchIcon } from "../ui/icons";
 import { CategoryMenu } from "./CategoryMenu";
 
@@ -37,6 +37,8 @@ function AccountLinks() {
     const small = "max-w-32 truncate text-[0.8125rem] font-normal max-sm:hidden";
     if (!session) return <Link to="/sign-in" className={item}><span aria-hidden="true" className={small}>Hello,</span>Sign in</Link>;
     return <>
+        {/* On a phone it is on the account page. */}
+        {isOwner(session) && <Link to="/manage" className={`${item} max-sm:hidden`}>Manage shop</Link>}
         <Link to="/account" className={item}><span aria-hidden="true" className={small}>{`Hello, ${session.email.split("@")[0]}`}</span>Account</Link>
         {/* No room for it on a phone, where it is at the end of the account page. */}
         <button type="button" className={`${item} max-sm:hidden`} onClick={signOut}>Sign out</button>

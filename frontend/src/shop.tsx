@@ -2,7 +2,7 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, emptyCart, request, useApi, type Account, type Cart, type Category, type Choices, type Token } from "./api";
 
-interface Session { email: string; accessToken: string; refreshToken: string; expiresAt: number }
+interface Session { email: string; roles: string[]; accessToken: string; refreshToken: string; expiresAt: number }
 interface Tokens { accessToken: string; refreshToken: string; expiresIn: number }
 interface Notice { kind: "status" | "alert"; text: string; toCart?: boolean }
 
@@ -72,8 +72,11 @@ function useShopState() {
     const redeem = useCallback((offerId: number, use: boolean) => change(
         id => request<Cart>(`/carts/${id}/points/${offerId}`, { method: use ? "PUT" : "DELETE", token })), [change, token]);
 
-    const signIn = useCallback(async (email: string, password: string) => {
-        const next = sessionWith(email, await request<Tokens>("/auth/login", { method: "POST", body: { email, password } }));
+    /** `second` is what an account with two-step sign-in needs besides the password. */
+    const signIn = useCallback(async (email: string, password: string, second: { code?: string; recoveryCode?: string } = {}) => {
+        const tokens = await request<Tokens>("/auth/login", { method: "POST", body: { email, password, ...second } });
+        const { roles } = await request<Account>("/account", { token: async () => tokens.accessToken });
+        const next = sessionWith({ email, roles }, tokens);
         // Adds what the visitor collected to the cart saved with the account. If that fails, signing in can be tried again.
         await newCart.current?.catch(() => {});
         const { id } = await request<Cart>("/carts/mine", {
@@ -109,8 +112,8 @@ function useShopState() {
         [categories, cart, session, token, notice, addToCart, remove, choose, enterCode, removeCode, redeem, reloadCart, signIn, expire, signOut]);
 }
 
-const sessionWith = (email: string, { accessToken, refreshToken, expiresIn }: Tokens): Session =>
-    ({ email, accessToken, refreshToken, expiresAt: Date.now() + expiresIn * 1000 });
+const sessionWith = ({ email, roles }: Pick<Session, "email" | "roles">, { accessToken, refreshToken, expiresIn }: Tokens): Session =>
+    ({ email, roles, accessToken, refreshToken, expiresAt: Date.now() + expiresIn * 1000 });
 
 /** Only for this browser tab, so that a shared computer does not stay signed in. */
 const store = (session: Session) => sessionStorage.setItem(sessionKey, JSON.stringify(session));
@@ -122,7 +125,7 @@ function tokenOf(session: Session): Token {
 
     async function renew() {
         try {
-            const next = sessionWith(session.email, await request<Tokens>(
+            const next = sessionWith(session, await request<Tokens>(
                 "/auth/refresh", { method: "POST", body: { refreshToken: current.refreshToken } }));
             // Not after signing out in the meantime.
             if (sessionStorage.getItem(sessionKey) === JSON.stringify(current)) store(next);
@@ -142,7 +145,7 @@ function tokenOf(session: Session): Token {
 function storedSession(): Session | null {
     try {
         const session = JSON.parse(sessionStorage.getItem(sessionKey) ?? "null") as Session | null;
-        return session?.refreshToken ? session : null;
+        return session?.refreshToken ? { ...session, roles: session.roles ?? [] } : null;
     } catch {
         return null;
     }
@@ -158,6 +161,9 @@ export function useAccount(token: Token) {
     }, [expired, expire]);
     return { ...account, expired };
 }
+
+/** Only decides what is offered. What is allowed, the server checks with every request. */
+export const isOwner = (session: Session | null) => session?.roles.includes("Owner") ?? false;
 
 export const messageOf = (error: unknown) =>
     error instanceof ApiError ? error.message : "The shop cannot be reached. Check your connection and try again.";
