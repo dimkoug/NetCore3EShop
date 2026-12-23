@@ -30,7 +30,8 @@ public class OrderNotificationTests(ShopFixture shop)
 
         var customer = await shop.SignedInApiClientAsync(ShopFixture.Client);
         var cart = await ShopApiTests.NewCartAsync(customer);
-        await customer.PostAsJsonAsync($"{cart}/items", new { productId = 11 });
+        // As a visitor: what the customer adds goes to the saved cart, where other tests may have left something.
+        await shop.ApiClient().PostAsJsonAsync($"{cart}/items", new { productId = 11 });
         var response = await customer.PostAsJsonAsync("/api/orders", ShopApiTests.Order(Guid.Parse(cart.Split('/')[^1])));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var id = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();

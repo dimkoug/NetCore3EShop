@@ -48,8 +48,10 @@ public class CartSession(IHttpContextAccessor httpContextAccessor, IServiceScope
 
     private string Known() => Guid.TryParse(Context.Request.Cookies[CookieName], out var id) ? id.ToString() : null;
 
-    private void Use(string id)
+    /// <summary>Continues with this cart, for example after a change that went to the saved one.</summary>
+    public void Use(string id)
     {
+        if (id == _id) return;
         _id = id;
         Context.Response.Cookies.Append(CookieName, id, new CookieOptions
         {

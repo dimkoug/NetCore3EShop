@@ -20,6 +20,8 @@ of customers, nothing that `git log` or `architecture.md` already tells.
 
 ## Lessons
 
+- **The same total is not the same order.** Two orders at the same moment can both want the last credit or the last gift, and
+  neither shows in the total. So the amount due and the offers are compared as well, and React sends both amounts.
 - **A row version does not cover the rows below it.** Changing the quantity of a cart item leaves the row of its cart alone,
   so its version stays the same and the next request overwrites the change. `EfUnitOfWork` therefore writes the cart
   with every change of its items, and `RepeatOnConflictAsync` reads again and repeats. Work inside it must load

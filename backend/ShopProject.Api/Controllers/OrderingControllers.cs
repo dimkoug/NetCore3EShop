@@ -56,10 +56,15 @@ public class CartsController(IShoppingCartService carts, IProductCatalog catalog
         return await Get(Guid.Parse(id));
     }
 
+    private string? UserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+    /// <summary>The cart that was changed. Its id differs from the one asked for if signing in has moved the cart.</summary>
+    private Task<CartResponse> ShowAsync(string sessionId) => Get(Guid.Parse(sessionId));
+
     [HttpGet("{id:guid}")]
     public async Task<CartResponse> Get(Guid id)
     {
-        var cart = await carts.GetAsync(id.ToString(), User.FindFirstValue(ClaimTypes.NameIdentifier));
+        var cart = await carts.GetAsync(id.ToString(), UserId);
         var pictures = await catalog.GetPicturesAsync(cart.Lines.Select(l => l.ProductId));
         return new CartResponse(id, cart) { Pictures = pictures.ToDictionary(p => p.Key, p => ProductSummary.Address(p.Value)) };
     }
@@ -68,57 +73,51 @@ public class CartsController(IShoppingCartService carts, IProductCatalog catalog
     [HttpPost("{id:guid}/items")]
     public async Task<CartResponse> Add(Guid id, AddToCartRequest item)
     {
-        await carts.AddAsync(id.ToString(), item.ProductId, item.Quantity);
-        return await Get(id);
+        return await ShowAsync(await carts.AddAsync(id.ToString(), item.ProductId, item.Quantity, UserId));
     }
 
     /// <summary>Takes a product away, one piece if nothing else is said.</summary>
     [HttpDelete("{id:guid}/items/{productId:int}")]
     public async Task<CartResponse> Remove(Guid id, int productId, int quantity = 1)
     {
-        await carts.RemoveAsync(id.ToString(), productId, quantity);
-        return await Get(id);
+        return await ShowAsync(await carts.RemoveAsync(id.ToString(), productId, quantity, UserId));
     }
 
     [HttpPut("{id:guid}/choices")]
     public async Task<CartResponse> Choose(Guid id, CartChoices choices)
     {
-        await carts.ChooseAsync(id.ToString(), choices.Delivery, choices.Payment, choices.UseCredit);
-        return await Get(id);
+        return await ShowAsync(await carts.ChooseAsync(id.ToString(), choices.Delivery, choices.Payment, choices.UseCredit, UserId));
     }
 
     /// <summary>Adds a coupon code or voucher.</summary>
     [HttpPost("{id:guid}/codes")]
     public async Task<CartResponse> EnterCode(Guid id, CodeRequest request)
     {
-        await carts.EnterCodeAsync(id.ToString(), request.Code);
-        return await Get(id);
+        return await ShowAsync(await carts.EnterCodeAsync(id.ToString(), request.Code, UserId));
     }
 
     [HttpDelete("{id:guid}/codes/{code}")]
     public async Task<CartResponse> RemoveCode(Guid id, string code)
     {
-        await carts.RemoveCodeAsync(id.ToString(), code);
-        return await Get(id);
+        return await ShowAsync(await carts.RemoveCodeAsync(id.ToString(), code, UserId));
     }
 
     /// <summary>Chooses an offer that costs points.</summary>
     [HttpPut("{id:guid}/points/{offerId:int}")]
     public async Task<CartResponse> Redeem(Guid id, int offerId)
     {
-        await carts.RedeemAsync(id.ToString(), offerId, true);
-        return await Get(id);
+        return await ShowAsync(await carts.RedeemAsync(id.ToString(), offerId, true, UserId));
     }
 
     [HttpDelete("{id:guid}/points/{offerId:int}")]
     public async Task<CartResponse> KeepPoints(Guid id, int offerId)
     {
-        await carts.RedeemAsync(id.ToString(), offerId, false);
-        return await Get(id);
+        return await ShowAsync(await carts.RedeemAsync(id.ToString(), offerId, false, UserId));
     }
 }
 
 /// <param name="ExpectedTotal">The total the customer saw. An order at any other price is refused.</param>
+/// <param name="ExpectedAmountDue">The same for what is left to pay after credit.</param>
 public sealed record PlaceOrderRequest(
     Guid CartId,
     [Required] string FirstName,
@@ -131,7 +130,8 @@ public sealed record PlaceOrderRequest(
     string? AddressLine2 = null,
     string? State = null,
     string? PhoneNumber = null,
-    decimal? ExpectedTotal = null);
+    decimal? ExpectedTotal = null,
+    decimal? ExpectedAmountDue = null);
 
 public sealed record OrderConfirmation(int Id);
 
@@ -152,7 +152,7 @@ public class OrdersController(ICheckoutService checkout, RequestLimits limits) :
         {
             FirstName = r.FirstName, LastName = r.LastName, Email = r.Email, AddressLine1 = r.AddressLine1,
             AddressLine2 = r.AddressLine2, ZipCode = r.ZipCode, City = r.City, State = r.State, Country = r.Country,
-            PhoneNumber = r.PhoneNumber, ExpectedTotal = r.ExpectedTotal
+            PhoneNumber = r.PhoneNumber, ExpectedTotal = r.ExpectedTotal, ExpectedAmountDue = r.ExpectedAmountDue
         }, User.FindFirstValue(ClaimTypes.NameIdentifier));
         return Created((string?)null, new OrderConfirmation(id));
     }

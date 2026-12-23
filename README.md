@@ -116,7 +116,7 @@ an owner.
 | `GET /api/products/{id}` | One product |
 | `GET /api/categories`, `GET /api/filters?categoryId=` | Category tree, feature values to filter by |
 | `POST /api/carts`, `GET /api/carts/{id}` | New cart, its contents |
-| `POST /api/carts/{id}/items` `{"productId": 1, "quantity": 2}`, `DELETE /api/carts/{id}/items/{productId}?quantity=` | Some more (at most 10 at once), some less; one if `quantity` is missing |
+| `POST /api/carts/{id}/items` `{"productId": 1, "quantity": 2}`, `DELETE /api/carts/{id}/items/{productId}?quantity=` | Some more (at most 10 at once), some less; one if `quantity` is missing. After signing in, the answer to any change can have another `id`: use that one from then on |
 | `PUT /api/carts/{id}/choices` `{"delivery": "Express", "payment": "BankTransfer", "useCredit": false}` | Delivery (`Standard`, `Express`) and payment (`BankTransfer`, `CashOnDelivery`) |
 | `POST /api/carts/{id}/codes` `{"code": "WELCOME10"}`, `DELETE /api/carts/{id}/codes/{code}` | Coupon code or voucher |
 | `POST /api/carts/mine` `{"cartId": "..."}` | After signing in: add this cart to the one saved with the account and answer with that. Use its id from then on |
@@ -132,7 +132,7 @@ an owner.
 | `POST /api/auth/refresh` `{"refreshToken": "..."}` | New tokens, without the password |
 | `POST /api/auth/logout` | End this sign-in, with all its tokens |
 | `POST /api/auth/forgot-password` `{"email": "..."}`, `POST /api/auth/reset-password` `{"email", "code", "password"}` | Email a link; set the new password with the code in it |
-| `POST /api/orders` | Order a cart, as a guest or with a token. With `expectedTotal`, only at that price. |
+| `POST /api/orders` | Order a cart, as a guest or with a token. With `expectedTotal` and `expectedAmountDue` (after credit), only at that price. |
 | `/api/tags` | Read, and for owners create, change and delete |
 | SignalR hub `/api/hubs/orders` | For owners: `OrderPlaced` `{"orderId", "customerName", "total"}` for every new order. A WebSocket takes the token as `?access_token=`; the connection closes when the token expires |
 | `GET /images/...`, `GET /uploaded_files/...` | Pictures and documents, without a token |

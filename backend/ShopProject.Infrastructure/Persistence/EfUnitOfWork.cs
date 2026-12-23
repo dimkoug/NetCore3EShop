@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using ShopProject.Application.Abstractions;
 using ShopProject.Domain.Common;
@@ -7,7 +8,7 @@ using ShopProject.Domain.Ordering;
 namespace ShopProject.Infrastructure.Persistence;
 
 /// <summary>Saves the changes, and turns conflicts that PostgreSQL finds into messages for the user.</summary>
-internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
+internal sealed class EfUnitOfWork(ApplicationDbContext context, ILogger<EfUnitOfWork> logger) : IUnitOfWork
 {
     /// <summary>
     /// Every conflict means that another request did save, so this many simultaneous changes of one cart all succeed.
@@ -22,11 +23,17 @@ internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
             {
                 return await work();
             }
-            catch (ConflictException)
+            catch (ConflictException e)
             {
                 // What was loaded is outdated, and changes that were not saved must not be saved with the next attempt.
                 context.ChangeTracker.Clear();
-                if (attempt == MaxAttempts) throw;
+                if (attempt == MaxAttempts)
+                {
+                    logger.LogWarning(e, "A change was given up after {Attempts} attempts, each of which met another change", attempt);
+                    throw;
+                }
+                // Of random length, so that requests that met once do not meet again.
+                await Task.Delay(Random.Shared.Next(1, 10 * attempt), ct);
             }
         }
     }
@@ -47,7 +54,7 @@ internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
         }
         catch (DbUpdateConcurrencyException e)
         {
-            throw new ConflictException(e);
+            throw Conflict(e);
         }
         // EF puts these two in an exception of its own.
         catch (Exception e) when (e.GetBaseException() is PostgresException
@@ -55,7 +62,7 @@ internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
             SqlState: PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.SerializationFailure
         })
         {
-            throw new ConflictException(e);
+            throw Conflict(e);
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException
         {
@@ -100,7 +107,7 @@ internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
             SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation, TableName: "ShoppingCartItems"
         })
         {
-            throw new ConflictException(e);
+            throw Conflict(e);
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException
         {
@@ -110,6 +117,11 @@ internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
             throw new DomainException("This item is still used by, or refers to, another item that prevents the change.", e);
         }
     }
+
+    /// <summary>Owners meet conflicts too, while they edit something that has nothing to do with an order.</summary>
+    private ConflictException Conflict(Exception e) => new(e, context.ChangeTracker.Entries<ShoppingCart>().Any()
+        ? "Something in your order was changed at the same moment. Check it and try again."
+        : "This was changed at the same moment by somebody else. Check it and try again.");
 
     /// <summary>
     /// The version belongs to the row of the cart, and PostgreSQL only renews it when that row is written. So it is
@@ -123,7 +135,5 @@ internal sealed class EfUnitOfWork(ApplicationDbContext context) : IUnitOfWork
     }
 
     /// <summary>Another request changed the same data at the same moment. Trying again can help.</summary>
-    private sealed class ConflictException(
-        Exception cause, string message = "Something in your order was changed at the same moment. Check it and try again.")
-        : DomainException(message, cause);
+    private sealed class ConflictException(Exception cause, string message) : DomainException(message, cause);
 }

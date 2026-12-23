@@ -377,7 +377,7 @@ describe("account and checkout", () => {
         expect(screen.getByRole("link", { name: "Cart, 0 items" })).toBeVisible();
         const order = api.requests.find(r => r.call === "POST /api/orders")!;
         expect(order.token).toBe("Bearer token-1");
-        expect(order.body).toMatchObject({ cartId: "cart-1", expectedTotal: 19.99, firstName: "Ada", addressLine1: "1 Main St", country: "Greece" });
+        expect(order.body).toMatchObject({ cartId: "cart-1", expectedTotal: 19.99, expectedAmountDue: 19.99, firstName: "Ada", addressLine1: "1 Main St", country: "Greece" });
     });
 
     test("an order the server refuses says why and keeps what was typed", async () => {
@@ -527,6 +527,20 @@ describe("account and checkout", () => {
         expect(merge).toMatchObject({ body: { cartId: "cart-1" }, token: "Bearer token-1" });
         await user.click(await screen.findByRole("button", addTee));
         await waitFor(() => expect(api.calls()).toContain("POST /api/carts/saved-1/items"));
+    });
+
+    test("goes on with the cart that the server changed, if it has another id", async () => {
+        sessionStorage.setItem("session", JSON.stringify({ email: "ada@example.com", accessToken: "token-1", refreshToken: "refresh-1", expiresAt: Date.now() + 3_600_000 }));
+        localStorage.setItem("cart", "moved-1");
+        const saved = { ...emptyCart, id: "cart-1" };
+        const api = fakeApi({ "GET /carts/moved-1": () => [200, { ...emptyCart, id: "moved-1" }], "POST /carts/moved-1/items": () => [200, saved] });
+        const user = open("/");
+
+        await user.click(await screen.findByRole("button", addTee));
+        await waitFor(() => expect(localStorage.getItem("cart")).toBe("cart-1"));
+        await user.click(await screen.findByRole("button", addTee));
+
+        await waitFor(() => expect(api.calls()).toContain("POST /api/carts/cart-1/items"));
     });
 
     test("registering keeps the visitor's cart", async () => {

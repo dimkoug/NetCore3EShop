@@ -188,6 +188,12 @@ those of the visitor's cart. Signing out takes the id away from the browser; the
 
 The MVC shop calls it from the cookie events in `Program.cs`, the React shop through `POST /api/carts/mine`.
 
+Two requests can change one cart at the same moment, for example a click in one tab and a sign-in in another. The cart has
+a version, and `RepeatOnConflictAsync` does the later one again. If the cart has moved to the account by then, a request of
+that account changes the saved cart and its answer has the new id; a visitor's request is refused, since an id alone must
+not open the cart of an account. An order that is repeated must have the same amount due, offers and gifts as in
+the first attempt, or it is refused.
+
 ### Telling owners about a new order
 
 ```mermaid

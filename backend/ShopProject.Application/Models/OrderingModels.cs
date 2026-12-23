@@ -25,6 +25,9 @@ public class OrderModel : IModel
     /// <summary>At checkout: the total the customer saw. An order at any other price is refused.</summary>
     [ScaffoldColumn(false)] public decimal? ExpectedTotal { get; set; }
 
+    /// <summary>What was left to pay after credit, if the customer saw it. An order with any other amount is refused.</summary>
+    [ScaffoldColumn(false)] public decimal? ExpectedAmountDue { get; set; }
+
     /// <summary>What was ordered. Null for an order without products.</summary>
     public OrderContentModel? Content { get; set; }
 }

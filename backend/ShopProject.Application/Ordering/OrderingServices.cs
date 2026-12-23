@@ -10,7 +10,11 @@ using ShopProject.Domain.Promotions;
 
 namespace ShopProject.Application.Ordering;
 
-/// <summary>Filling, pricing and showing a cart.</summary>
+/// <summary>
+/// Filling, pricing and showing a cart. Signing in can move a cart while a change is on its way, or before it. A change that
+/// comes with the account then goes to the account's saved cart; the id alone never opens that one. Every change
+/// answers with the session id of the cart it was made in, for the browser to use from now on.
+/// </summary>
 public interface IShoppingCartService
 {
     /// <param name="userId">The signed-in account, for offers that depend on the customer.</param>
@@ -20,19 +24,19 @@ public interface IShoppingCartService
     Task<int> CountAsync(string sessionId, CancellationToken ct = default);
 
     /// <exception cref="DomainException">The product does not exist, or the public may not see it.</exception>
-    Task AddAsync(string sessionId, int productId, int quantity = 1, CancellationToken ct = default);
-    Task RemoveAsync(string sessionId, int productId, int quantity = 1, CancellationToken ct = default);
+    Task<string> AddAsync(string sessionId, int productId, int quantity = 1, string? userId = null, CancellationToken ct = default);
+    Task<string> RemoveAsync(string sessionId, int productId, int quantity = 1, string? userId = null, CancellationToken ct = default);
 
-    Task ChooseAsync(
-        string sessionId, DeliveryMethod delivery, PaymentMethod payment, bool useCredit, CancellationToken ct = default);
+    Task<string> ChooseAsync(
+        string sessionId, DeliveryMethod delivery, PaymentMethod payment, bool useCredit, string? userId = null, CancellationToken ct = default);
 
     /// <summary>Adds a coupon code or voucher.</summary>
     /// <exception cref="DomainException">No active offer has this code.</exception>
-    Task EnterCodeAsync(string sessionId, string code, CancellationToken ct = default);
-    Task RemoveCodeAsync(string sessionId, string code, CancellationToken ct = default);
+    Task<string> EnterCodeAsync(string sessionId, string code, string? userId = null, CancellationToken ct = default);
+    Task<string> RemoveCodeAsync(string sessionId, string code, string? userId = null, CancellationToken ct = default);
 
     /// <summary>Chooses, or no longer chooses, an offer that costs points. They are taken when the order is placed.</summary>
-    Task RedeemAsync(string sessionId, int offerId, bool redeem, CancellationToken ct = default);
+    Task<string> RedeemAsync(string sessionId, int offerId, bool redeem, string? userId = null, CancellationToken ct = default);
 
     /// <summary>
     /// To be called when a customer signs in. Moves what the visitor collected to the account's saved cart.
@@ -81,44 +85,40 @@ public sealed class ShoppingCartService(
     public async Task<int> CountAsync(string sessionId, CancellationToken ct = default) =>
         (await carts.FindBySessionAsync(sessionId, ct))?.Items.Sum(i => i.Quantity) ?? 0;
 
-    public Task AddAsync(string sessionId, int productId, int quantity = 1, CancellationToken ct = default) => unitOfWork.RepeatOnConflictAsync(async () =>
-    {
-        if (await products.FindManyAsync([productId], ct) is not [{ Published: true, Deleted: false }])
-            throw new DomainException("This product no longer exists.");
+    public Task<string> AddAsync(string sessionId, int productId, int quantity = 1, string? userId = null, CancellationToken ct = default) =>
+        ChangeAsync(sessionId, userId, async cart =>
+        {
+            if (await products.FindManyAsync([productId], ct) is not [{ Published: true, Deleted: false }])
+                throw new DomainException("This product no longer exists.");
+            cart.Add(productId, quantity);
+            cart.Touch(clock.GetUtcNow().UtcDateTime);
+        }, ct, create: true);
 
-        var cart = await carts.FindBySessionAsync(sessionId, ct);
-        if (cart is null) carts.Add(cart = new ShoppingCart(sessionId));
-        cart.Add(productId, quantity);
-        cart.Touch(clock.GetUtcNow().UtcDateTime);
-        await unitOfWork.SaveChangesAsync(ct);
-        return cart;
-    }, ct);
-
-    public Task RemoveAsync(string sessionId, int productId, int quantity = 1, CancellationToken ct = default) =>
-        ChangeAsync(sessionId, cart =>
+    public Task<string> RemoveAsync(string sessionId, int productId, int quantity = 1, string? userId = null, CancellationToken ct = default) =>
+        ChangeAsync(sessionId, userId, cart =>
         {
             cart.Remove(productId, quantity);
             if (!cart.IsEmpty) cart.Touch(clock.GetUtcNow().UtcDateTime);
         }, ct);
 
-    public Task ChooseAsync(
-        string sessionId, DeliveryMethod delivery, PaymentMethod payment, bool useCredit, CancellationToken ct = default) =>
-        ChangeAsync(sessionId, cart => cart.Choose(delivery, payment, useCredit), ct);
+    public Task<string> ChooseAsync(
+        string sessionId, DeliveryMethod delivery, PaymentMethod payment, bool useCredit, string? userId = null, CancellationToken ct = default) =>
+        ChangeAsync(sessionId, userId, cart => cart.Choose(delivery, payment, useCredit), ct);
 
-    public async Task EnterCodeAsync(string sessionId, string code, CancellationToken ct = default)
+    public async Task<string> EnterCodeAsync(string sessionId, string code, string? userId = null, CancellationToken ct = default)
     {
         code = Offer.NormalizeCode(code ?? "");
         var known = (await offers.ListActiveAsync(settings.LocalNow(clock), ct)).Exists(o => o.Code == code)
             || (await offers.FindVouchersAsync([code], ct)).Count > 0;
         if (!known) throw new DomainException("This code is not valid.");
-        await ChangeAsync(sessionId, cart => cart.EnterCode(code), ct);
+        return await ChangeAsync(sessionId, userId, cart => cart.EnterCode(code), ct);
     }
 
-    public Task RemoveCodeAsync(string sessionId, string code, CancellationToken ct = default) =>
-        ChangeAsync(sessionId, cart => cart.RemoveCode(code), ct);
+    public Task<string> RemoveCodeAsync(string sessionId, string code, string? userId = null, CancellationToken ct = default) =>
+        ChangeAsync(sessionId, userId, cart => cart.RemoveCode(code), ct);
 
-    public Task RedeemAsync(string sessionId, int offerId, bool redeem, CancellationToken ct = default) =>
-        ChangeAsync(sessionId, cart => cart.Redeem(offerId, redeem), ct);
+    public Task<string> RedeemAsync(string sessionId, int offerId, bool redeem, string? userId = null, CancellationToken ct = default) =>
+        ChangeAsync(sessionId, userId, cart => cart.Redeem(offerId, redeem), ct);
 
     public Task<string> SignInAsync(string? sessionId, string userId, CancellationToken ct = default) => unitOfWork.RepeatOnConflictAsync(async () =>
     {
@@ -145,13 +145,40 @@ public sealed class ShoppingCartService(
         return saved.SessionId;
     }, ct);
 
-    private Task ChangeAsync(string sessionId, Action<ShoppingCart> change, CancellationToken ct) => unitOfWork.RepeatOnConflictAsync(async () =>
+    private Task<string> ChangeAsync(string sessionId, string? userId, Action<ShoppingCart> change, CancellationToken ct) =>
+        ChangeAsync(sessionId, userId, cart =>
+        {
+            change(cart);
+            return Task.CompletedTask;
+        }, ct);
+
+    /// <param name="create">Makes a new cart if there is none. Otherwise there is nothing to change.</param>
+    private Task<string> ChangeAsync(
+        string sessionId, string? userId, Func<ShoppingCart, Task> change, CancellationToken ct, bool create = false)
     {
-        if (await carts.FindBySessionAsync(sessionId, ct) is not { } cart) return false;
-        change(cart);
-        await unitOfWork.SaveChangesAsync(ct);
-        return true;
-    }, ct);
+        var found = false;
+        return unitOfWork.RepeatOnConflictAsync(async () =>
+        {
+            var cart = await carts.FindBySessionAsync(sessionId, ct) ?? (userId is null ? null : await carts.FindByUserAsync(userId, ct));
+            if (cart is null)
+            {
+                // It was there a moment ago. Only signing in removes a cart, and a success here would hide a lost change.
+                if (found) throw new DomainException("Your cart was moved to your account when you signed in. Reload the page and try again.");
+                if (!create) return sessionId;
+                // Added only when the change was accepted.
+                await change(cart = new ShoppingCart(sessionId));
+                carts.Add(cart);
+            }
+            else
+            {
+                found = true;
+                await change(cart);
+            }
+
+            await unitOfWork.SaveChangesAsync(ct);
+            return cart.SessionId;
+        }, ct);
+    }
 }
 
 /// <summary>Turns a cart into an order.</summary>
@@ -180,13 +207,21 @@ public sealed class CheckoutService(
     public async Task<int> PlaceOrderAsync(
         string sessionId, OrderModel customer, string? userId = null, CancellationToken ct = default)
     {
-        // After a conflict the price is worked out and compared again, so nothing is ordered that the customer did not see.
-        var order = await unitOfWork.RepeatOnConflictAsync(() => SaveOrderAsync(sessionId, customer, userId, ct), ct);
+        // The total alone does not show that credit or a gift is gone. So after a conflict the order must be the same as in the
+        // first attempt, the last thing that the customer can have seen.
+        (decimal AmountDue, IReadOnlyList<AppliedOffer> Offers)? first = null;
+        var order = await unitOfWork.RepeatOnConflictAsync(() => SaveOrderAsync(sessionId, customer, userId, (amountDue, applied) =>
+        {
+            first ??= (amountDue, applied);
+            return first.Value.AmountDue == amountDue && first.Value.Offers.SequenceEqual(applied);
+        }, ct), ct);
         await notifier.OrderPlacedAsync(new OrderPlaced(order.Id, $"{customer.FirstName} {customer.LastName}", order.Total));
         return order.Id;
     }
 
-    private async Task<Order> SaveOrderAsync(string sessionId, OrderModel customer, string? userId, CancellationToken ct)
+    /// <param name="isAsBefore">Whether the amount due and the offers are those of the first attempt.</param>
+    private async Task<Order> SaveOrderAsync(
+        string sessionId, OrderModel customer, string? userId, Func<decimal, IReadOnlyList<AppliedOffer>, bool> isAsBefore, CancellationToken ct)
     {
         var cart = await carts.FindBySessionAsync(sessionId, ct) ?? throw new DomainException("Your cart is empty.");
         if (userId is not null && await customers.FindByUserAsync(userId, ct) is null)
@@ -204,7 +239,9 @@ public sealed class CheckoutService(
         var order = Order.Place(
             OrderMapper.ToCustomer(customer), cart, await products.FindManyAsync([.. ids], ct), now, quote, credit, account?.Id,
             usedVouchers.Select(v => v.Code));
-        if (customer.ExpectedTotal is { } expected && expected != quote.Total)
+        if (!isAsBefore(order.AmountDue, quote.Offers)
+            || customer.ExpectedTotal is { } total && total != quote.Total
+            || customer.ExpectedAmountDue is { } amountDue && amountDue != order.AmountDue)
             throw new DomainException("The price of your cart has changed. Check the new total before you order.");
 
         foreach (var voucher in usedVouchers) voucher.Use(now);

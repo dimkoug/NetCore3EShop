@@ -57,7 +57,7 @@ public class ShoppingCartController(IShoppingCartService cart, CartSession sessi
     {
         try
         {
-            await cart.AddAsync(session.Id, productId);
+            session.Use(await cart.AddAsync(session.Id, productId, userId: session.UserId));
         }
         catch (DomainException e)
         {
@@ -72,7 +72,7 @@ public class ShoppingCartController(IShoppingCartService cart, CartSession sessi
     {
         try
         {
-            await cart.RemoveAsync(session.Id, productId);
+            session.Use(await cart.RemoveAsync(session.Id, productId, userId: session.UserId));
         }
         catch (DomainException e)
         {
@@ -85,25 +85,25 @@ public class ShoppingCartController(IShoppingCartService cart, CartSession sessi
 
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> Choose(DeliveryMethod delivery, PaymentMethod payment, bool useCredit) =>
-        ChangeAsync(() => cart.ChooseAsync(session.Id, delivery, payment, useCredit));
+        ChangeAsync(() => cart.ChooseAsync(session.Id, delivery, payment, useCredit, session.UserId));
 
     /// <summary>Adds a coupon code or voucher.</summary>
     [HttpPost, ValidateAntiForgeryToken]
-    public Task<IActionResult> EnterCode(string code) => ChangeAsync(() => cart.EnterCodeAsync(session.Id, code));
+    public Task<IActionResult> EnterCode(string code) => ChangeAsync(() => cart.EnterCodeAsync(session.Id, code, session.UserId));
 
     [HttpPost, ValidateAntiForgeryToken]
-    public Task<IActionResult> RemoveCode(string code) => ChangeAsync(() => cart.RemoveCodeAsync(session.Id, code));
+    public Task<IActionResult> RemoveCode(string code) => ChangeAsync(() => cart.RemoveCodeAsync(session.Id, code, session.UserId));
 
     /// <summary>Chooses, or no longer chooses, an offer that costs points.</summary>
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> Redeem(int offerId, bool redeem) =>
-        ChangeAsync(() => cart.RedeemAsync(session.Id, offerId, redeem));
+        ChangeAsync(() => cart.RedeemAsync(session.Id, offerId, redeem, session.UserId));
 
-    private async Task<IActionResult> ChangeAsync(Func<Task> change)
+    private async Task<IActionResult> ChangeAsync(Func<Task<string>> change)
     {
         try
         {
-            await change();
+            session.Use(await change());
         }
         catch (DomainException e)
         {
@@ -165,7 +165,7 @@ public class CheckoutController(
     {
         try
         {
-            await cart.ChooseAsync(session.Id, delivery, payment, useCredit);
+            session.Use(await cart.ChooseAsync(session.Id, delivery, payment, useCredit, session.UserId));
             return RedirectToAction(nameof(Review));
         }
         catch (DomainException e)

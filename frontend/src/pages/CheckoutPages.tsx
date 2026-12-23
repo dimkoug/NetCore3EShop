@@ -41,7 +41,7 @@ export function CheckoutPage() {
         setError("");
         try {
             const { id } = await request<{ id: number }>(
-                "/orders", { method: "POST", token, body: { ...details, cartId: cart!.id, expectedTotal: cart!.total } });
+                "/orders", { method: "POST", token, body: { ...details, cartId: cart!.id, expectedTotal: cart!.total, expectedAmountDue: cart!.amountDue } });
             navigate("/order-placed", { replace: true, state: { id } });
             // The order is placed, so a failure here must not look like a failed order.
             await reloadCart().catch(() => {});

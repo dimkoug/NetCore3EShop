@@ -6,8 +6,12 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using ShopProject.Application.Abstractions;
+using ShopProject.Domain.Common;
 using ShopProject.Domain.Ordering;
 using ShopProject.Domain.Promotions;
+using ShopProject.Infrastructure.Persistence;
 
 namespace ShopProject.IntegrationTests;
 
@@ -19,8 +23,10 @@ public sealed class CartConflictTests : IAsyncDisposable
 {
     private const int Phone = 1, Tee = 11; // 699.00 and 19.99
     private const string Conflict = "changed at the same moment";
+    private const string Moved = "moved to your account";
     private readonly ShopFixture _shop;
     private readonly BeforeSave _beforeSave = new();
+    private readonly WarningLog _log = new();
     private readonly WebApplicationFactory<Api.Program> _api;
     private readonly HttpClient _client;
     private readonly HttpClient _rival;
@@ -30,7 +36,7 @@ public sealed class CartConflictTests : IAsyncDisposable
     {
         _shop = shop;
         _api = shop.Api.WithWebHostBuilder(web =>
-            web.ConfigureTestServices(services => services.AddSingleton<IInterceptor>(_beforeSave)));
+            web.ConfigureTestServices(services => services.AddSingleton<IInterceptor>(_beforeSave).AddSingleton<ILoggerProvider>(_log)));
         _client = _api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
         _rival = shop.ApiClient();
     }
@@ -139,6 +145,131 @@ public sealed class CartConflictTests : IAsyncDisposable
         Assert.Contains(lines, l => l.Product == product);
     }
 
+    /// <summary>The visitor's cart is gone when the change is tried again. Without a sign-in nobody may touch the saved one.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_visitor_whose_cart_moves_during_a_change_is_told(bool add)
+    {
+        await RegisterAsync();
+        _client.DefaultRequestHeaders.Authorization = null;
+        var visitor = await CartWithAsync(Phone, Phone);
+        var saved = "";
+        _beforeSave.Once(async () => saved = await MergeAsync(_rival, visitor));
+
+        var response = add
+            ? await _client.PostAsJsonAsync($"{visitor}/items", new { productId = Tee })
+            : await _client.DeleteAsync($"{visitor}/items/{Phone}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(Moved, await response.Content.ReadAsStringAsync());
+        Assert.Null(await FindAsync(visitor));
+        Assert.Equal([(Phone, 2)], await LinesAsync(saved));
+    }
+
+    /// <param name="during">The cart moves while the change runs, or has moved before it began, for example in another tab.</param>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task A_customer_whose_cart_has_moved_changes_the_saved_one(bool add, bool during)
+    {
+        await RegisterAsync();
+        var visitor = await CartWithAsync(Phone, Phone);
+        var saved = "";
+        if (during) _beforeSave.Once(async () => saved = await MergeAsync(_rival, visitor));
+        else saved = await MergeAsync(_rival, visitor);
+
+        var response = await OkAsync(add
+            ? _client.PostAsJsonAsync($"{visitor}/items", new { productId = Tee })
+            : _client.DeleteAsync($"{visitor}/items/{Phone}"));
+
+        // The answer names the cart that was changed, so that the browser goes on with it.
+        Assert.Equal(saved, AddressOf(await response.Content.ReadFromJsonAsync<JsonElement>()));
+        Assert.Null(await FindAsync(visitor));
+        Assert.Equal(add ? [(Phone, 2), (Tee, 1)] : [(Phone, 1)], await LinesAsync(saved));
+    }
+
+    [Fact]
+    public async Task The_mvc_shop_goes_on_with_the_saved_cart_too()
+    {
+        await RegisterAsync();
+        var browser = await _shop.SignedInBrowserAsync(_email);
+        // Another id than the one in the browser's cookie.
+        var saved = Guid.NewGuid().ToString();
+        Assert.Equal(1, await _shop.QueryAsync(db => db.ShoppingCarts.Where(c => db.Users.Any(u => u.Email == _email && u.Id == c.UserId))
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.SessionId, saved))));
+
+        var page = await browser.GetStringAsync($"/ShoppingCart/AddToShoppingCart?productId={Tee}");
+
+        Assert.Equal([(Tee, 1)], await LinesAsync($"/api/carts/{saved}"));
+        // The page after it shows the saved cart, so the browser has its id.
+        Assert.Contains("Aurora One Case", page);
+    }
+
+    /// <summary>The total is the same as before, but the credit is gone.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Credit_that_another_order_used_is_not_charged_unseen(bool during)
+    {
+        await RegisterAsync();
+        await _shop.QueryAsync(db => db.Customers.Where(c => c.Email == _email).ExecuteUpdateAsync(set => set.SetProperty(c => c.Credit, 50m)));
+        var (first, second) = (await CartWithAsync(Phone), await CartWithAsync(Phone));
+        foreach (var cart in new[] { first, second })
+            await OkAsync(_rival.PutAsJsonAsync($"{cart}/choices", new { delivery = "Standard", payment = "BankTransfer", useCredit = true }));
+        if (during) _beforeSave.Once(() => OkAsync(OrderAsync(_rival, first, 699m)));
+        else await OkAsync(OrderAsync(_rival, first, 699m, 649m));
+
+        var response = await OrderAsync(_client, second, 699m, during ? null : 649m);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Check the new total", await response.Content.ReadAsStringAsync());
+        Assert.Equal(649m, Assert.Single(await OrdersAsync()).AmountDue);
+        Assert.Equal([(Phone, 1)], await LinesAsync(second));
+    }
+
+    [Fact]
+    public async Task The_last_gift_that_another_order_took_is_not_missing_unseen()
+    {
+        var code = await NewCodeAsync(new OfferRule
+        {
+            Type = OfferType.Gift, Required = new() { Products = [Phone] }, Rewarded = new() { Products = [Tee] },
+            Activation = OfferActivation.CouponCode
+        }, maxUses: 1);
+        var (first, second) = (await CartWithAsync(Phone), await CartWithAsync(Phone));
+        foreach (var cart in new[] { first, second }) await OkAsync(_rival.PostAsJsonAsync($"{cart}/codes", new { code }));
+        _beforeSave.Once(() => OkAsync(OrderAsync(_rival, first, 699m)));
+
+        var response = await OrderAsync(_client, second, 699m);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Check the new total", await response.Content.ReadAsStringAsync());
+        Assert.Single(await OrdersAsync());
+        Assert.Equal([(Phone, 1)], await LinesAsync(second));
+    }
+
+    /// <summary>PostgreSQL refuses the save itself, as it does with a deadlock. No cart is involved, so the text must not name one.</summary>
+    [Fact]
+    public async Task A_conflict_that_postgresql_finds_is_told_without_naming_an_order()
+    {
+        var code = await NewCodeAsync();
+        await using var scope = _shop.Api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead);
+        var offer = await db.Offers.SingleAsync(o => o.Code == code);
+        await _shop.QueryAsync(other => other.Offers.Where(o => o.Code == code).ExecuteUpdateAsync(set => set.SetProperty(o => o.Title, "Rival")));
+        db.Entry(offer).Property(o => o.Title).IsModified = true;
+
+        var refused = await Assert.ThrowsAnyAsync<DomainException>(() =>
+            scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync());
+
+        Assert.Equal(Npgsql.PostgresErrorCodes.SerializationFailure, Assert.IsType<Npgsql.PostgresException>(refused.GetBaseException()).SqlState);
+        Assert.Contains(Conflict, refused.Message);
+        Assert.DoesNotContain("order", refused.Message);
+    }
+
     [Theory]
     [InlineData(Phone)]
     [InlineData(Tee)]
@@ -156,15 +287,17 @@ public sealed class CartConflictTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task An_order_without_an_expected_price_has_the_added_product()
+    public async Task An_order_without_an_expected_price_is_refused_too_when_a_product_is_added_meanwhile()
     {
         var cart = await CartWithAsync(Phone);
         _beforeSave.Once(() => AddAsync(_rival, cart, Phone));
 
-        await OkAsync(OrderAsync(_client, cart));
+        var response = await OrderAsync(_client, cart);
 
-        Assert.Equal(2, Assert.Single(Assert.Single(await OrdersAsync()).Lines).Quantity);
-        Assert.Empty(await LinesAsync(cart));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Check the new total", await response.Content.ReadAsStringAsync());
+        Assert.Equal([(Phone, 2)], await LinesAsync(cart));
+        Assert.Empty(await OrdersAsync());
     }
 
     [Theory]
@@ -218,6 +351,7 @@ public sealed class CartConflictTests : IAsyncDisposable
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains(Conflict, await response.Content.ReadAsStringAsync());
         Assert.InRange(attempts, 2, 20);
+        Assert.Contains(_log.Warnings, w => w.Contains($"{attempts} attempts"));
         Assert.Equal([(Phone, 1), (Tee, attempts)], await LinesAsync(cart));
     }
 
@@ -281,10 +415,12 @@ public sealed class CartConflictTests : IAsyncDisposable
         Assert.Equal(6, ordered + (await LinesAsync(cart)).Sum(l => l.Quantity));
     }
 
+    /// <summary>A visitor's cart. What a signed-in client adds to an unknown cart goes to the saved one.</summary>
     private async Task<string> CartWithAsync(params int[] products)
     {
-        var cart = await ShopApiTests.NewCartAsync(_rival);
-        foreach (var product in products) await AddAsync(_rival, cart, product);
+        var visitor = _shop.ApiClient();
+        var cart = await ShopApiTests.NewCartAsync(visitor);
+        foreach (var product in products) await AddAsync(visitor, cart, product);
         return cart;
     }
 
@@ -298,14 +434,16 @@ public sealed class CartConflictTests : IAsyncDisposable
     private static async Task<string> MergeAsync(HttpClient client, string cart)
     {
         var response = await OkAsync(client.PostAsJsonAsync("/api/carts/mine", new { cartId = Guid.Parse(cart.Split('/')[^1]) }));
-        return $"/api/carts/{(await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid()}";
+        return AddressOf(await response.Content.ReadFromJsonAsync<JsonElement>());
     }
 
-    private Task<HttpResponseMessage> OrderAsync(HttpClient client, string cart, decimal? expectedTotal = null) =>
+    private static string AddressOf(JsonElement cart) => $"/api/carts/{cart.GetProperty("id").GetGuid()}";
+
+    private Task<HttpResponseMessage> OrderAsync(HttpClient client, string cart, decimal? expectedTotal = null, decimal? expectedAmountDue = null) =>
         client.PostAsJsonAsync("/api/orders", new
         {
             cartId = Guid.Parse(cart.Split('/')[^1]), firstName = "Ada", lastName = "Lovelace", email = _email,
-            addressLine1 = "1 Main St", zipCode = "12345", city = "Athens", country = "Greece", expectedTotal
+            addressLine1 = "1 Main St", zipCode = "12345", city = "Athens", country = "Greece", expectedTotal, expectedAmountDue
         });
 
     /// <summary>A new account, to which both clients are signed in.</summary>
@@ -321,11 +459,11 @@ public sealed class CartConflictTests : IAsyncDisposable
         }
     }
 
-    private Task<string> NewCodeAsync() => _shop.QueryAsync(async db =>
+    private Task<string> NewCodeAsync(OfferRule? rule = null, int? maxUses = null) => _shop.QueryAsync(async db =>
     {
         var code = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
         db.Add(new Offer(new OfferDetails($"Offer {code}", "-", DateTime.Today.AddDays(-2), DateTime.Today.AddDays(2), true, false,
-            new OfferRule { Type = OfferType.Basket, Value = 10, Activation = OfferActivation.CouponCode }, code)));
+            rule ?? new OfferRule { Type = OfferType.Basket, Value = 10, Activation = OfferActivation.CouponCode }, code, maxUses)));
         await db.SaveChangesAsync();
         return code;
     });
@@ -348,6 +486,21 @@ public sealed class CartConflictTests : IAsyncDisposable
 
     private Task<List<Order>> OrdersAsync() =>
         _shop.QueryAsync(db => db.Orders.Include(o => o.Lines).Where(o => o.Customer.Email == _email).ToListAsync());
+
+    private sealed class WarningLog : ILoggerProvider, ILogger
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Warnings { get; } = [];
+
+        public ILogger CreateLogger(string categoryName) => this;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel level) => level == LogLevel.Warning;
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? error, Func<TState, Exception?, string> text)
+        {
+            if (IsEnabled(level)) Warnings.Enqueue(text(state, error));
+        }
+
+        public void Dispose() { }
+    }
 
     /// <summary>Lets something else happen just before a request saves the cart it has read.</summary>
     private sealed class BeforeSave : SaveChangesInterceptor

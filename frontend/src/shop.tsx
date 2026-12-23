@@ -39,7 +39,11 @@ function useShopState() {
     /** Runs a change to the cart and shows the reason if it is refused. Answers whether it was accepted. */
     const change = useCallback(async (send: (cart: string) => Promise<Cart>, done?: Notice) => {
         try {
-            setCart(await send(await getCartId()));
+            const id = await getCartId();
+            const changed = await send(id);
+            // Signing in, perhaps in another tab, had moved the cart. Not if this browser has a newer one by now.
+            if (changed.id !== id && localStorage.getItem(cartKey) === id) localStorage.setItem(cartKey, changed.id);
+            setCart(changed);
             setNotice(done ?? null);
             return true;
         } catch (error) {
