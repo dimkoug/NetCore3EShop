@@ -2,7 +2,11 @@
 
 An e-shop with a React front end, a REST API and a management area, on .NET 11 and PostgreSQL. This document explains how the code
 is divided, how a request travels through it, and why it is built this way. How to run it is in the
-[README](README.md).
+[README](README.md), the words of the shop are in [CONTEXT](CONTEXT.md).
+
+**Where this is going:** shop and management move to one React app, with `ShopProject.Api` as the only backend. After
+that `ShopProject.MVC` and its container `web` are removed. What is new belongs in the API and in React; until the
+end both shops work on one database, and parts marked "MVC" below still exist.
 
 ## Running system
 
@@ -122,9 +126,10 @@ How offers combine:
 
 At checkout:
 
-- The price is worked out again. If it is not the total the customer saw, the order is refused with a message.
+- The price is worked out again. If the total, or what is left to pay after credit, is not what the customer saw, the
+  order is refused with a message.
 - Vouchers, offers with a limited number of uses, points and credit are guarded by PostgreSQL's row version (`xmin`).
-  When two orders use the last one at the same moment, one of them is refused.
+  When two orders use the last one at the same moment, one of them is tried again, found to differ and refused.
 - Cashback, points and referral credit are booked in the same transaction as the order.
 
 Deleting an order (`OrderAdministration`) undoes all of this, also in one transaction. Rewards that were already spent
@@ -153,7 +158,7 @@ Mapping is written by hand: it is short, checked by the compiler, and needs no e
 ```mermaid
 sequenceDiagram
     actor Customer
-    participant C as CheckoutController
+    participant C as CheckoutController (MVC)<br/>or OrdersController (API)
     participant S as CheckoutService
     participant O as Order
     participant U as IUnitOfWork
@@ -175,7 +180,7 @@ Before that, both shops lead through the same steps: guest or account (skipped w
 payment, review. The MVC shop keeps the address in an encrypted cookie, the React shop in the open page. A guest's order has no
 `CustomerId` and earns nothing.
 
-The React shop takes the same path through `POST /api/orders`, with the cart's id in the address. A request with an
+The React shop takes the same path through `POST /api/orders`, with the cart's id in the request. A request with an
 expired token is refused instead of becoming a guest's order.
 
 ### Carts and accounts
@@ -261,6 +266,8 @@ The owner's lists of orders and customers have pages, newest first, and a search
   event, are stored as typed.
 - **Queries:** entities with several collections use split queries. Menus and select lists use `ListPlainAsync`, which
   loads no related data. `QueryCountTests` fails when a page needs more queries as the shop grows (N+1).
+- **Simultaneous changes:** offers, vouchers, customers and carts have a version (`xmin`). `EfUnitOfWork` turns a conflict into
+  a message; for carts and orders it reads again and repeats, after a short random pause, ten times at most.
 - **Schema:** migrations are in `ShopProject.Infrastructure/Persistence/Migrations` and are applied by the migrator,
   never by the running apps.
 

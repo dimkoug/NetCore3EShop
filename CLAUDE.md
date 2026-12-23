@@ -25,7 +25,8 @@ on now" in `CONTEXT.md`.
 
 ## Where to look
 
-Read only what the task needs.
+`CONTEXT.md` and `architecture.md` are the context of every task: read both before you start, and work by what they say. Read
+the rest only when the task needs it.
 
 | Task | Read |
 |---|---|
@@ -33,7 +34,7 @@ Read only what the task needs.
 | What the shop does, what a word means | `CONTEXT.md` |
 | Earlier decisions and lessons | `MEMORY.md`; add to it when you learn something that the code does not show |
 | Anything in `backend/`, `backend/tests/` or `frontend/` | The `CLAUDE.md` there; it loads by itself |
-| Why something is built the way it is | The matching section of `architecture.md` (`grep '^#' architecture.md`) |
+| How the parts work together and why | `architecture.md` |
 | Settings, API, running it | `README.md` |
 | What is still to do | `TODO.md` |
 

@@ -23,11 +23,15 @@ It began as a .NET 5 shop with server-rendered pages and is now .NET 11 with a R
 
 | Word | Meaning |
 |---|---|
+| Department | A category at the top level. The front page shows those with something to sell, and a search can stay in one |
 | Lowest category | A category with none below it. Only these can hold products |
 | Category closure | A table with every pair of a category and one above it. The database keeps it up to date |
 | Feature, feature value | A property such as Colour, and one of its values such as Red. The code says `FeatureAttribute` |
+| Featured product | Marked by the owner. Shown on the front page, filled up with the first others |
 | Offer | A rule that lowers a price or gives something. It has a type, conditions and a way to be activated |
 | Voucher | A code for one offer that works once |
+| Total, amount due | What the order costs; what is left of it after credit. An order needs both to be what the customer saw |
+| Visitor's cart, saved cart | The first is found by a random id in the browser; the second belongs to an account. Signing in adds the first to the second |
 | Points, credit | Points are earned and spent on offers; credit is money the shop owes the customer |
 | Published, deleted | Customers see only what is published and not deleted. Some lists of owners show the rest too |
 | Outbox | Table of emails still to be sent. An order and its email are saved together, so none is lost |
@@ -39,3 +43,14 @@ It began as a .NET 5 shop with server-rendered pages and is now .NET 11 with a R
 Shop and management move to one React app behind nginx, with `ShopProject.Api` as the only backend; the MVC project is
 then removed. The plan is `docs/superpowers/plans/2026-12-22-react-everywhere.md`, the branch `react-cms`. Until that is
 finished both front ends work side by side on one database, and a change to one must not break the other.
+
+| Part | State on 2026-12-23 |
+|---|---|
+| API for managing everything, accounts, live orders, emails, pictures | Done |
+| Shop in React with the new look, front page, checkout | Done |
+| Management area in React | Next: frame and simple sections, then catalogue, then sales |
+| Public pages for blog, events, press releases and offers | To do |
+| Account pages in React, removal of the MVC project | To do |
+| Merge to `master`, push, rebuild of the user's shop | At the very end, when everything is checked |
+
+New features after that are in `TODO.md`.
