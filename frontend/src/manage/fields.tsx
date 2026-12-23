@@ -7,8 +7,7 @@ import { pictureAddress, useManage, useManageApi, type Option, type Upload } fro
 
 export type Values = Record<string, unknown>;
 
-/** A choice with `kept` stays where it is already chosen, but cannot be chosen anew. */
-export interface Choice { value: string; label: string; kept?: boolean }
+export interface Choice { value: string; label: string }
 
 /**
  * One field of a form. `requiredWhen` is for fields that are only required together with others. `part` puts fields that follow
@@ -86,8 +85,7 @@ export function FieldInput(props: InputProps) {
 type Choices = { id: string | number; title: string }[];
 
 function FixedOptions({ choices, ...props }: InputProps & { choices: Choice[] }) {
-    const [atStart] = useState(props.value);
-    return <Select {...props} options={choices.filter(c => !c.kept || c.value === atStart).map(c => ({ id: c.value, title: c.label }))} />;
+    return <Select {...props} options={choices.map(c => ({ id: c.value, title: c.label }))} />;
 }
 
 function OptionsOfSection({ section, without, ...props }: InputProps & { section: string; without?: number }) {

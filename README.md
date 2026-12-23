@@ -124,6 +124,7 @@ an owner.
 | `PUT` or `DELETE /api/carts/{id}/points/{offerId}` | Pay for an offer with points, or not |
 | `GET /api/account`, `PUT /api/account/birthday` | Email, roles, points, credit, referral code; enter the birthday once |
 | `PUT /api/account/news` `{"wanted": true}`, `POST /api/account/news/stop` `{"key"}` | Emails about offers; stop them with the key from the link in one of them, without a token |
+| `GET /api/manage/offers/{id}/prices`, `PUT`, `DELETE .../prices/{productId}` `{"price": 9.90}` | For owners: the special prices of an offer |
 | `POST /api/manage/offers/{id}/vouchers/email` `{"group": null}` | For owners: email a voucher to every customer, or a group, who wants such emails and has none for this offer. Answers `sent` |
 | `GET /api/account/orders?page=`, `GET .../{id}` | The orders of the account, 10 per page; one with its products, address and what the customer can do |
 | `POST /api/account/orders/{id}/cancel`, `POST .../{id}/return` `{"reason"}` | Cancel an order that was not sent; ask to return one until 14 days after delivery |

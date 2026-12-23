@@ -64,6 +64,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderProgress, OrderProgress>();
         services.AddScoped<CartPricing>();
         services.AddScoped<IVoucherService, VoucherService>();
+        services.AddScoped<ISpecialPrices, SpecialPrices>();
         services.AddScoped<IWishList, WishList>();
         services.AddScoped<IAccountService, AccountService>();
         return services;

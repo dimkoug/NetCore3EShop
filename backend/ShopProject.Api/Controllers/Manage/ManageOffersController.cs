@@ -13,6 +13,8 @@ public sealed record VoucherEmailRequest(string? Group);
 
 public sealed record VoucherEmailResult(int Sent);
 
+public sealed record SpecialPriceRequest(decimal Price);
+
 /// <param name="Values">What to fill in, by the name of the field of an offer.</param>
 /// <param name="ToDo">What the owner still has to choose, if anything.</param>
 public sealed record ReadyMadeOffer(string Title, string Example, string? ToDo, IReadOnlyDictionary<string, string> Values);
@@ -32,6 +34,19 @@ public class ManageOffersController(ICrudService<OfferModel> service, IVoucherSe
             new ReadyMadeOffer(t.Title, t.Example, t.ToDo, OfferTemplates.Values(t, now)
                 .ToDictionary(v => JsonNamingPolicy.CamelCase.ConvertName(v.Key), v => v.Value)))));
     }
+
+    [HttpGet("{id:int}/prices")]
+    public async Task<ActionResult<List<SpecialPriceModel>>> Prices(int id, [FromServices] ISpecialPrices prices) =>
+        await prices.ListAsync(id) is { } found ? found : NotFound();
+
+    /// <summary>Gives a product its price in this offer, instead of an earlier one.</summary>
+    [HttpPut("{id:int}/prices/{productId:int}")]
+    public async Task<IActionResult> PutPrice(int id, int productId, SpecialPriceRequest request, [FromServices] ISpecialPrices prices) =>
+        await prices.SetAsync(id, productId, request.Price) ? NoContent() : NotFound();
+
+    [HttpDelete("{id:int}/prices/{productId:int}")]
+    public async Task<IActionResult> DeletePrice(int id, int productId, [FromServices] ISpecialPrices prices) =>
+        await prices.RemoveAsync(id, productId) ? NoContent() : NotFound();
 
     [HttpGet("{id:int}/vouchers")]
     public async Task<ActionResult<List<VoucherModel>>> Vouchers(int id) =>

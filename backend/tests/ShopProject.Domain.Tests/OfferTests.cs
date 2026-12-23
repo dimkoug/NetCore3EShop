@@ -28,4 +28,18 @@ public class OfferTests
     [Fact]
     public void Offer_price_cannot_be_negative() =>
         Assert.Throws<DomainException>(() => new Offer(Details()).SetPrice(1, -1m));
+
+    [Fact]
+    public void A_special_price_can_be_taken_away_and_there_cannot_be_endless_ones()
+    {
+        var offer = new Offer(Details());
+        for (var product = 1; product <= Offer.MaxPrices; product++) offer.SetPrice(product, 1);
+
+        Assert.Throws<DomainException>(() => offer.SetPrice(Offer.MaxPrices + 1, 1));
+        offer.SetPrice(1, 2); // changing one is still possible
+
+        Assert.True(offer.RemovePrice(1));
+        Assert.False(offer.RemovePrice(1));
+        offer.SetPrice(Offer.MaxPrices + 1, 1);
+    }
 }

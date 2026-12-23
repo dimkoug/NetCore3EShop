@@ -265,14 +265,15 @@ describe("offers", () => {
         expect(api.stored.offers).toEqual(before);
     });
 
-    test("special prices can stay, but not be chosen for others", async () => {
+    test("special prices are only shown for offers that have them", async () => {
         fakeManageApi();
         const { router } = openAsOwner("/manage/offers/1");
         expect(await screen.findByLabelText("Type")).toHaveDisplayValue("Special price per product");
+        expect(await screen.findByRole("region", { name: "Special prices" })).toBeVisible();
 
         await act(() => router.navigate("/manage/offers/2"));
         expect(await screen.findByLabelText("Type")).toHaveDisplayValue("Discount on the whole cart");
-        expect(screen.queryByRole("option", { name: "Special price per product" })).toBeNull();
+        expect(screen.queryByRole("region", { name: "Special prices" })).toBeNull();
     });
 
     test("customers are chosen by their email address", async () => {
@@ -346,6 +347,54 @@ describe("ready-made offers", () => {
         await user.click(button("Try again"));
 
         await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    });
+});
+
+describe("special prices", () => {
+    const panel = async () => within(await screen.findByRole("region", { name: "Special prices" }));
+
+    test("are listed, added, changed and removed", async () => {
+        const api = fakeManageApi();
+        const { user } = openAsOwner("/manage/offers/1");
+        const prices = await panel();
+        expect((await row(/Product 1/)).join(" ")).toMatch(/1,299\.50.*999\.00/);
+
+        await user.type(prices.getByRole("searchbox", { name: "Product" }), "Product 2");
+        await user.click(await prices.findByRole("button", { name: "Product 2" }));
+        await user.type(prices.getByLabelText("Special price in euros"), "19.90");
+        await user.click(prices.getByRole("button", { name: "Save price" }));
+        expect(await prices.findByRole("row", { name: /Product 2.*19\.90/ })).toBeVisible();
+        expect(api.sent("PUT /api/manage/offers/1/prices/2")).toEqual([{ price: 19.9 }]);
+        expect(prices.getByLabelText("Special price in euros")).toHaveValue(null);
+
+        await user.click(prices.getByRole("button", { name: "Change the price of Product 1" }));
+        const price = prices.getByLabelText("Special price in euros");
+        expect(price).toHaveValue(999);
+        await user.clear(price);
+        await user.type(price, "2000");
+        await user.click(prices.getByRole("button", { name: "Save price" }));
+        expect(await prices.findByRole("alert")).toHaveTextContent("has to be below the normal price");
+
+        await user.click(prices.getByRole("button", { name: "Remove the price of Product 1" }));
+        await waitFor(() => expect(prices.queryByRole("row", { name: /Product 1\b/ })).toBeNull());
+    });
+
+    test("ask for a product, and other offers have none", async () => {
+        const api = fakeManageApi();
+        const { user } = openAsOwner("/manage/offers/1");
+        const prices = await panel();
+        await user.type(prices.getByLabelText("Special price in euros"), "5");
+        await user.click(prices.getByRole("button", { name: "Save price" }));
+        expect(await prices.findByRole("alert")).toHaveTextContent("Choose a product.");
+        expect(api.calls().filter(c => c.startsWith("PUT"))).toEqual([]);
+    });
+
+    test("are a type that a new offer can have", async () => {
+        fakeManageApi();
+        const { user } = openAsOwner("/manage/offers/new");
+        await user.selectOptions(await screen.findByLabelText("Type"), "Special price per product");
+        expect(screen.getByLabelText("Type")).toHaveValue("SpecialPrices");
+        expect(screen.queryByRole("region", { name: "Special prices" })).toBeNull();
     });
 });
 

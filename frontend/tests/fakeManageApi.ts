@@ -34,6 +34,7 @@ export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = fal
 
     const text = "Some text";
     const vouchers = [{ code: "USED1", usedAt: "2026-12-21T09:05:00Z" }, { code: "FREE1", usedAt: null }] as { code: string; usedAt: string | null }[];
+    const prices = [{ productId: 1, title: "Product 1", price: 1299.5, offerPrice: 999 }];
     const stored: Record<string, Item[]> = {
         ...sales(),
         "loyalty-levels": [{ id: 1, title: "Gold", minSpend: 500 }],
@@ -73,6 +74,14 @@ export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = fal
         const [section = "", id, ...rest] = url.pathname.replace("/api/manage/", "").split("/");
         if (section === "uploads") return [200, { name: "stored.png", url: "/uploaded_files/stored.png" }];
         if (["orders", "customers", "offers"].includes(section)) {
+            if (section === "offers" && rest[0] === "prices") {
+                if (method === "GET") return [200, prices];
+                const at = prices.findIndex(p => p.productId === Number(rest[1])), product = stored.products!.find(p => p.id === Number(rest[1]))!;
+                if (method === "DELETE") prices.splice(at, 1);
+                else if (body.price >= Number(product.price)) return [400, { status: 400, detail: "The special price has to be below the normal price of 1299.50." }];
+                else prices.splice(at < 0 ? prices.length : at, at < 0 ? 0 : 1, { productId: product.id, title: String(product.title), price: 1299.5, offerPrice: body.price });
+                return [204];
+            }
             const reply = salesAnswer(stored, vouchers, method, [section, id!, ...rest], url, body);
             if (reply) return reply;
         }

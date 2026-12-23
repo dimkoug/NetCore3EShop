@@ -14,6 +14,9 @@ public sealed record OfferDetails(
 /// </summary>
 public class Offer : Entity
 {
+    /// <summary>Every cart is priced with all of them.</summary>
+    public const int MaxPrices = 500;
+
     private readonly List<OfferLine> _lines = [];
 
     private Offer() { }
@@ -81,9 +84,13 @@ public class Offer : Entity
     {
         var amount = Guard.Money(price, "Offer price");
         var line = _lines.Find(l => l.ProductId == productId);
-        if (line is null) _lines.Add(new OfferLine(productId, amount));
-        else line.ChangePrice(amount);
+        if (line is not null) line.ChangePrice(amount);
+        else if (_lines.Count >= MaxPrices) throw new DomainException($"An offer can have {MaxPrices} special prices. Add another offer for more.");
+        else _lines.Add(new OfferLine(productId, amount));
     }
+
+    /// <returns>False if the product has none.</returns>
+    public bool RemovePrice(int productId) => _lines.RemoveAll(l => l.ProductId == productId) > 0;
 }
 
 public class OfferLine : Entity

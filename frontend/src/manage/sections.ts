@@ -56,16 +56,13 @@ const offerFields: Field[] = [
     ...inPart({ title: "What it gives" },
         {
             name: "type", label: "Type", kind: "select", required: true,
-            options: [
-                ...choices({
-                    ItemDiscount: "Discount on products", BuyXGetY: "Buy some, get some free or cheaper", Bundle: "Bundle: a discount when bought together",
-                    CrossSell: "Buy one thing, get others cheaper", Gift: "Free gift", MixAndMatch: "Mix and match: any few for one price",
-                    Basket: "Discount on the whole cart", Cashback: "Cashback: credit for a later order", Delivery: "Cheaper or free delivery",
-                    Referral: "Reward for bringing in a new customer",
-                }),
-                // The prices themselves have no form yet.
-                { value: "SpecialPrices", label: "Special price per product", kept: true },
-            ],
+            options: choices({
+                ItemDiscount: "Discount on products", BuyXGetY: "Buy some, get some free or cheaper", Bundle: "Bundle: a discount when bought together",
+                CrossSell: "Buy one thing, get others cheaper", Gift: "Free gift", MixAndMatch: "Mix and match: any few for one price",
+                Basket: "Discount on the whole cart", Cashback: "Cashback: credit for a later order", Delivery: "Cheaper or free delivery",
+                Referral: "Reward for bringing in a new customer", SpecialPrices: "Special price per product",
+            }),
+            help: "Special prices for single products are entered after saving.",
         },
         {
             name: "discount", label: "Discount", kind: "select", required: true, options: choices({ Percentage: "Percentage off", Amount: "Amount off", FixedPrice: "New price" }),

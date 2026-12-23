@@ -126,6 +126,8 @@ At checkout:
 Deleting an order (`OrderAdministration`) undoes all of this, also in one transaction. Rewards that were already spent
 are the shop's loss: balances stop at zero.
 
+An offer can have at most 500 special prices, because every active offer is loaded with all of its prices for each cart.
+
 Offers for a group reach customers to whom the owner gave it, and those whose `LoyaltyLevel` has its name. The level is not stored: it
 follows from the orders of the last 12 months each time a price is worked out. So a cancelled order or the passing of time needs no work.
 
