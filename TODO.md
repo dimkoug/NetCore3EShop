@@ -16,7 +16,8 @@ One React app for shop and management, with the API as the only backend. Details
 - [x] Public pages for blog, events, press releases and offers, with their API
 - [x] Account pages: password, email, two-step sign-in, personal data
 - [x] Remove the MVC shop
-- [ ] Final review, merge to `master`, push, rebuild the shop
+- [x] Final review, with a trial update of a shop from `master` that has orders, carts and pictures
+- [ ] Merge to `master`, push, rebuild the shop
 
 ## Offers
 
@@ -578,7 +579,7 @@ Use pseudonymous identifiers where possible, enforce data retention policies and
 
 | | Module | Features | In the shop today |
 |---|---|---|---|
-| 🟡 | Authentication | JWT, session authentication, OAuth, MFA | Cookie, tokens and two-step sign-in; no OAuth |
+| 🟡 | Authentication | JWT, session authentication, OAuth, MFA | Tokens and two-step sign-in, which owners need; no OAuth |
 | 🟡 | Authorization | RBAC, object-level permissions | Two roles: owner and customer |
 | ⬜ | Audit logging | User actions and data changes | Only the time of the last change is kept |
 | ⬜ | Admin dashboard | Configurable widgets |  |
