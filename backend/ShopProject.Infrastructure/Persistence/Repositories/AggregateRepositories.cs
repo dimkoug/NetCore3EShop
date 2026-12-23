@@ -16,6 +16,9 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
     /// <summary>Up to this many matches, sorting them is quicker than walking through the sorted list to find them.</summary>
     private const int FewMatches = 1000;
 
+    /// <summary>How many orders are looked at to find what is bought together.</summary>
+    private const int LastOrders = 1000;
+
     protected override IQueryable<Product> Aggregate => Context.Products
         .Include(p => p.Brand)
         .Include(p => p.Parent)
@@ -98,6 +101,22 @@ internal sealed class ProductRepository(ApplicationDbContext context) : Reposito
                 .Select(p => new ProductScope(p.Id, p.Title, p.Price, p.BrandId,
                     p.Categories.Select(c => c.Id).ToList(), p.Tags.Select(t => t.Id).ToList(), p.Stock))
                 .AsSingleQuery().ToListAsync(ct);
+
+    public Task<List<Product>> ListVisibleAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default) =>
+        ids.Count == 0
+            ? Task.FromResult(new List<Product>())
+            : Context.Products.AsNoTracking().Include(p => p.Brand).Where(p => ids.Contains(p.Id) && p.Published && !p.Deleted).ToListAsync(ct);
+
+    public Task<List<int>> ListBoughtTogetherAsync(int productId, int count, CancellationToken ct = default)
+    {
+        // Only the last orders, or the page of a best seller would read all of them. Gifts were not chosen, so they do not count.
+        var orders = Context.Set<OrderLine>().Where(l => l.ProductId == productId && l.Price > 0)
+            .OrderByDescending(l => l.Id).Take(LastOrders).Select(l => EF.Property<int>(l, "OrderId"));
+        return Context.Orders.Where(o => orders.Contains(o.Id) && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned)
+            .SelectMany(o => o.Lines.Where(l => l.ProductId != productId && l.Price > 0).Select(l => new { l.ProductId, OrderId = o.Id })).Distinct()
+            .GroupBy(l => l.ProductId).Where(same => same.Count() >= 2)
+            .OrderByDescending(same => same.Count()).ThenBy(same => same.Key).Select(same => same.Key).Take(count).ToListAsync(ct);
+    }
 
     public async Task<List<Brand>> ListBrandsAsync(int? categoryId, CancellationToken ct = default)
     {

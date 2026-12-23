@@ -165,7 +165,7 @@ public class AccountSecurityController(
     /// <summary>What the account holds about its owner, for downloading. Without keys, which a stolen token could then read.</summary>
     [HttpGet("personal-data")]
     public async Task<Dictionary<string, string>> PersonalData(
-        [FromServices] IAccountService accounts, [FromServices] IProductReviews reviews)
+        [FromServices] IAccountService accounts, [FromServices] IProductReviews reviews, [FromServices] IWishList wishes)
     {
         var user = await UserAsync();
         var data = typeof(IdentityUser).GetProperties()
@@ -183,6 +183,7 @@ public class AccountSecurityController(
         }
         foreach (var review in await reviews.ListMineAsync(user.Id))
             data.Add($"Review of {review.Product!.Title} ({review.ProductId})", $"{review.Stars} stars, {review.Name}: {review.Text}");
+        if (await wishes.ListAsync(user.Id) is { Count: > 0 } wished) data.Add("Wish list", string.Join(", ", wished.Select(p => p.Title)));
         return data;
     }
 

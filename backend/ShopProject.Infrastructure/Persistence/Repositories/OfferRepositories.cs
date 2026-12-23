@@ -53,6 +53,12 @@ internal sealed class CustomerRepository(ApplicationDbContext context) : Reposit
     public void Add(SavedAddress address) => Context.Add(address);
     public void Remove(SavedAddress address) => Context.Remove(address);
 
+    public Task<List<Wish>> ListWishesAsync(string userId, CancellationToken ct = default) =>
+        Context.Wishes.Where(w => w.Customer.UserId == userId).OrderByDescending(w => w.Id).ToListAsync(ct);
+
+    public void Add(Wish wish) => Context.Add(wish);
+    public void Remove(Wish wish) => Context.Remove(wish);
+
     public Task<List<OfferUse>> ListOfferUsesAsync(int customerId, CancellationToken ct = default) => Context.Orders
         .Where(o => o.CustomerId == customerId && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned)
         .SelectMany(o => o.Offers.Where(f => f.OfferId != null).Select(f => new { f.OfferId, o.Id, o.PlacedAt }))

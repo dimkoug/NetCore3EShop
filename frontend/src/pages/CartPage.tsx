@@ -44,8 +44,9 @@ export function CartPage() {
     );
 }
 
-function Line({ line: { productId, title, price, quantity, subtotal, left }, picture }: { line: CartLine; picture?: string }) {
-    const { addToCart, remove } = useShop();
+function Line({ line, picture }: { line: CartLine; picture?: string }) {
+    const { productId, title, price, quantity, subtotal, left } = line;
+    const { addToCart, remove, saveForLater, session } = useShop();
     const step = "size-10 rounded-md text-xl leading-none hover:bg-quiet";
     return (
         <li className="flex gap-3.5 py-3.5 sm:gap-5">
@@ -65,6 +66,7 @@ function Line({ line: { productId, title, price, quantity, subtotal, left }, pic
                         <button type="button" className={step} aria-label={`One more ${title}`} onClick={() => addToCart({ id: productId, title }, { quiet: true })}>+</button>
                     </div>
                     <Button type="button" variant="quiet" aria-label={`Remove ${title}`} onClick={() => remove(productId, quantity)}>Remove</Button>
+                    {session && <Button type="button" variant="quiet" aria-label={`Save ${title} for later`} onClick={() => saveForLater(line)}>Save for later</Button>}
                 </div>
                 <p className="text-price font-bold tabular-nums sm:w-28 sm:pt-1 sm:text-right">{money(subtotal)}</p>
             </div>

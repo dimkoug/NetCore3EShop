@@ -32,6 +32,14 @@ public interface IProductCatalog
     /// <summary>The brands to choose from in a category and all below it, or in the whole shop.</summary>
     Task<IReadOnlyList<Brand>> GetBrandsAsync(int? categoryId, CancellationToken ct = default);
 
+    /// <summary>Those of these products that the public may see, in the order of the ids.</summary>
+    Task<IReadOnlyList<ProductModel>> ListVisibleAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default);
+
+    /// <summary>What others often ordered with this product.</summary>
+    /// <param name="without">Not these, because the page shows them already.</param>
+    Task<IReadOnlyList<ProductModel>> ListBoughtTogetherAsync(
+        int productId, int count, IReadOnlyCollection<int> without, CancellationToken ct = default);
+
     /// <returns>The product with its related products, or null if the public may not see it.</returns>
     Task<ProductModel?> FindVisibleAsync(int id, CancellationToken ct = default);
 }
@@ -69,6 +77,22 @@ public sealed class ProductCatalog(
 
     public async Task<IReadOnlyList<Brand>> GetBrandsAsync(int? categoryId, CancellationToken ct = default) =>
         await search.ListBrandsAsync(categoryId, ct);
+
+    public async Task<IReadOnlyList<ProductModel>> ListVisibleAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default)
+    {
+        var found = (await search.ListVisibleAsync(ids, ct)).ToDictionary(p => p.Id);
+        List<ProductModel> models = [.. ids.Distinct().Where(found.ContainsKey).Select(id => mapper.ToModel(found[id]))];
+        await pricing.AddOfferPricesAsync(models, ct);
+        return models;
+    }
+
+    public async Task<IReadOnlyList<ProductModel>> ListBoughtTogetherAsync(
+        int productId, int count, IReadOnlyCollection<int> without, CancellationToken ct = default)
+    {
+        // More than asked for, as some of them may be hidden by now.
+        var ids = (await search.ListBoughtTogetherAsync(productId, 4 * count, ct)).Except(without);
+        return [.. (await ListVisibleAsync([.. ids], ct)).Take(count)];
+    }
 
     public async Task<ProductModel?> FindVisibleAsync(int id, CancellationToken ct = default)
     {

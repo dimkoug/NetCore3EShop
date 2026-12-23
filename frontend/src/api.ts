@@ -9,6 +9,7 @@ export interface ProductDetails extends Priced {
     id: number; title: string; brand: string; description: string | null; pictures: string[];
     features: { name: string; value: string }[]; related: ProductSummary[]; categoryId: number | null; deliveryOptions: DeliveryOption[];
     soldOut?: boolean;
+    boughtTogether?: ProductSummary[];
     rating?: { average: number; count: number } | null;
     /** Only when they are few. */
     left?: number | null;

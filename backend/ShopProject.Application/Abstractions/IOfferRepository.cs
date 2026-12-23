@@ -32,6 +32,11 @@ public interface ICustomerRepository : IRepository<Customer>
     void Add(SavedAddress address);
     void Remove(SavedAddress address);
 
+    /// <summary>The last one first, ready to be removed.</summary>
+    Task<List<Wish>> ListWishesAsync(string userId, CancellationToken ct = default);
+    void Add(Wish wish);
+    void Remove(Wish wish);
+
     /// <summary>The offers in the customer's earlier orders. The times are UTC.</summary>
     Task<List<OfferUse>> ListOfferUsesAsync(int customerId, CancellationToken ct = default);
 }

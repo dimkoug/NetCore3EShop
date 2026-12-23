@@ -203,6 +203,14 @@ has approved it. A changed review waits again. The owner's request repeats the t
 changed it since; a row version covers the same moment. The public gets the name that the customer chose, never the account.
 Reviews are part of the personal data download and go with the account.
 
+### Wish list and suggestions
+
+The wish list belongs to the account. "Save for later" in the cart puts the product on it first and then takes it out of the cart,
+so a failure in between loses nothing. The number of pieces is not kept.
+
+"Often bought together" counts the last 1000 orders with the product, without gifts and undone orders. A pair needs two orders,
+because one would tell everybody what somebody bought. "Recently viewed" is only kept in the browser and is forgotten with signing out.
+
 ### Stock
 
 `Product.Stock` is the number of pieces that can be sold, or null if the product is not counted. `Order.Place` takes the

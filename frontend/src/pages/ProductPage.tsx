@@ -6,7 +6,9 @@ import { Page } from "../components/Page";
 import { Path } from "../components/Path";
 import { Discount, Price } from "../components/Price";
 import { ProductRow } from "../components/ProductRow";
+import { RecentlyViewed } from "../components/RecentlyViewed";
 import { Reviews } from "../components/Reviews";
+import { WishButton } from "../components/WishButton";
 import { useShop } from "../shop";
 import { Button, TextLink } from "../ui/Button";
 import { Stars } from "../ui/Stars";
@@ -54,7 +56,9 @@ export function ProductPage({ id }: { id: number }) {
                 <BuyBox product={product} />
             </div>
             {product.related.length > 0 && <ProductRow title="Goes well with it" products={product.related} className="mt-5 px-0! sm:mt-9" />}
+            {!!product.boughtTogether?.length && <ProductRow title="Often bought together" products={product.boughtTogether} className="mt-5 px-0! sm:mt-9" />}
             <Reviews key={id} productId={id} />
+            <RecentlyViewed key={`viewed-${id}`} now={id} />
         </Page>
     );
 }
@@ -106,6 +110,7 @@ function BuyBox({ product }: { product: ProductDetails }) {
                 </div>
                 <Button type="button" variant="primary" className="w-full" onClick={() => addToCart(product, { quantity })}>Add to cart</Button>
             </>}
+            <WishButton productId={product.id} />
             <p className="text-sm text-muted">Pay by bank transfer or cash on delivery</p>
         </section>
     );

@@ -126,6 +126,8 @@ an owner.
 | `GET /api/account/orders?page=`, `GET .../{id}` | The orders of the account, 10 per page; one with its products, address and what the customer can do |
 | `POST /api/account/orders/{id}/cancel`, `POST .../{id}/return` `{"reason"}` | Cancel an order that was not sent; ask to return one until 14 days after delivery |
 | `GET /api/account/addresses`, `DELETE .../{id}` | The addresses kept with `"saveAddress": true` in an order, the last one first; delete one |
+| `GET /api/products/by-id?ids=1&ids=2` | Up to 24 products in this order, without hidden ones |
+| `GET /api/account/wishes`, `PUT`, `DELETE .../{productId}` | The wish list, the last one first and at most 100; add or remove a product |
 | `GET /api/products/{id}/reviews?page=` | Approved reviews, 10 per page, the last one first. The average is in `GET /api/products/{id}` |
 | `GET`, `PUT`, `DELETE /api/account/reviews/{productId}` `{"stars", "name", "text"}` | The customer's own review and whether they can write one; write or change it; delete it |
 | `GET /api/manage/reviews?q=&page=`, `GET`, `PUT .../{id}` | Reviews for the owner, waiting ones first. `PUT` sends the review back as it was read, with a new `status` |

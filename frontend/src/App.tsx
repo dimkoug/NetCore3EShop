@@ -14,6 +14,7 @@ import { OrderPage, OrdersPage } from "./pages/OrderPages";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { ProductPage } from "./pages/ProductPage";
 import { ConfirmEmailPage, SecurityPage } from "./pages/SecurityPages";
+import { WishListPage } from "./pages/WishListPage";
 import { ShopProvider } from "./shop";
 
 // Customers never need it, so it is loaded on its own.
@@ -53,6 +54,7 @@ function Shop() {
                     <Route path="account" element={<AccountPage />} />
                     <Route path="account/orders" element={<OrdersPage />} />
                     <Route path="account/orders/:id" element={<ById page={id => <OrderPage key={id} id={id} />} />} />
+                    <Route path="account/wishes" element={<WishListPage />} />
                     <Route path="account/security" element={<SecurityPage />} />
                     <Route path="confirm-email" element={<ConfirmEmailPage />} />
                     <Route path="register" element={<RegisterPage />} />

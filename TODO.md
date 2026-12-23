@@ -40,7 +40,7 @@ One React app for shop and management, with the API as the only backend. Details
 - [x] Stock: counted per product, taken by orders and put back when they are cancelled or returned
 - [x] Saved addresses: kept at checkout, chosen for the next order, deleted on the account page
 - [x] Reviews with stars from buyers, approved by the owner
-- [ ] Wish list, save for later, recently viewed, "bought together"
+- [x] Wish list, save for later, recently viewed, "bought together"
 - [ ] Variants: one product page with a choice of colour and size
 - [ ] Card payments (see above): needs a contract with a payment provider first
 
@@ -71,17 +71,17 @@ The complete wish list, checked against the code on 2026-12-23. ✅ done, 🟡 p
 | 6 | [Order management system (OMS)](#6-order-management-system-oms) | 1 | 3 | 11 |
 | 7 | [Inventory and warehouse management](#7-inventory-and-warehouse-management) | 0 | 1 | 14 |
 | 8 | [Shipping and logistics](#8-shipping-and-logistics) | 0 | 1 | 11 |
-| 9 | [Customer management and CRM](#9-customer-management-and-crm) | 2 | 3 | 9 |
+| 9 | [Customer management and CRM](#9-customer-management-and-crm) | 2 | 4 | 8 |
 | 10 | [B2B e-commerce](#10-b2b-e-commerce) | 0 | 1 | 14 |
 | 11 | [CMS and marketing](#11-cms-and-marketing) | 1 | 3 | 11 |
 | 12 | [Multi-store and SaaS capabilities](#12-multi-store-and-saas-capabilities) | 0 | 0 | 14 |
-| 13 | [Machine Learning features](#13-machine-learning-features) | 0 | 0 | 112 |
+| 13 | [Machine Learning features](#13-machine-learning-features) | 0 | 1 | 111 |
 | 14 | [Analytics and business intelligence](#14-analytics-and-business-intelligence) | 0 | 0 | 15 |
 | 15 | [ML data collection](#15-ml-data-collection) | 0 | 0 | 19 |
 | 16 | [MLOps platform](#16-mlops-platform) | 0 | 0 | 22 |
 | 17 | [Administration and security](#17-administration-and-security) | 0 | 5 | 12 |
 | 18 | [External integrations](#18-external-integrations) | 0 | 0 | 14 |
-| | **All 383** | **31** | **41** | **311** |
+| | **All 383** | **31** | **43** | **309** |
 
 ## 1. Core e-commerce features
 
@@ -260,7 +260,7 @@ Supported offer types:
 | ⬜ | Social login | OAuth and OpenID Connect |  |
 | ✅ | Customer groups | Retail, wholesale, VIP and custom groups |  |
 | 🟡 | Address book | Multiple billing and delivery addresses | Up to ten delivery addresses |
-| ⬜ | Wishlist | Multiple wishlists |  |
+| 🟡 | Wishlist | Multiple wishlists | One per account |
 | ⬜ | Favorites | Favorite products and brands |  |
 | 🟡 | Notifications | Email, SMS, push and in-app | Emails about orders and the account; live messages for owners |
 | ⬜ | Customer segmentation | Rule-based and ML-based segments |  |
@@ -338,7 +338,7 @@ The ML layer should be a separate application domain, allowing models to be trai
 
 | | Feature | Algorithm |
 |---|---|---|
-| ⬜ | Frequently bought together | Apriori, FP-Growth |
+| 🟡 | Frequently bought together | Apriori, FP-Growth |
 | ⬜ | Customers also bought | Collaborative filtering |
 | ⬜ | Recommended for you | Matrix factorization, ALS |
 | ⬜ | Similar products | Cosine similarity, embeddings |

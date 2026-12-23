@@ -46,6 +46,15 @@ public interface IProductSearch
     /// <summary>The products with these ids. Unknown ids are left out.</summary>
     Task<List<ProductScope>> ListScopesAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default);
 
+    /// <summary>Those of these products that the public may see, in any order.</summary>
+    Task<List<Product>> ListVisibleAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default);
+
+    /// <summary>
+    /// What is most often in the same orders as this product, hidden products included. At least two orders, because one would
+    /// tell everybody what somebody bought.
+    /// </summary>
+    Task<List<int>> ListBoughtTogetherAsync(int productId, int count, CancellationToken ct = default);
+
     /// <summary>What products can be filtered by in a category and all below it, with the values. Null if there is no such category.</summary>
     Task<List<Feature>?> ListFeaturesAsync(int categoryId, CancellationToken ct = default);
 

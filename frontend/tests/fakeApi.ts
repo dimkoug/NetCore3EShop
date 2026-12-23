@@ -199,6 +199,8 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
         }
         if (/^\/products\/\d+\/reviews$/.test(path)) return list([]);
         if (path.startsWith("/account/reviews/")) return token ? [200, { canReview: false, review: null }] : [401];
+        if (path === "/products/by-id") return [200, []];
+        if (path === "/account/wishes") return token ? [200, []] : [401];
         if (path === "/account/addresses") return token ? [200, []] : [401];
         if (path === "/account") return token ? [200, account()] : [401];
         if (path === "/account/birthday") {

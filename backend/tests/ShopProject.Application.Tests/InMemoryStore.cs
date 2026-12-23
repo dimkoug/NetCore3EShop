@@ -70,6 +70,11 @@ internal sealed class InMemorySearch(InMemoryRepository<Product> products) : IPr
         Task.FromResult(products.Items.Where(p => ids.Contains(p.Id)).Select(p => new ProductScope(
             p.Id, p.Title, p.Price, p.BrandId, [.. p.Categories.Select(c => c.Id)], [.. p.Tags.Select(t => t.Id)])).ToList());
 
+    public Task<List<Product>> ListVisibleAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default) =>
+        Task.FromResult(products.Items.Where(p => ids.Contains(p.Id) && p.Published && !p.Deleted).ToList());
+
+    public Task<List<int>> ListBoughtTogetherAsync(int productId, int count, CancellationToken ct = default) => Task.FromResult<List<int>>([]);
+
     public Task<List<Feature>?> ListFeaturesAsync(int categoryId, CancellationToken ct = default) => Task.FromResult<List<Feature>?>([]);
 
     public Task<List<Brand>> ListBrandsAsync(int? categoryId, CancellationToken ct = default) => Task.FromResult<List<Brand>>([]);
@@ -101,6 +106,12 @@ internal sealed class InMemoryCustomers : InMemoryRepository<Customer>, ICustome
         Task.FromResult(Addresses.Where(a => Items.Exists(c => c.Id == a.CustomerId && c.UserId == userId)).Reverse().ToList());
     public void Add(SavedAddress address) => Addresses.Add(address);
     public void Remove(SavedAddress address) => Addresses.Remove(address);
+
+    public List<Wish> Wishes { get; } = [];
+    public Task<List<Wish>> ListWishesAsync(string userId, CancellationToken ct = default) =>
+        Task.FromResult(Wishes.Where(w => w.Customer.UserId == userId).Reverse().ToList());
+    public void Add(Wish wish) => Wishes.Add(wish);
+    public void Remove(Wish wish) => Wishes.Remove(wish);
 
     public Task<Customer?> FindByUserAsync(string userId, CancellationToken ct = default) =>
         Task.FromResult(Items.Find(c => c.UserId == userId));

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using ShopProject.Application.Abstractions;
 using ShopProject.Application.Catalog;
@@ -32,7 +33,8 @@ public sealed record ProductFeature(string Name, string Value);
 public sealed record ProductPage(
     int Id, string Title, string Brand, string? Description, decimal Price, decimal? OfferPrice, IReadOnlyList<string> Pictures,
     IReadOnlyList<ProductFeature> Features, IReadOnlyList<ProductSummary> Related, int? CategoryId,
-    IReadOnlyList<DeliveryOptionModel> DeliveryOptions, bool SoldOut, int? Left, Rating? Rating);
+    IReadOnlyList<DeliveryOptionModel> DeliveryOptions, bool SoldOut, int? Left, Rating? Rating,
+    IReadOnlyList<ProductSummary> BoughtTogether);
 
 public sealed record HomePage(
     IReadOnlyList<Department> Departments, IReadOnlyList<ProductSummary> Offers, IReadOnlyList<ProductSummary> Featured);
@@ -56,6 +58,7 @@ public class CatalogController(
 {
     private const int MaxPageSize = 48;
     private const int Few = 5;
+    private const int Together = 6;
 
     /// <summary>Departments with something to sell, products on offer and featured products.</summary>
     [HttpGet("home")]
@@ -85,6 +88,11 @@ public class CatalogController(
         return new([.. found.Items.Select(ProductSummary.From)], found.TotalCount, found.Page, found.PageSize);
     }
 
+    /// <summary>These products, in this order. For what a browser remembers; those that are gone are left out.</summary>
+    [HttpGet("products/by-id")]
+    public async Task<IEnumerable<ProductSummary>> ById([FromQuery, MaxLength(24)] int[] ids) =>
+        (await catalog.ListVisibleAsync(ids)).Select(ProductSummary.From);
+
     [HttpGet("products/{id:int}")]
     public async Task<ActionResult<ProductPage>> Get(int id, [FromServices] IProductReviews reviews)
     {
@@ -97,7 +105,8 @@ public class CatalogController(
             [.. p.Children.Select(ProductSummary.From)],
             p.SelectedCategories.Count > 0 ? p.SelectedCategories.Min() : null,
             [.. Enum.GetValues<DeliveryMethod>().Select(m => new DeliveryOptionModel(m, settings.DeliveryCost(m)))],
-            p.Stock == 0, p.Stock is > 0 and <= Few ? p.Stock : null, await reviews.RateAsync(id));
+            p.Stock == 0, p.Stock is > 0 and <= Few ? p.Stock : null, await reviews.RateAsync(id),
+            [.. (await catalog.ListBoughtTogetherAsync(id, Together, [.. p.Children.Select(c => c.Id)])).Select(ProductSummary.From)]);
     }
 
     [HttpGet("categories")]

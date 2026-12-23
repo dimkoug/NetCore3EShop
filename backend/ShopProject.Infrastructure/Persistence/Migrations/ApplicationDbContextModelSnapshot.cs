@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223124327_Reviews";
+    public override string LastMigrationId => "20261223125607_Wishes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1136,6 +1136,36 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("SavedAddresses");
             });
 
+        modelBuilder.Entity("ShopProject.Domain.Customers.Wish", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("CustomerId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("ProductId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProductId");
+
+                b.HasIndex("CustomerId", "ProductId")
+                    .IsUnique();
+
+                b.ToTable("Wishes");
+            });
+
         modelBuilder.Entity("ShopProject.Domain.Messaging.OutgoingEmail", b =>
             {
                 var id = b.Property<int>("Id")
@@ -1942,6 +1972,23 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("CustomerId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("ShopProject.Domain.Customers.Wish", b =>
+            {
+                b.HasOne("ShopProject.Domain.Customers.Customer", "Customer")
+                    .WithMany()
+                    .HasForeignKey("CustomerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("ShopProject.Domain.Catalog.Product", null)
+                    .WithMany()
+                    .HasForeignKey("ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Customer");
             });
 
         modelBuilder.Entity("ShopProject.Domain.Ordering.CartItem", b =>

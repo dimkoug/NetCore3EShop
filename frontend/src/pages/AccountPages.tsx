@@ -164,7 +164,7 @@ function Account({ token }: { token: Token }) {
     return (
         <Page>
             <title>Points and benefits - Asp Core E-shop</title>
-            <PageHeader title="Points and benefits" actions={<><ButtonLink to="/account/orders">Your orders</ButtonLink><ButtonLink to="/account/security">Sign-in and security</ButtonLink></>} />
+            <PageHeader title="Points and benefits" actions={<><ButtonLink to="/account/orders">Your orders</ButtonLink><ButtonLink to="/account/wishes">Wish list</ButtonLink><ButtonLink to="/account/security">Sign-in and security</ButtonLink></>} />
             <div className="grid items-start gap-2.5 sm:gap-4.5 md:grid-cols-2">
                 <Panel title="What you can spend">
                     <dl className="grid grid-cols-2 gap-3">

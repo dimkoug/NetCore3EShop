@@ -1,6 +1,7 @@
 // What the whole shop shares: the visitor's cart, who is signed in, the last message and the categories.
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ApiError, emptyCart, request, useApi, type Account, type Cart, type Category, type Choices, type Token } from "./api";
+import { ApiError, emptyCart, request, useApi, type Account, type Cart, type CartLine, type Category, type Choices, type Token } from "./api";
+import { forgetRecent } from "./recent";
 
 interface Session { email: string; roles: string[]; accessToken: string; refreshToken: string; expiresAt: number }
 export interface Tokens { accessToken: string; refreshToken: string; expiresIn: number }
@@ -59,6 +60,12 @@ function useShopState() {
     const remove = useCallback((productId: number, quantity = 1) => change(
         id => request<Cart>(`/carts/${id}/items/${productId}${quantity > 1 ? `?quantity=${quantity}` : ""}`, { method: "DELETE", token })), [change, token]);
 
+    /** On the list before it leaves the cart, so that it is never in neither of them. */
+    const saveForLater = useCallback(({ productId, title, quantity }: CartLine) => change(async id => {
+        await request(`/account/wishes/${productId}`, { method: "PUT", token });
+        return request<Cart>(`/carts/${id}/items/${productId}${quantity > 1 ? `?quantity=${quantity}` : ""}`, { method: "DELETE", token });
+    }, { kind: "status", text: `${title} is in your wish list.` }), [change, token]);
+
     const choose = useCallback((choices: Choices) => change(
         id => request<Cart>(`/carts/${id}/choices`, { method: "PUT", token, body: choices })), [change, token]);
 
@@ -104,6 +111,7 @@ function useShopState() {
     /** For an account that no longer exists: its cart went with it. */
     const forget = useCallback(() => {
         localStorage.removeItem(cartKey);
+        forgetRecent();
         expire();
     }, [expire]);
 
@@ -120,9 +128,9 @@ function useShopState() {
 
     return useMemo(
         () => ({
-            categories, cart, session, token, notice, setNotice, addToCart, remove, choose, enterCode, removeCode, redeem, reloadCart, signIn, renewSession, expire, forget, signOut,
+            categories, cart, session, token, notice, setNotice, addToCart, remove, saveForLater, choose, enterCode, removeCode, redeem, reloadCart, signIn, renewSession, expire, forget, signOut,
         }),
-        [categories, cart, session, token, notice, addToCart, remove, choose, enterCode, removeCode, redeem, reloadCart, signIn, renewSession, expire, forget, signOut]);
+        [categories, cart, session, token, notice, addToCart, remove, saveForLater, choose, enterCode, removeCode, redeem, reloadCart, signIn, renewSession, expire, forget, signOut]);
 }
 
 const sessionWith = ({ email, roles }: Pick<Session, "email" | "roles">, { accessToken, refreshToken, expiresIn }: Tokens): Session =>

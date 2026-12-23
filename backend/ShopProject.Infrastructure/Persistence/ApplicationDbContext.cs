@@ -33,6 +33,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Voucher> Vouchers => Set<Voucher>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<Wish> Wishes => Set<Wish>();
     public DbSet<SavedAddress> SavedAddresses => Set<SavedAddress>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<Banner> Banners => Set<Banner>();
@@ -190,6 +191,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             // The owner's list.
             review.HasIndex(r => new { r.Status, r.Id }).IsDescending(false, true);
             RowVersion(review); // the owner approves it while the customer changes it
+        });
+        builder.Entity<Wish>(wish =>
+        {
+            wish.HasOne(w => w.Customer).WithMany().HasForeignKey(w => w.CustomerId).OnDelete(DeleteBehavior.Cascade);
+            wish.HasOne<Product>().WithMany().HasForeignKey(w => w.ProductId).OnDelete(DeleteBehavior.Cascade);
+            wish.HasIndex(w => new { w.CustomerId, w.ProductId }).IsUnique();
         });
         builder.Entity<SavedAddress>(address =>
         {
