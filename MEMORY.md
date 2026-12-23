@@ -43,3 +43,6 @@ of customers, nothing that `git log` or `architecture.md` already tells.
 - **PgBouncer hides sessions.** `LISTEN` and session locks need the direct connection to PostgreSQL.
 - **The browser check runs out of guest orders.** The API takes only a few orders per hour without an account, so a
   script that is repeated ends in 429 on "Place order". `scripts/preview.sh down` and `up` starts the count anew.
+- **A fake that is kinder than the real API hides bugs.** "Remove picture" passed its test and did nothing, because the API reads
+  null in a picture field as "keep it". When a page sends something new, look at how the server treats it and let the fake
+  do the same.

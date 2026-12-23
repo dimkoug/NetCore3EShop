@@ -4,8 +4,8 @@ import { messageOf, useShop } from "../shop";
 import { Button } from "../ui/Button";
 import { Field, FormError } from "../ui/Field";
 
-/** Email, password and what sending them needs. */
-export function useAccountForm(submit: (email: string, password: string) => Promise<void>) {
+/** Email, password and what sending them needs. `submit` answers "more" if the form goes on; otherwise it stays locked until its page is gone. */
+export function useAccountForm(submit: (email: string, password: string) => Promise<void | "more">) {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
@@ -16,10 +16,9 @@ export function useAccountForm(submit: (email: string, password: string) => Prom
         setBusy(true);
         setError("");
         try {
-            await submit(email.trim(), password);
+            if (await submit(email.trim(), password) === "more") setBusy(false);
         } catch (e) {
             setError(messageOf(e));
-        } finally {
             setBusy(false);
         }
     }
@@ -36,7 +35,10 @@ export function SignInForm({ account }: { account?: string }) {
             await signIn(account ?? email, password, step === "code" ? { code } : step === "recovery" ? { recoveryCode: code } : {});
         } catch (e) {
             if (!(e instanceof ApiError && e.status === 401)) throw e;
-            if (e.reason === "code-required") return askFor("code");
+            if (e.reason === "code-required") {
+                askFor("code");
+                return "more";
+            }
             if (e.reason === "code-wrong") throw e;
             askFor("password");
             throw new ApiError(401, account ? "This password is wrong." : "Email or password is wrong.");

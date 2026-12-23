@@ -81,7 +81,7 @@ public class Product : Entity
         Featured = details.Featured;
     }
 
-    public void SetHero(string path) => Hero = Guard.Required(path, "Hero");
+    public void SetHero(string? path) => Hero = path;
 
     public void ReplaceCategories(IReadOnlyCollection<ShopCategory> categories)
     {

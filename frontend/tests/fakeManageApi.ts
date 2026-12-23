@@ -74,7 +74,14 @@ export function fakeManageApi({ overrides = {}, roles = ["Owner"], twoStep = fal
         const index = items.findIndex(i => i.id === Number(id));
         if (index < 0) return [404, { status: 404 }];
         if (method === "GET") return [200, items[index]];
-        if (method === "PUT") items[index] = { ...body, id: Number(id) };
+        if (method === "PUT") {
+            const stored = items[index]!;
+            const next: Item = { ...body, id: Number(id) };
+            // Like the real one: null keeps the picture, an empty text takes it away.
+            for (const field of ["hero", "imagePath", "mediaPath"])
+                if (field in body) next[field] = body[field] === "" ? null : body[field] ?? stored[field];
+            items[index] = next;
+        }
         else items.splice(index, 1);
         return [204];
     }

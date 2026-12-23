@@ -43,10 +43,10 @@ public sealed class ProductMapper(IRepository<ShopCategory> categories, IReposit
     private static ProductDetails Details(ProductModel m) =>
         new(m.Title, m.Description, m.BrandId, m.Price, m.ParentId, m.Order, m.Published, m.Deleted, m.Featured);
 
-    /// <summary>Links to other items and pictures. A picture is only replaced when a new one was uploaded.</summary>
+    /// <summary>Links to other items and pictures.</summary>
     private async Task ApplyRelatedAsync(ProductModel m, Product e, CancellationToken ct)
     {
-        if (m.Hero is not null) e.SetHero(m.Hero);
+        e.SetHero(PictureField.Change(e.Hero, m.Hero));
         e.ReplaceCategories(await categories.FindManyAsync(m.SelectedCategories, ct));
         e.ReplaceTags(await tags.FindManyAsync(m.SelectedTags, ct));
         foreach (var path in m.NewMedia) e.AddMedia(new Media { MediaPath = path });
@@ -79,7 +79,7 @@ public sealed class ShopCategoryMapper(FeatureMapper features) : ContentMapper<S
     {
         e.Title = m.Title;
         e.ParentId = m.ParentId;
-        e.Hero = m.Hero ?? e.Hero;
+        e.Hero = PictureField.Change(e.Hero, m.Hero);
         e.Order = m.Order;
         e.Published = m.Published;
         e.Deleted = m.Deleted;

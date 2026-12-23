@@ -503,6 +503,28 @@ public class ManageApiTests(ShopFixture shop)
         await shop.QueryAsync(db => db.Media.Where(m => m.MediaPath == second).ExecuteDeleteAsync());
     }
 
+    [Theory]
+    [InlineData("products", "hero", """{"title":"Bare","brandId":1,"price":1,"selectedCategories":[14],"hero":"?"}""")]
+    [InlineData("shop-categories", "hero", """{"title":"Bare","hero":"?"}""")]
+    [InlineData("blog-categories", "hero", """{"title":"Bare","hero":"?"}""")]
+    [InlineData("banners", "imagePath", """{"imagePath":"?"}""")]
+    [InlineData("press-releases", "mediaPath", """{"title":"Bare","description":"x","mediaPath":"?"}""")]
+    public async Task An_empty_text_takes_the_picture_away_and_null_keeps_it(string section, string field, string json)
+    {
+        var owner = await OwnerAsync();
+        var picture = await UploadedAsync(owner);
+        var created = await owner.PostAsync($"/api/manage/{section}", Json(json.Replace("?", picture)));
+        await AssertStatusAsync(HttpStatusCode.Created, created);
+        var url = created.Headers.Location!;
+
+        await AssertStatusAsync(HttpStatusCode.NoContent, await owner.PutAsync(url, Json(json.Replace("\"?\"", "null"))));
+        Assert.Equal(picture, (await owner.GetFromJsonAsync<JsonElement>(url)).GetProperty(field).GetString());
+
+        await AssertStatusAsync(HttpStatusCode.NoContent, await owner.PutAsync(url, Json(json.Replace("?", ""))));
+        Assert.Equal(JsonValueKind.Null, (await owner.GetFromJsonAsync<JsonElement>(url)).GetProperty(field).ValueKind);
+        await AssertStatusAsync(HttpStatusCode.NoContent, await owner.DeleteAsync(url));
+    }
+
     private Task<HttpClient> OwnerAsync() => shop.SignedInApiClientAsync(ShopFixture.Owner);
 
     private Task<int> AddAsync(Media media) => shop.QueryAsync(async db =>

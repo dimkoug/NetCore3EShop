@@ -69,6 +69,8 @@ function Form({ section, title, item, start }: { section: Section; title: string
         const next = (event.nativeEvent.submitter as HTMLButtonElement | null)?.value;
         // With what the form does not show, or saving would take it away.
         const body: Values = { ...item, ...toSend(values) };
+        // To the API null means that the form says nothing about the picture, and an empty text takes it away.
+        for (const { kind, name } of section.fields) if (kind === "picture" && item?.[name] && !body[name]) body[name] = "";
         for (const field of section.fields) if (!visible.includes(field)) delete body[field.name];
 
         sending.current = true;
@@ -84,7 +86,7 @@ function Form({ section, title, item, start }: { section: Section; title: string
             else done(list, text);
         } catch (e) {
             setError(e instanceof ApiError ? e : messageOf(e));
-        } finally {
+            // Only here: after a success this form is still on the page for a moment, and must not save again.
             sending.current = false;
             setBusy(false);
         }

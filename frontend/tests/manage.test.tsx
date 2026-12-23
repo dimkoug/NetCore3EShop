@@ -305,7 +305,10 @@ describe("forms", () => {
         const { user } = openAsOwner("/manage/tags/new");
 
         await user.type(await screen.findByLabelText("Title"), "Once");
-        await user.dblClick(screen.getByRole("button", save));
+        const button = screen.getByRole("button", save);
+        await user.dblClick(button);
+        // Until the list appears, the form is still there although it is saved.
+        while (button.isConnected) await user.click(button);
 
         await screen.findByText("“Once” is saved.");
         expect(api.sent("POST /api/manage/tags")).toHaveLength(1);
@@ -436,7 +439,20 @@ describe("pictures", () => {
         await user.click(screen.getByRole("button", save));
 
         await screen.findByText(/is saved/);
-        expect(api.sent("PUT /api/manage/banners/1")[0]).toMatchObject({ imagePath: null });
+        expect(api.stored.banners![0]!.imagePath).toBeNull();
+    });
+
+    test("one that was never saved can be taken away too", async () => {
+        const api = fakeManageApi();
+        const { user } = openAsOwner("/manage/press-releases/1");
+
+        await user.upload(await screen.findByLabelText(/^Picture/), picture());
+        await user.click(await screen.findByRole("button", { name: "Remove picture" }));
+        await user.click(screen.getByRole("button", save));
+
+        await screen.findByText(/is saved/);
+        // The API refuses an empty text where there is nothing to take away.
+        expect(api.sent("PUT /api/manage/press-releases/1")[0]).toMatchObject({ mediaPath: null });
     });
 
     test("several can be added at once", async () => {

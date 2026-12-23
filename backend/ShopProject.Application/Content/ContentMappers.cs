@@ -5,8 +5,6 @@ using ShopProject.Domain.Content;
 
 namespace ShopProject.Application.Content;
 
-// Picture fields are only overwritten when a new one was supplied, so that saving an edit form keeps the old picture.
-
 public sealed class AppointmentMapper : ContentMapper<Appointment, AppointmentModel>
 {
     public override AppointmentModel ToModel(Appointment e) => new()
@@ -39,7 +37,7 @@ public sealed class BannerMapper : ContentMapper<Banner, BannerModel>
         e.Url = m.Url;
         e.Order = m.Order;
         e.Code = m.Code;
-        e.ImagePath = m.ImagePath ?? e.ImagePath;
+        e.ImagePath = PictureField.Change(e.ImagePath, m.ImagePath);
         e.Published = m.Published;
         e.Deleted = m.Deleted;
     }
@@ -57,7 +55,7 @@ public sealed class BlogCategoryMapper : ContentMapper<BlogCategory, BlogCategor
     {
         e.Title = m.Title;
         e.ParentId = m.ParentId;
-        e.Hero = m.Hero ?? e.Hero;
+        e.Hero = PictureField.Change(e.Hero, m.Hero);
         e.Order = m.Order;
         e.Published = m.Published;
         e.Deleted = m.Deleted;
@@ -149,7 +147,7 @@ public sealed class PressReleaseMapper : ContentMapper<PressRelease, PressReleas
     {
         e.Title = m.Title;
         e.Description = m.Description;
-        e.MediaPath = m.MediaPath ?? e.MediaPath;
+        e.MediaPath = PictureField.Change(e.MediaPath, m.MediaPath);
         e.Published = m.Published;
         e.Deleted = m.Deleted;
     }

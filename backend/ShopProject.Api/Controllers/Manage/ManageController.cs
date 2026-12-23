@@ -72,8 +72,12 @@ public abstract class ManageController<TModel>(ICrudService<TModel> service) : C
     private bool CheckPictures(IFileStorage files, TModel model, TModel? stored)
     {
         foreach (var picture in Pictures(model, stored))
-            if (picture.Value is { } name && name != picture.Stored && !files.Exists(name))
+        {
+            // An empty text takes the stored picture away.
+            if (picture.Value is not { } name || name == picture.Stored || (name == "" && picture.Stored is not null)) continue;
+            if (!files.Exists(name))
                 ModelState.TryAddModelError(picture.Field, "Upload the picture first.");
+        }
         return ModelState.IsValid;
     }
 }
