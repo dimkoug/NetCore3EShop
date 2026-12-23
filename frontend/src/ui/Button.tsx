@@ -5,8 +5,8 @@ export type Variant = "primary" | "secondary" | "quiet" | "danger";
 
 const looks: Record<Variant, string> = {
     primary: "bg-action px-5 text-action-ink hover:bg-action-hover",
-    secondary: "border border-control bg-page px-4 text-ink hover:border-ink hover:bg-surface",
-    quiet: "px-2 text-ink underline decoration-control underline-offset-4 hover:bg-surface hover:decoration-ink",
+    secondary: "border border-control bg-panel px-4 text-ink hover:border-ink hover:bg-quiet",
+    quiet: "px-2 text-link hover:underline underline-offset-4",
     danger: "bg-bad px-5 text-bad-ink hover:bg-bad/85",
 };
 const look = (variant: Variant, className: string) =>
@@ -27,7 +27,7 @@ export function ButtonLink({ variant = "secondary", className = "", ...link }: L
     return <Link {...link} className={look(variant, className)} />;
 }
 
-/** A link inside text. */
-export function TextLink(link: Omit<LinkProps, "className">) {
-    return <Link {...link} className="font-semibold underline decoration-control underline-offset-4 hover:decoration-ink" />;
+/** A link inside text, or with `alone` one that stands by itself and needs no line to be recognized. */
+export function TextLink({ alone = false, ...link }: Omit<LinkProps, "className"> & { alone?: boolean }) {
+    return <Link {...link} className={`font-medium wrap-anywhere text-link underline-offset-4 hover:underline ${alone ? "" : "underline decoration-link/35 hover:decoration-link"}`} />;
 }

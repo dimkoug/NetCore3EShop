@@ -52,19 +52,27 @@ public sealed class CartPricing(
         return new PricedCart(quote, scopes, active, vouchers, customer);
     }
 
-    /// <summary>Fills in the offer price where a single piece is cheaper for everyone, without conditions.</summary>
-    public async Task AddOfferPricesAsync(IReadOnlyCollection<ProductModel> models, CancellationToken ct = default)
-    {
-        if (models.Count == 0) return;
-        var now = settings.LocalNow(clock);
-        var simple = (await offers.ListActiveAsync(now, ct)).Where(o => o.Rule is
+    /// <summary>The offers that make a single piece cheaper for everyone, without conditions.</summary>
+    public async Task<List<Offer>> ListOffersForEveryoneAsync(CancellationToken ct = default) =>
+        [.. (await offers.ListActiveAsync(settings.LocalNow(clock), ct)).Where(o => o.Rule is
         {
             Type: OfferType.SpecialPrices or OfferType.ItemDiscount, Activation: OfferActivation.Automatic,
             Audience: OfferAudience.Everyone, MinSpend: 0, MinQuantity: <= 1, Tiers.Count: 0, UsesPerCustomer: null
-        }).ToList();
-        if (simple.Count == 0) return;
+        })];
 
-        var scopes = await products.ListScopesAsync([.. models.Select(m => m.Id)], ct);
+    /// <summary>Fills in the offer price where a single piece is cheaper for everyone, without conditions.</summary>
+    public async Task AddOfferPricesAsync(IReadOnlyCollection<ProductModel> models, CancellationToken ct = default)
+    {
+        if (models.Count > 0) await AddOfferPricesAsync(models, await ListOffersForEveryoneAsync(ct), ct);
+    }
+
+    /// <param name="simple">From <see cref="ListOffersForEveryoneAsync"/>.</param>
+    public async Task AddOfferPricesAsync(
+        IReadOnlyCollection<ProductModel> models, IReadOnlyCollection<Offer> simple, CancellationToken ct = default)
+    {
+        if (models.Count == 0 || simple.Count == 0) return;
+        var now = settings.LocalNow(clock);
+        var scopes = await products.ListScopesAsync([.. models.Select(m => m.Id).Distinct()], ct);
         var priced = await WithParentCategoriesAsync(scopes, simple, ct);
         foreach (var model in models)
         {

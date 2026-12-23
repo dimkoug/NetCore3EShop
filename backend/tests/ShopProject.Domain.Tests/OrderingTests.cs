@@ -22,13 +22,61 @@ public class ShoppingCartTests
     }
 
     [Fact]
+    public void Several_of_a_product_can_be_added_at_once()
+    {
+        var cart = new ShoppingCart("s");
+        cart.Add(1, 3);
+        cart.Add(1, 10);
+
+        Assert.Equal(13, Assert.Single(cart.Items).Quantity);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(11)]
+    public void One_to_ten_can_be_added_at_once(int quantity)
+    {
+        var cart = new ShoppingCart("s");
+
+        Assert.Throws<DomainException>(() => cart.Add(1, quantity));
+
+        Assert.True(cart.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData(2, 1)]
+    [InlineData(3, 0)]
+    [InlineData(99, 0)]
+    public void Several_can_be_removed_at_once(int quantity, int left)
+    {
+        var cart = new ShoppingCart("s");
+        cart.Add(1);
+        cart.Add(1);
+        cart.Add(1);
+
+        cart.Remove(1, quantity);
+
+        Assert.Equal(left, cart.Items.Sum(i => i.Quantity));
+    }
+
+    [Fact]
+    public void Removing_less_than_one_is_refused()
+    {
+        var cart = new ShoppingCart("s");
+        cart.Add(1);
+
+        Assert.Throws<DomainException>(() => cart.Remove(1, 0));
+    }
+
+    [Fact]
     public void Removing_one_decreases_the_quantity()
     {
         var cart = new ShoppingCart("s");
         cart.Add(1);
         cart.Add(1);
 
-        cart.RemoveOne(1);
+        cart.Remove(1);
 
         Assert.Equal(1, Assert.Single(cart.Items).Quantity);
     }
@@ -39,7 +87,7 @@ public class ShoppingCartTests
         var cart = new ShoppingCart("s");
         cart.Add(1);
 
-        cart.RemoveOne(1);
+        cart.Remove(1);
 
         Assert.True(cart.IsEmpty);
     }
@@ -50,7 +98,7 @@ public class ShoppingCartTests
         var cart = new ShoppingCart("s");
         cart.Add(1);
 
-        cart.RemoveOne(99);
+        cart.Remove(99);
 
         Assert.Single(cart.Items);
     }

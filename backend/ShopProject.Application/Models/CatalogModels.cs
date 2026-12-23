@@ -88,3 +88,13 @@ public sealed record CategoryMenuItem(int Id, string Title, IReadOnlyList<Catego
     /// <summary>This category, followed by all below it.</summary>
     public IEnumerable<CategoryMenuItem> WithAllBelow() => Children.SelectMany(c => c.WithAllBelow()).Prepend(this);
 }
+
+/// <param name="Offers">What everyone gets cheaper now, the largest saving in percent first.</param>
+/// <param name="Featured">What the owner marked as featured, filled up with the first other products.</param>
+public sealed record HomePageModel(
+    IReadOnlyList<DepartmentModel> Departments, IReadOnlyList<ProductModel> Offers, IReadOnlyList<ProductModel> Featured);
+
+/// <summary>A category of the top level with some of the lowest ones in it that have products to sell.</summary>
+public sealed record DepartmentModel(int Id, string Title, IReadOnlyList<DepartmentCategoryModel> Categories);
+
+public sealed record DepartmentCategoryModel(int Id, string Title, string? Picture);

@@ -9,6 +9,7 @@ namespace ShopProject.Domain.Ordering;
 public class ShoppingCart : Entity
 {
     private const int MaxCodes = 10;
+    private const int MaxAtOnce = 10;
     private readonly List<CartItem> _items = [];
 
     private ShoppingCart() { }
@@ -40,22 +41,22 @@ public class ShoppingCart : Entity
     /// <summary>The longest time between two changes. Kept, so that coming back does not end the offer for it.</summary>
     public TimeSpan LongestPause { get; private set; }
 
-    /// <summary>
-    /// Adds one; a product that is already in the cart gets a higher quantity instead of a second line.
-    /// </summary>
-    public void Add(int productId)
+    /// <summary>A product that is already in the cart gets a higher quantity instead of a second line.</summary>
+    public void Add(int productId, int quantity = 1)
     {
+        if (quantity is < 1 or > MaxAtOnce) throw new DomainException($"You can add 1 to {MaxAtOnce} of a product at once.");
         var item = _items.Find(i => i.ProductId == productId);
-        if (item is null) _items.Add(new CartItem(productId));
-        else item.Increase();
+        if (item is null) _items.Add(new CartItem(productId, quantity));
+        else item.Increase(quantity);
     }
 
-    /// <summary>Takes one away, and the line with it when none are left.</summary>
-    public void RemoveOne(int productId)
+    /// <summary>Takes some away, and the line with them when none are left.</summary>
+    public void Remove(int productId, int quantity = 1)
     {
+        if (quantity < 1) throw new DomainException("Remove at least one.");
         var item = _items.Find(i => i.ProductId == productId);
         if (item is null) return;
-        if (item.Quantity > 1) item.Decrease();
+        if (item.Quantity > quantity) item.Decrease(quantity);
         else _items.Remove(item);
         if (IsEmpty) ForgetPause();
     }
@@ -70,9 +71,8 @@ public class ShoppingCart : Entity
         foreach (var added in newer._items)
         {
             var item = _items.Find(i => i.ProductId == added.ProductId);
-            if (item is null) _items.Add(item = new CartItem(added.ProductId));
-            else item.Increase();
-            item.Increase(added.Quantity - 1);
+            if (item is null) _items.Add(new CartItem(added.ProductId, added.Quantity));
+            else item.Increase(added.Quantity);
         }
 
         Codes = [.. newer.Codes.Union(Codes).Take(MaxCodes)];
@@ -138,15 +138,15 @@ public class CartItem : Entity
 {
     private CartItem() { }
 
-    internal CartItem(int productId)
+    internal CartItem(int productId, int quantity)
     {
         ProductId = Guard.Reference(productId, "Product");
-        Quantity = 1;
+        Quantity = quantity;
     }
 
     public int ProductId { get; private set; }
     public int Quantity { get; private set; }
 
-    internal void Increase(int by = 1) => Quantity += by;
-    internal void Decrease() => Quantity--;
+    internal void Increase(int by) => Quantity += by;
+    internal void Decrease(int by) => Quantity -= by;
 }

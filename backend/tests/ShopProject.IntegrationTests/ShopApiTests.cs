@@ -72,6 +72,30 @@ public class ShopApiTests(ShopFixture shop)
             r => r.GetProperty("title").GetString() == "Aurora One Case");
     }
 
+    [Fact]
+    public async Task A_product_says_where_it_belongs_and_what_delivery_costs()
+    {
+        var product = await GetAsync("/api/products/1");
+
+        var category = await shop.QueryAsync(db => db.ShopCategories.SingleAsync(c => c.Title == "Smartphones"));
+        Assert.Equal(category.Id, product.GetProperty("categoryId").GetInt32());
+        Assert.Equal([("Standard", 4.90m), ("Express", 9.90m)], product.GetProperty("deliveryOptions").EnumerateArray()
+            .Select(o => (o.GetProperty("method").GetString()!, o.GetProperty("cost").GetDecimal())));
+    }
+
+    [Fact]
+    public async Task A_search_can_be_limited_to_a_category_and_all_below_it()
+    {
+        var categories = await shop.QueryAsync(db => db.ShopCategories.Where(c => c.Title == "Electronics" || c.Title == "Fashion")
+            .ToDictionaryAsync(c => c.Title, c => c.Id));
+
+        var phones = await GetAsync($"/api/products?q=Aurora&categoryId={categories["Electronics"]}");
+        var clothes = await GetAsync($"/api/products?q=Aurora&categoryId={categories["Fashion"]}");
+
+        Assert.True(phones.GetProperty("totalCount").GetInt32() >= 4);
+        Assert.Equal(0, clothes.GetProperty("totalCount").GetInt32());
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, true)]
@@ -108,6 +132,34 @@ public class ShopApiTests(ShopFixture shop)
         var reduced = await ReadAsync(await visitor.DeleteAsync($"{cart}/items/1"));
         Assert.Equal(718.99m, reduced.GetProperty("total").GetDecimal());
         Assert.Equal(1, reduced.GetProperty("lines")[0].GetProperty("quantity").GetInt32());
+    }
+
+    [Fact]
+    public async Task Several_of_a_product_can_be_added_and_removed_with_one_request()
+    {
+        var visitor = shop.ApiClient();
+        var cart = await NewCartAsync(visitor);
+
+        var filled = await ReadAsync(await visitor.PostAsJsonAsync($"{cart}/items", new { productId = 1, quantity = 10 }));
+        Assert.Equal(10, filled.GetProperty("lines")[0].GetProperty("quantity").GetInt32());
+
+        var tooMany = await visitor.PostAsJsonAsync($"{cart}/items", new { productId = 1, quantity = 11 });
+        Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+        Assert.Contains("1 to 10", await tooMany.Content.ReadAsStringAsync());
+
+        var emptied = await ReadAsync(await visitor.DeleteAsync($"{cart}/items/1?quantity=10"));
+        Assert.Empty(emptied.GetProperty("lines").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task A_cart_comes_with_the_pictures_of_its_products()
+    {
+        var visitor = shop.ApiClient();
+        var cart = await NewCartAsync(visitor);
+
+        var filled = await ReadAsync(await visitor.PostAsJsonAsync($"{cart}/items", new { productId = 1 }));
+
+        Assert.Equal("/images/demo/aurora-one.svg", filled.GetProperty("pictures").GetProperty("1").GetString());
     }
 
     [Fact]

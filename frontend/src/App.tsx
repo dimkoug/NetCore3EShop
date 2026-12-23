@@ -1,11 +1,13 @@
 import { useEffect } from "react";
 import { Route, Routes, useLocation, useParams } from "react-router";
+import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import { Notice } from "./components/Notice";
 import { AccountPage, ForgotPasswordPage, RegisterPage, ResetPasswordPage, SignInPage } from "./pages/AccountPages";
 import { CartPage } from "./pages/CartPage";
 import { CatalogPage } from "./pages/CatalogPage";
 import { CheckoutPage, OrderPlacedPage } from "./pages/CheckoutPages";
+import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { ProductPage } from "./pages/ProductPage";
 import { ShopProvider } from "./shop";
@@ -20,9 +22,10 @@ export function App() {
         <ShopProvider>
             <Header />
             <Notice />
-            <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-16 sm:px-8 sm:pt-8">
+            <main className="flex flex-1 flex-col">
                 <Routes>
-                    <Route index element={<CatalogPage />} />
+                    <Route index element={<HomePage />} />
+                    <Route path="products" element={<CatalogPage />} />
                     <Route path="category/:id" element={<ById page={id => <CatalogPage key={id} categoryId={id} />} />} />
                     <Route path="product/:id" element={<ById page={id => <ProductPage key={id} id={id} />} />} />
                     <Route path="cart" element={<CartPage />} />
@@ -36,9 +39,7 @@ export function App() {
                     <Route path="*" element={<NotFoundPage />} />
                 </Routes>
             </main>
-            <footer className="bg-surface text-muted">
-                <p className="mx-auto max-w-7xl px-4 py-6 sm:px-8">Asp Core E-shop</p>
-            </footer>
+            <Footer />
         </ShopProvider>
     );
 }

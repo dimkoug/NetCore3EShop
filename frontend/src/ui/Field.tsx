@@ -35,14 +35,14 @@ export function Field({ as = "input", label, help, error, optional = false, clas
             <label htmlFor={notes.id} className="font-semibold">{label}</label>
             {optional && <span className="text-muted"> (optional)</span>}
             <Input required={!optional} {...input as ComponentPropsWithRef<"input">} {...notes}
-                className={`mt-1 block w-full rounded-md border bg-page px-3 py-1.5 file:mr-3 file:font-semibold file:underline file:underline-offset-4 disabled:cursor-not-allowed disabled:border-line disabled:bg-surface disabled:text-muted ${error ? "border-2 border-bad" : "border-control"} ${as === "textarea" ? "min-h-32" : "min-h-control"}`} />
+                className={`mt-1 block w-full rounded-md border bg-panel px-3 py-1.5 file:mr-3 file:font-semibold file:underline file:underline-offset-4 disabled:cursor-not-allowed disabled:border-line disabled:bg-quiet disabled:text-muted ${error ? "border-2 border-bad" : "border-control"} ${as === "textarea" ? "min-h-32" : "min-h-control"}`} />
             <NoteTexts id={notes.id} help={help} error={error} />
         </div>
     );
 }
 
 // Drawn here because the browser's own ones turn brownish in the dark. They come back where the system sets the colours.
-const box = "mt-[0.2em] size-[1.2em] shrink-0 appearance-none border bg-page checked:border-action disabled:border-line disabled:bg-surface forced-colors:appearance-auto";
+const box = "mt-[0.2em] size-[1.2em] shrink-0 appearance-none border bg-panel checked:border-action disabled:border-line disabled:bg-quiet forced-colors:appearance-auto";
 const dot = "rounded-full checked:border-[0.36em] checked:disabled:border-control";
 const tick = "rounded-xs checked:bg-action checked:disabled:border-control checked:disabled:bg-control checked:before:block checked:before:size-full checked:before:bg-action-ink checked:before:[clip-path:polygon(18%_52%,29%_41%,43%_55%,72%_24%,83%_35%,43%_77%)]";
 

@@ -1,50 +1,112 @@
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import type { Category } from "../api";
 import { useShop } from "../shop";
+import { CartIcon, DownIcon, SearchIcon } from "../ui/icons";
 import { CategoryMenu } from "./CategoryMenu";
 
 export function Header() {
-    const { cart, session, signOut } = useShop();
-    const count = cart?.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0;
-    const item = "flex min-h-control items-center font-semibold hover:underline underline-offset-4";
+    // Nothing leads away from an order that is being placed.
+    const checkout = useLocation().pathname === "/checkout";
     return (
-        <header className="relative">
-            <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-4 sm:gap-x-6 sm:px-8 sm:pt-5">
-                <Link to="/" className="mr-auto font-display text-2xl leading-none font-extrabold min-[26rem]:text-3xl sm:text-4xl lg:mr-0">Asp Core E-shop</Link>
-                <nav aria-label="Account" className="flex items-center gap-x-3 sm:gap-x-6 lg:order-last">
-                    {session
-                        ? <>
-                            <Link to="/account" className={item}>Account</Link>
-                            <button type="button" className={item} onClick={signOut}>Sign out</button>
-                        </>
-                        : <Link to="/sign-in" className={item}>Sign in</Link>}
-                    <Link to="/cart" aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`} className={item}>
-                        Cart<span className="ml-1.5 min-w-7 rounded-full bg-action px-2 text-center text-action-ink tabular-nums">{count}</span>
-                    </Link>
-                </nav>
-                <div className="flex w-full gap-2 lg:w-auto lg:flex-1">
-                    <CategoryMenu />
-                    <Search />
+        <header className="on-header relative bg-header text-on-header">
+            <div className="page-width flex flex-wrap items-center gap-x-4 gap-y-2.5 py-2.5 sm:gap-x-5.5">
+                <Link to="/" className="mr-auto rounded-sm text-[1.375rem] leading-none font-extrabold tracking-[-0.035em] whitespace-nowrap sm:text-[1.6875rem] lg:mr-0">Asp Core E-shop</Link>
+                {!checkout && <Search />}
+                <div className="flex items-center gap-x-4 sm:gap-x-5.5 lg:ml-auto">
+                    {!checkout && <AccountLinks />}
+                    <CartLink />
                 </div>
             </div>
+            {!checkout && (
+                <div className="bg-strip">
+                    <div className="page-width flex items-center gap-x-5 sm:gap-x-6.5">
+                        <CategoryMenu />
+                        <Departments />
+                    </div>
+                </div>
+            )}
         </header>
     );
 }
 
-function Search() {
-    const navigate = useNavigate();
-    const current = useSearchParams()[0].get("q") ?? "";
+const item = "flex min-h-11 flex-col justify-center rounded-sm text-left leading-tight font-bold whitespace-nowrap underline-offset-4 hover:underline";
+
+function AccountLinks() {
+    const { session, signOut } = useShop();
+    const small = "max-w-32 truncate text-[0.8125rem] font-normal max-sm:hidden";
+    if (!session) return <Link to="/sign-in" className={item}><span aria-hidden="true" className={small}>Hello,</span>Sign in</Link>;
+    return <>
+        <Link to="/account" className={item}><span aria-hidden="true" className={small}>{`Hello, ${session.email.split("@")[0]}`}</span>Account</Link>
+        {/* No room for it on a phone, where it is at the end of the account page. */}
+        <button type="button" className={`${item} max-sm:hidden`} onClick={signOut}>Sign out</button>
+    </>;
+}
+
+function CartLink() {
+    const { cart } = useShop();
+    const count = cart?.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0;
     return (
-        <form role="search" className="relative min-w-0 flex-1"
-            action={data => {
-                const q = String(data.get("q")).trim();
-                navigate(q ? `/?${new URLSearchParams({ q })}` : "/");
-            }}>
-            {/* The key makes the field follow the address, for example after going back. */}
-            <input key={current} name="q" type="search" defaultValue={current} aria-label="Search products" placeholder="Search products"
-                className="h-control w-full rounded-md border border-control bg-page pr-12 pl-3 placeholder:text-muted" />
-            <button aria-label="Search" className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-md hover:bg-surface">
-                <svg viewBox="0 0 20 20" aria-hidden="true" className="w-5 fill-none stroke-current stroke-2"><circle cx="8.5" cy="8.5" r="6" /><path d="m13 13 5 5" /></svg>
-            </button>
+        <Link to="/cart" aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`} className="flex min-h-11 items-center gap-1.5 rounded-sm font-bold underline-offset-4 hover:underline">
+            <span className="relative">
+                <CartIcon className="size-7.5" />
+                <span className="absolute -top-2 -right-1.5 min-w-5 rounded-full bg-sun px-1.5 text-center text-[0.8125rem] leading-4.5 font-bold text-sun-ink tabular-nums">{count}</span>
+            </span>
+            <span className="mt-1.5 ml-1 max-sm:hidden">Cart</span>
+        </Link>
+    );
+}
+
+function Search() {
+    const [params] = useSearchParams();
+    const text = params.get("q") ?? "", department = params.get("category") ?? "";
+    // The key makes both follow the address, for example after going back.
+    return <SearchForm key={`${department} ${text}`} text={text} department={department} />;
+}
+
+function SearchForm({ text, department }: { text: string; department: string }) {
+    const navigate = useNavigate();
+    const { categories } = useShop();
+    // Kept here and not only in the field, because the departments may arrive after it.
+    const [category, setCategory] = useState(department);
+
+    function search(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        const q = String(new FormData(event.currentTarget).get("q")).trim();
+        if (!q) navigate(category ? `/category/${category}` : "/products");
+        else navigate(`/products?${new URLSearchParams(category ? { q, category } : { q })}`);
+    }
+    return (
+        <form role="search" onSubmit={search}
+            className="flex h-11 w-full rounded-lg bg-panel text-ink max-lg:order-last focus-within:outline-3 focus-within:outline-offset-1 focus-within:outline-focus lg:w-auto lg:flex-1">
+            <div className="relative flex shrink-0 rounded-l-lg bg-quiet">
+                <select aria-label="Department" value={category} onChange={e => setCategory(e.target.value)}
+                    className="max-w-28 min-w-0 appearance-none truncate rounded-l-lg pr-7.5 pl-3 field-sizing-content text-[0.9375rem]! outline-none focus-visible:bg-line sm:max-w-44">
+                    <option value="" className="bg-panel">All</option>
+                    {categories.data?.map(({ id, title }) => <option key={id} value={id} className="bg-panel">{title}</option>)}
+                </select>
+                <DownIcon className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2" />
+            </div>
+            <input name="q" type="search" defaultValue={text} aria-label="Search products" placeholder="Search products"
+                className="min-w-0 flex-1 px-3.5 outline-none placeholder:text-muted" />
+            <button aria-label="Search" className="on-sun grid w-13 shrink-0 place-items-center rounded-lg bg-sun text-sun-ink -outline-offset-4! hover:brightness-95"><SearchIcon className="size-5.5" /></button>
         </form>
+    );
+}
+
+/** What is directly below the departments. Shows as many as fit; a phone can move them sideways. */
+function Departments() {
+    const { categories } = useShop();
+    const links = categories.data?.flatMap((top): Category[] => top.children.length ? top.children : [top]) ?? [];
+    return (
+        <nav aria-label="Departments" className="-ml-1 min-w-0 flex-1 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] sm:h-10 sm:overflow-hidden">
+            <ul className="flex gap-x-5 pl-1 sm:flex-wrap sm:gap-x-6.5">
+                {links.map(({ id, title }) => (
+                    <li key={id} className="shrink-0">
+                        <Link to={`/category/${id}`} className="flex h-10 items-center font-medium whitespace-nowrap underline-offset-4 -outline-offset-3! hover:underline">{title}</Link>
+                    </li>
+                ))}
+            </ul>
+        </nav>
     );
 }

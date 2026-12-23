@@ -72,7 +72,7 @@ public class ShoppingCartController(IShoppingCartService cart, CartSession sessi
     {
         try
         {
-            await cart.RemoveOneAsync(session.Id, productId);
+            await cart.RemoveAsync(session.Id, productId);
         }
         catch (DomainException e)
         {

@@ -20,8 +20,8 @@ public interface IShoppingCartService
     Task<int> CountAsync(string sessionId, CancellationToken ct = default);
 
     /// <exception cref="DomainException">The product does not exist, or the public may not see it.</exception>
-    Task AddAsync(string sessionId, int productId, CancellationToken ct = default);
-    Task RemoveOneAsync(string sessionId, int productId, CancellationToken ct = default);
+    Task AddAsync(string sessionId, int productId, int quantity = 1, CancellationToken ct = default);
+    Task RemoveAsync(string sessionId, int productId, int quantity = 1, CancellationToken ct = default);
 
     Task ChooseAsync(
         string sessionId, DeliveryMethod delivery, PaymentMethod payment, bool useCredit, CancellationToken ct = default);
@@ -81,23 +81,23 @@ public sealed class ShoppingCartService(
     public async Task<int> CountAsync(string sessionId, CancellationToken ct = default) =>
         (await carts.FindBySessionAsync(sessionId, ct))?.Items.Sum(i => i.Quantity) ?? 0;
 
-    public Task AddAsync(string sessionId, int productId, CancellationToken ct = default) => unitOfWork.RepeatOnConflictAsync(async () =>
+    public Task AddAsync(string sessionId, int productId, int quantity = 1, CancellationToken ct = default) => unitOfWork.RepeatOnConflictAsync(async () =>
     {
         if (await products.FindManyAsync([productId], ct) is not [{ Published: true, Deleted: false }])
             throw new DomainException("This product no longer exists.");
 
         var cart = await carts.FindBySessionAsync(sessionId, ct);
         if (cart is null) carts.Add(cart = new ShoppingCart(sessionId));
-        cart.Add(productId);
+        cart.Add(productId, quantity);
         cart.Touch(clock.GetUtcNow().UtcDateTime);
         await unitOfWork.SaveChangesAsync(ct);
         return cart;
     }, ct);
 
-    public Task RemoveOneAsync(string sessionId, int productId, CancellationToken ct = default) =>
+    public Task RemoveAsync(string sessionId, int productId, int quantity = 1, CancellationToken ct = default) =>
         ChangeAsync(sessionId, cart =>
         {
-            cart.RemoveOne(productId);
+            cart.Remove(productId, quantity);
             if (!cart.IsEmpty) cart.Touch(clock.GetUtcNow().UtcDateTime);
         }, ct);
 

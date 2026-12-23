@@ -1,5 +1,4 @@
-import "@fontsource-variable/sofia-sans";
-import "@fontsource-variable/sofia-sans-extra-condensed";
+import "@fontsource-variable/commissioner";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";

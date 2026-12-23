@@ -1,12 +1,15 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
-import { ApiError, money, request, useApi, type Account, type Token } from "../api";
+import { ApiError, money, request, type Account as AccountData, type Token } from "../api";
+import { Balance } from "../components/Balance";
 import { LoadError } from "../components/LoadError";
+import { Page } from "../components/Page";
 import { PasswordStrength } from "../components/PasswordStrength";
-import { messageOf, useShop } from "../shop";
+import { messageOf, useAccount, useShop } from "../shop";
 import { Button, TextLink } from "../ui/Button";
 import { Field, FormError } from "../ui/Field";
 import { PageHeader } from "../ui/PageHeader";
+import { Panel } from "../ui/Panel";
 
 /** Set by the page that needed the visitor to sign in. */
 interface Origin { from?: string; expired?: boolean; newPassword?: boolean }
@@ -31,16 +34,9 @@ function useAccountForm(submit: (email: string, password: string) => Promise<voi
     return { email, setEmail, password, setPassword, error, busy, onSubmit };
 }
 
-/** A form with the reason to have an account next to it, on the pink paper that stands for saving. */
-function BesideBenefits({ children }: { children: ReactNode }) {
-    return (
-        <div className="grid items-start gap-x-14 gap-y-10 md:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
-            {children}
-            <p className="torn bg-offer px-6 pt-6 font-display text-heading font-bold text-paper-ink sm:px-10 sm:pt-10 lg:text-5xl">
-                <span className="block max-w-[22ch] pb-6 sm:pb-10">With an account you collect points, and can use your credit and the offers for your account.</span>
-            </p>
-        </div>
-    );
+/** Below the form of somebody without an account yet: the reason to have one. */
+function Benefits() {
+    return <p className="mt-6 border-t border-line pt-5 text-muted">With an account you collect points, and can use your credit and the offers for your account.</p>;
 }
 
 export function SignInPage() {
@@ -56,8 +52,8 @@ export function SignInPage() {
 
     if (session) return <Navigate to={origin?.from ?? "/"} replace />;
     return (
-        <BesideBenefits>
-            <form onSubmit={form.onSubmit} className="max-w-md space-y-5">
+        <Page narrow>
+            <form onSubmit={form.onSubmit} className="space-y-4">
                 <title>Sign in - Asp Core E-shop</title>
                 <PageHeader title="Sign in" />
                 {origin?.expired && <p>Please sign in again to continue.</p>}
@@ -69,7 +65,8 @@ export function SignInPage() {
                 <p><TextLink to="/forgot-password">Forgot your password?</TextLink></p>
                 <p>New here? <TextLink to="/register" state={origin}>Create an account</TextLink></p>
             </form>
-        </BesideBenefits>
+            <Benefits />
+        </Page>
     );
 }
 
@@ -87,8 +84,8 @@ export function RegisterPage() {
 
     if (session) return <Navigate to={origin?.from ?? "/"} replace />;
     return (
-        <BesideBenefits>
-            <form onSubmit={form.onSubmit} className="max-w-md space-y-5">
+        <Page narrow>
+            <form onSubmit={form.onSubmit} className="space-y-4">
                 <title>Create an account - Asp Core E-shop</title>
                 <PageHeader title="Create an account" />
                 <FormError message={form.error} />
@@ -100,7 +97,8 @@ export function RegisterPage() {
                 <Button variant="primary" className="w-full" busy={form.busy}>Create account</Button>
                 <p>Already a customer? <TextLink to="/sign-in" state={origin}>Sign in</TextLink></p>
             </form>
-        </BesideBenefits>
+            <Benefits />
+        </Page>
     );
 }
 
@@ -112,16 +110,18 @@ export function ForgotPasswordPage() {
     });
 
     return (
-        <form onSubmit={form.onSubmit} className="max-w-md space-y-5">
-            <title>Choose a new password - Asp Core E-shop</title>
-            <PageHeader title="Choose a new password" />
-            {sentTo ? <p role="status">{`If ${sentTo} has an account, we have sent a link to it. It works for one day.`}</p> : <>
-                <p>We will email you a link.</p>
-                <FormError message={form.error} />
-                <Field label="Email" name="email" type="email" autoComplete="username" value={form.email} onChange={e => form.setEmail(e.target.value)} />
-                <Button variant="primary" className="w-full" busy={form.busy}>Send link</Button>
-            </>}
-        </form>
+        <Page narrow>
+            <form onSubmit={form.onSubmit} className="space-y-4">
+                <title>Choose a new password - Asp Core E-shop</title>
+                <PageHeader title="Choose a new password" />
+                {sentTo ? <p role="status">{`If ${sentTo} has an account, we have sent a link to it. It works for one day.`}</p> : <>
+                    <p>We will email you a link.</p>
+                    <FormError message={form.error} />
+                    <Field label="Email" name="email" type="email" autoComplete="username" value={form.email} onChange={e => form.setEmail(e.target.value)} />
+                    <Button variant="primary" className="w-full" busy={form.busy}>Send link</Button>
+                </>}
+            </form>
+        </Page>
     );
 }
 
@@ -136,39 +136,37 @@ export function ResetPasswordPage() {
     });
 
     if (!email || !code) return (
-        <>
+        <Page narrow>
             <title>Choose a new password - Asp Core E-shop</title>
             <PageHeader title="Choose a new password" />
-            <p className="text-lg">This link is not complete. <TextLink to="/forgot-password">Ask for a new one</TextLink></p>
-        </>
+            <p>This link is not complete. <TextLink to="/forgot-password">Ask for a new one</TextLink></p>
+        </Page>
     );
     return (
-        <form onSubmit={form.onSubmit} className="max-w-md space-y-5">
-            <title>Choose a new password - Asp Core E-shop</title>
-            <PageHeader title="Choose a new password" />
-            <FormError message={form.error} />
-            <Field label="New password" name="password" type="password" autoComplete="new-password" maxLength={100} value={form.password} onChange={e => form.setPassword(e.target.value)} />
-            <PasswordStrength password={form.password} email={email} />
-            <Button variant="primary" className="w-full" busy={form.busy}>Save password</Button>
-        </form>
+        <Page narrow>
+            <form onSubmit={form.onSubmit} className="space-y-4">
+                <title>Choose a new password - Asp Core E-shop</title>
+                <PageHeader title="Choose a new password" />
+                <FormError message={form.error} />
+                <Field label="New password" name="password" type="password" autoComplete="new-password" maxLength={100} value={form.password} onChange={e => form.setPassword(e.target.value)} />
+                <PasswordStrength password={form.password} email={email} />
+                <Button variant="primary" className="w-full" busy={form.busy}>Save password</Button>
+            </form>
+        </Page>
     );
 }
 
 /** Points, credit and other benefits. */
 export function AccountPage() {
     const { token } = useShop();
-    return token ? <Benefits token={token} /> : <Navigate to="/sign-in" replace state={{ from: "/account" }} />;
+    return token ? <Account token={token} /> : <Navigate to="/sign-in" replace state={{ from: "/account" }} />;
 }
 
-function Benefits({ token }: { token: Token }) {
-    const { expire } = useShop();
-    const { data, error, retry } = useApi<Account>("/account", token);
-    const [changed, setChanged] = useState<Account>();
+function Account({ token }: { token: Token }) {
+    const { expire, signOut } = useShop();
+    const { data, error, expired, retry } = useAccount(token);
+    const [changed, setChanged] = useState<AccountData>();
     const [message, setMessage] = useState("");
-    const expired = error?.status === 401;
-    useEffect(() => {
-        if (expired) expire();
-    }, [expired, expire]);
 
     if (error) return expired ? null : <LoadError retry={retry} />;
     const account = changed ?? data;
@@ -178,7 +176,7 @@ function Benefits({ token }: { token: Token }) {
         event.preventDefault();
         const birthday = new FormData(event.currentTarget).get("birthday");
         try {
-            setChanged(await request<Account>("/account/birthday", { method: "PUT", token, body: { birthday } }));
+            setChanged(await request<AccountData>("/account/birthday", { method: "PUT", token, body: { birthday } }));
         } catch (e) {
             if (e instanceof ApiError && e.status === 401) expire();
             else setMessage(messageOf(e));
@@ -190,37 +188,42 @@ function Benefits({ token }: { token: Token }) {
     facts.push(["Referral code", account.referralCode]);
     if (account.birthday) facts.push(["Birthday", longDate.format(new Date(account.birthday))]);
     return (
-        <div className="max-w-prose space-y-8">
+        <Page>
             <title>Points and benefits - Asp Core E-shop</title>
             <PageHeader title="Points and benefits" />
-            <dl className="torn grid grid-cols-2 gap-6 bg-offer px-6 pt-6 text-paper-ink sm:px-8 sm:pt-8">
-                <Balance name="Points">{account.points}</Balance>
-                <Balance name="Credit">{money(account.credit)}</Balance>
-            </dl>
-            <dl className="divide-y divide-line border-y border-line">
-                {facts.map(([name, value]) => (
-                    <div key={name} className="flex items-baseline justify-between gap-6 py-3">
-                        <dt className="text-muted">{name}</dt><dd className="min-w-0 text-right text-lg font-bold wrap-break-word tabular-nums">{value}</dd>
-                    </div>
-                ))}
-            </dl>
-            <p>You get 1 point for every euro you spend on products. Use points and credit in your cart.</p>
-            <p>Friends can enter your referral code when they register, or
-                open <TextLink reloadDocument to={`/register?referralCode=${account.referralCode}`}>your personal link</TextLink>.</p>
-            {!account.birthday && (
-                <form onSubmit={saveBirthday} className="max-w-xs space-y-3">
-                    <FormError message={message} />
-                    <Field label="Birthday" name="birthday" type="date" autoComplete="bday" help="We use it for birthday offers. You can enter it only once." />
-                    <Button>Save birthday</Button>
-                </form>
-            )}
-        </div>
+            <div className="grid items-start gap-2.5 sm:gap-4.5 md:grid-cols-2">
+                <Panel title="What you can spend">
+                    <dl className="grid grid-cols-2 gap-3">
+                        <Balance name="Points">{account.points}</Balance>
+                        <Balance name="Credit">{money(account.credit)}</Balance>
+                    </dl>
+                    <p className="mt-4">You get 1 point for every euro you spend on products. Use points and credit in your cart.</p>
+                </Panel>
+                <Panel title="About you">
+                    <dl className="divide-y divide-line">
+                        {facts.map(([name, value]) => (
+                            <div key={name} className="flex items-baseline justify-between gap-6 py-2.5 first:pt-0">
+                                <dt className="text-muted">{name}</dt><dd className="min-w-0 text-right font-semibold wrap-break-word tabular-nums">{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                    <p className="border-t border-line pt-3">Friends can enter your referral code when they register, or
+                        open <TextLink reloadDocument to={`/register?referralCode=${account.referralCode}`}>your personal link</TextLink>.</p>
+                </Panel>
+                {!account.birthday && (
+                    <Panel title="Offers for your birthday">
+                        <form onSubmit={saveBirthday} className="max-w-sm space-y-3">
+                            <FormError message={message} />
+                            <Field label="Birthday" name="birthday" type="date" autoComplete="bday" help="We use it for birthday offers. You can enter it only once." />
+                            <Button>Save birthday</Button>
+                        </form>
+                    </Panel>
+                )}
+            </div>
+            {/* On a phone the header has no room for it. */}
+            <Button type="button" className="mt-4 w-full sm:hidden" onClick={signOut}>Sign out</Button>
+        </Page>
     );
-}
-
-/** What the customer can spend, so it is on the pink paper. */
-function Balance({ name, children }: { name: string; children: ReactNode }) {
-    return <div className="min-w-0 pb-6"><dt className="font-semibold">{name}</dt><dd className="mt-1 font-display text-price font-extrabold wrap-anywhere">{children}</dd></div>;
 }
 
 // The server sends a date without a time, which counts as UTC.

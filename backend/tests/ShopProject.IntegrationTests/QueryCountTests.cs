@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using ShopProject.Domain.Catalog;
+using ShopProject.Domain.Common;
 using ShopProject.Domain.Content;
 using ShopProject.Domain.Customers;
 using ShopProject.Domain.Promotions;
@@ -91,6 +92,69 @@ public class QueryCountTests(ShopFixture shop, ITestOutputHelper output)
                 return await db.SaveChangesAsync();
             });
         }
+    }
+
+    [Fact]
+    public async Task The_front_page_of_the_api_needs_the_same_number_of_queries_however_much_there_is()
+    {
+        var counter = new QueryCounter();
+        await using var api = shop.Api.WithWebHostBuilder(web =>
+            web.ConfigureTestServices(services => services.AddSingleton<IInterceptor>(counter)));
+        var visitor = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        List<Entity> added = [];
+
+        try
+        {
+            await AddDataAsync("first");
+            var before = await MeasureAsync();
+            await AddDataAsync("second");
+            var after = await MeasureAsync();
+
+            output.WriteLine($"{before.Queries} -> {after.Queries}");
+            Assert.Equal(before.Departments + 10, after.Departments);
+            Assert.InRange(before.Queries, 1, 12);
+            Assert.Equal(before.Queries, after.Queries);
+        }
+        finally
+        {
+            // Offers and departments of the other tests stay as they were. Categories go from the lowest up.
+            await shop.QueryAsync(async db =>
+            {
+                foreach (var kind in added.GroupBy(e => e.GetType()).OrderBy(g => g.Key == typeof(ShopCategory)))
+                    foreach (var item in kind.Reverse())
+                    {
+                        db.Remove((await db.FindAsync(kind.Key, item.Id))!);
+                        await db.SaveChangesAsync();
+                    }
+                return 0;
+            });
+        }
+
+        async Task<(int Queries, int Departments)> MeasureAsync()
+        {
+            counter.Count = 0;
+            var home = await visitor.GetFromJsonAsync<JsonElement>("/api/home");
+            return (counter.Count, home.GetProperty("departments").GetArrayLength());
+        }
+
+        async Task AddDataAsync(string round) => await shop.QueryAsync(async db =>
+        {
+            for (var i = 0; i < 10; i++)
+            {
+                var top = new ShopCategory { Title = $"Front page {round} {i}", Published = true, Order = 900 };
+                var category = new ShopCategory { Title = $"Front page {round} {i} below", Parent = top, Published = true };
+                var product = new Product(new ProductDetails($"Front page {round} {i}", null, 1, 10, null, 900, true, false, true));
+                product.ReplaceCategories([category]);
+                db.AddRange(top, category, product);
+                await db.SaveChangesAsync();
+                var offer = new Offer(new OfferDetails($"Front page {round} {i}", "-", DateTime.MinValue, DateTime.MaxValue, true, false,
+                    new OfferRule { Type = OfferType.ItemDiscount, Value = 1, Rewarded = new() { Categories = [top.Id], Products = [product.Id] } }));
+                db.Add(offer);
+                await db.SaveChangesAsync();
+                added.AddRange([top, category, product, offer]);
+            }
+            return 0;
+        });
     }
 
     [Fact]

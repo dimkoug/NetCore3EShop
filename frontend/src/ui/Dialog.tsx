@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, type ReactNode, type SyntheticEvent } from "react";
+import { useId, useLayoutEffect, useReducer, useRef, type ReactNode, type SyntheticEvent } from "react";
 import { Button } from "./Button";
 
 function show(dialog: HTMLDialogElement) {
@@ -16,12 +16,16 @@ interface DialogProps { title: string; onClose: () => void; busy?: boolean; chil
 export function Dialog({ title, onClose, busy = false, children }: DialogProps) {
     const ref = useRef<HTMLDialogElement>(null);
     const heading = useId();
+    const [, renderAgain] = useReducer((times: number) => times + 1, 0);
     useLayoutEffect(() => {
         const dialog = ref.current!;
-        show(dialog);
         // Only close() gives the focus back; removing the element does not.
         return () => dialog.close();
     }, []);
+    // After every rendering: a dialog that is still wanted is open, whatever the browser did.
+    useLayoutEffect(() => {
+        if (!ref.current!.open) show(ref.current!);
+    });
 
     function onCancel(event: SyntheticEvent<HTMLDialogElement>) {
         // The window for choosing a file sends the same event from inside.
@@ -34,13 +38,13 @@ export function Dialog({ title, onClose, busy = false, children }: DialogProps) 
     function onClosed(event: SyntheticEvent<HTMLDialogElement>) {
         // The event comes late. If the dialog is open again by then, as in React's strict mode, it is about an earlier time.
         if (event.target !== event.currentTarget || event.currentTarget.open) return;
-        if (busy) show(event.currentTarget);
-        else onClose();
+        if (!busy) onClose();
+        renderAgain();
     }
 
     return (
         <dialog ref={ref} aria-labelledby={heading} closedby={busy ? "none" : "closerequest"} onCancel={onCancel} onClose={onClosed}
-            className="m-auto w-[min(36rem,100vw-2rem)] rounded-md border border-control bg-page p-6 text-ink shadow-over backdrop:bg-[rgb(5_8_20/0.6)]">
+            className="m-auto w-[min(36rem,100vw-2rem)] rounded-lg border border-line bg-panel p-5 sm:p-6 text-ink shadow-over backdrop:bg-[rgb(5_8_20/0.6)]">
             <div className="mb-4 flex items-start justify-between gap-4">
                 <h2 id={heading}>{title}</h2>
                 <Button type="button" variant="quiet" className="-my-1.5 -mr-2" busy={busy} onClick={onClose}>Close</Button>

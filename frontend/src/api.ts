@@ -7,8 +7,12 @@ export interface ProductSummary extends Priced { id: number; title: string; bran
 export interface ProductList { items: ProductSummary[]; totalCount: number; page: number; totalPages: number }
 export interface ProductDetails extends Priced {
     id: number; title: string; brand: string; description: string | null; pictures: string[];
-    features: { name: string; value: string }[]; related: ProductSummary[];
+    features: { name: string; value: string }[]; related: ProductSummary[]; categoryId: number | null; deliveryOptions: DeliveryOption[];
 }
+export interface DeliveryOption { method: Delivery; cost: number }
+/** Offers and featured products are at most twelve each, the best offers first. */
+export interface Home { departments: Department[]; offers: ProductSummary[]; featured: ProductSummary[] }
+export interface Department { id: number; title: string; categories: { id: number; title: string; picture: string }[] }
 export interface Category { id: number; title: string; children: Category[] }
 export interface Filter { title: string; values: string[] }
 export interface CartLine { productId: number; title: string; price: number; quantity: number; subtotal: number }
@@ -22,13 +26,15 @@ export interface Cart {
     id: string; lines: CartLine[]; subtotal: number; offers: CartOffer[]; delivery: number; total: number;
     creditUsed: number; amountDue: number; gifts: { productId: number; title: string }[];
     codes: { code: string; applied: boolean }[]; deliveryMethod: Delivery; payment: Payment; useCredit: boolean;
-    deliveryOptions: { method: Delivery; cost: number }[];
+    deliveryOptions: DeliveryOption[];
+    /** Addresses by the id of the product. */
+    pictures: Record<number, string>;
     pointsOffers: { offerId: number; title: string; points: number; chosen: boolean; affordable: boolean }[];
     points: number | null; credit: number | null;
 }
 export const emptyCart: Cart = {
     id: "", lines: [], subtotal: 0, offers: [], delivery: 0, total: 0, creditUsed: 0, amountDue: 0, gifts: [], codes: [],
-    deliveryMethod: "Standard", payment: "BankTransfer", useCredit: false, deliveryOptions: [], pointsOffers: [],
+    deliveryMethod: "Standard", payment: "BankTransfer", useCredit: false, deliveryOptions: [], pictures: {}, pointsOffers: [],
     points: null, credit: null,
 };
 export interface Account { points: number; credit: number; referralCode: string; birthday: string | null; groups: string[] }

@@ -42,14 +42,14 @@ describe("browsing", () => {
 
     test("a search without results says so", async () => {
         fakeApi();
-        open("/?q=nothing");
+        open("/products?q=nothing");
 
         expect(await screen.findByText(/No products found/)).toBeVisible();
     });
 
     test("filters are combined and start again at the first page", async () => {
         const api = fakeApi();
-        const user = open("/?page=2");
+        const user = open("/products?page=2");
 
         await user.click(await screen.findByRole("checkbox", { name: "Black" }));
         await user.click(screen.getByRole("checkbox", { name: "Red" }));
@@ -60,15 +60,15 @@ describe("browsing", () => {
 
     test("a page past the end leads back and does not claim that nothing was found", async () => {
         fakeApi({ "GET /products": () => [200, { items: [], totalCount: 30, page: 5, totalPages: 3 }] });
-        open("/?page=5");
+        open("/products?page=5");
 
-        expect(await screen.findByRole("link", { name: "Last page" })).toHaveAttribute("href", "/?page=3");
+        expect(await screen.findByRole("link", { name: "Last page" })).toHaveAttribute("href", "/products?page=3");
         expect(screen.queryByText(/No products found/)).toBeNull();
     });
 
     test("the next page is one click away", async () => {
         const api = fakeApi();
-        const user = open("/");
+        const user = open("/products");
 
         await user.click(await screen.findByRole("link", { name: "Next" }));
 
@@ -80,12 +80,13 @@ describe("browsing", () => {
         const api = fakeApi();
         const user = open("/");
 
-        await user.click(await screen.findByRole("button", { name: "Categories" }));
-        await user.click(await screen.findByRole("link", { name: "Shoes" }));
+        await user.click(await screen.findByRole("button", { name: "All categories" }));
+        const menu = within(await screen.findByRole("navigation", { name: "Categories" }));
+        expect(menu.queryByRole("link", { name: "Clothing" })).toBeNull();
+        await user.click(await menu.findByRole("link", { name: "Shoes" }));
 
         expect(await screen.findByRole("heading", { level: 1, name: "Shoes" })).toBeVisible();
         expect(api.calls()).toEqual(expect.arrayContaining(["GET /api/products?categoryId=2", "GET /api/filters?categoryId=2"]));
-        expect(screen.queryByRole("link", { name: "Clothing" })).toBeNull();
     });
 
     test("a product page shows its details and related products", async () => {
@@ -109,7 +110,7 @@ describe("browsing", () => {
         let failing = true;
         const good = { items: [], totalCount: 0, page: 1, totalPages: 0 };
         fakeApi({ "GET /products": () => failing ? [500] : [200, good] });
-        const user = open("/");
+        const user = open("/products");
 
         const retry = await screen.findByRole("button", { name: "Try again" });
         failing = false;
@@ -184,16 +185,19 @@ describe("offers", () => {
         const product = { id: 1, title: "Aurora One", brand: "Aurora", price: 699, offerPrice: 599, picture: "/p.svg" };
         fakeApi({
             "GET /products": () => [200, { items: [product], totalCount: 1, page: 1, totalPages: 1 }],
-            "GET /products/1": () => [200, { ...product, description: null, pictures: ["/p.svg"], features: [], related: [] }],
+            "GET /products/1": () => [200, {
+                ...product, description: null, pictures: ["/p.svg"], features: [], related: [], categoryId: null, deliveryOptions: [],
+            }],
         });
-        const user = open("/");
+        const user = open("/products");
 
         const article = (await screen.findByRole("link", { name: "Aurora One" })).closest("article")!;
         expect(article).toHaveTextContent("€599.00 instead of €699.00");
 
         await user.click(within(article).getByRole("link", { name: "Aurora One" }));
         await screen.findByRole("heading", { level: 1, name: "Aurora One" });
-        expect(screen.getByText("€599.00").parentElement).toHaveTextContent("€599.00 instead of €699.00");
+        const facts = screen.getByRole("heading", { level: 1, name: "Aurora One" }).parentElement!;
+        expect(facts).toHaveTextContent("€599.00 instead of €699.00");
     });
 
     test("a coupon code lowers the total until it is removed", async () => {

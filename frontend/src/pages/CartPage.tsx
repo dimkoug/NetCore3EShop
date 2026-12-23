@@ -1,56 +1,70 @@
 import { Link } from "react-router";
-import { money } from "../api";
+import { money, type CartLine } from "../api";
 import { CartOptions } from "../components/CartOptions";
 import { CartTotals } from "../components/CartTotals";
+import { Page } from "../components/Page";
 import { useShop } from "../shop";
-import { ButtonLink, TextLink } from "../ui/Button";
+import { Button, ButtonLink, TextLink } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { PageHeader } from "../ui/PageHeader";
+import { Panel } from "../ui/Panel";
 
 export function CartPage() {
-    const { cart, session, addToCart, removeOne } = useShop();
-    if (!cart) return <title>Your cart - Asp Core E-shop</title>;
-
-    const step = "size-11 rounded-md text-xl leading-none hover:bg-surface";
+    const { cart, session } = useShop();
     return (
-        <>
+        <Page>
             <title>Your cart - Asp Core E-shop</title>
             <PageHeader title="Your cart" />
-            {cart.lines.length === 0
-                ? <EmptyState title="Your cart is empty." action={<ButtonLink to="/" variant="primary">Browse products</ButtonLink>} />
+            {cart && (cart.lines.length === 0
+                ? (
+                    <EmptyState title="Your cart is empty." action={<ButtonLink to="/products" variant="primary">Browse products</ButtonLink>}>
+                        {!session && <>If you have an account, <TextLink to="/sign-in" state={{ from: "/cart" }}>sign in</TextLink> to see what you saved in it.</>}
+                    </EmptyState>
+                )
                 : (
-                    <div className="grid items-start gap-x-14 gap-y-10 lg:grid-cols-[1fr_22rem]">
-                        <div className="min-w-0">
-                            <ul className="mb-10 divide-y divide-line border-y border-line">
-                                {cart.lines.map(line => (
-                                    <li key={line.productId} className="flex flex-wrap items-center gap-x-6 gap-y-2 py-4">
-                                        <div className="min-w-48 flex-1">
-                                            <Link to={`/product/${line.productId}`} className="text-lg leading-tight font-bold wrap-break-word hover:underline">{line.title}</Link>
-                                            <p className="text-muted">{money(line.price)} each</p>
-                                        </div>
-                                        <div className="flex items-center rounded-md border border-control">
-                                            <button type="button" className={step} aria-label={`One less ${line.title}`} onClick={() => removeOne(line.productId)}>−</button>
-                                            <span className="min-w-7 text-center font-semibold tabular-nums">{line.quantity}</span>
-                                            <button type="button" className={step} aria-label={`One more ${line.title}`}
-                                                onClick={() => addToCart({ id: line.productId, title: line.title }, true)}>+</button>
-                                        </div>
-                                        <p className="ml-auto w-28 text-right text-lg font-bold tabular-nums">{money(line.subtotal)}</p>
-                                    </li>
-                                ))}
+                    <div className="grid items-start gap-2.5 sm:gap-4.5 lg:grid-cols-[minmax(0,1fr)_21rem]">
+                        <Panel className="py-1!">
+                            <ul className="divide-y divide-line">
+                                {cart.lines.map(line => <Line key={line.productId} line={line} picture={cart.pictures[line.productId]} />)}
                             </ul>
-                            <CartOptions cart={cart} />
-                        </div>
-                        <div className="space-y-5 bg-surface p-6 lg:sticky lg:top-6">
+                        </Panel>
+                        <Panel title="Total" className="lg:sticky lg:top-4 lg:row-span-2">
                             <CartTotals cart={cart} />
-                            <ButtonLink to="/checkout" variant="primary" className="w-full">Check out</ButtonLink>
+                            <ButtonLink to="/checkout" variant="primary" className="mt-4 w-full">Check out</ButtonLink>
                             {!session && (
-                                <p className="text-muted">
+                                <p className="mt-3 text-muted">
                                     <TextLink to="/sign-in" state={{ from: "/cart" }}>Sign in</TextLink> to see offers for your account.
                                 </p>
                             )}
-                        </div>
+                        </Panel>
+                        <Panel><CartOptions cart={cart} /></Panel>
                     </div>
-                )}
-        </>
+                ))}
+        </Page>
+    );
+}
+
+function Line({ line: { productId, title, price, quantity, subtotal }, picture }: { line: CartLine; picture?: string }) {
+    const { addToCart, remove } = useShop();
+    const step = "size-10 rounded-md text-xl leading-none hover:bg-quiet";
+    return (
+        <li className="flex gap-3.5 py-3.5 sm:gap-5">
+            <span className="self-start rounded-sm bg-picture p-2"><img src={picture} alt="" className="size-19 object-contain sm:size-24" /></span>
+            <div className="flex min-w-0 flex-1 flex-col gap-y-2 sm:flex-row sm:gap-x-6">
+                <div className="min-w-0 flex-1">
+                    <Link to={`/product/${productId}`} className="text-base leading-tight font-semibold wrap-break-word hover:text-link hover:underline">{title}</Link>
+                    <p className="text-sm text-muted">{money(price)} each</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 self-start">
+                    <div className="flex items-center rounded-md border border-control">
+                        <button type="button" className={step} aria-label={`One less ${title}`} onClick={() => remove(productId)}>−</button>
+                        <span className="min-w-6 text-center font-semibold tabular-nums">{quantity}</span>
+                        <button type="button" className={step} aria-label={`One more ${title}`} onClick={() => addToCart({ id: productId, title }, { quiet: true })}>+</button>
+                    </div>
+                    <Button type="button" variant="quiet" aria-label={`Remove ${title}`} onClick={() => remove(productId, quantity)}>Remove</Button>
+                </div>
+                <p className="text-price font-bold tabular-nums sm:w-28 sm:pt-1 sm:text-right">{money(subtotal)}</p>
+            </div>
+        </li>
     );
 }

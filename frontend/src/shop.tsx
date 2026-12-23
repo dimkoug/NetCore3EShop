@@ -1,6 +1,6 @@
-// What the whole shop shares: the visitor's cart, who is signed in, and the last message.
+// What the whole shop shares: the visitor's cart, who is signed in, the last message and the categories.
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ApiError, emptyCart, request, type Cart, type Choices, type Token } from "./api";
+import { ApiError, emptyCart, request, useApi, type Account, type Cart, type Category, type Choices, type Token } from "./api";
 
 interface Session { email: string; accessToken: string; refreshToken: string; expiresAt: number }
 interface Tokens { accessToken: string; refreshToken: string; expiresIn: number }
@@ -48,12 +48,12 @@ function useShopState() {
         }
     }, [getCartId]);
 
-    const addToCart = useCallback((product: { id: number; title: string }, quiet = false) => change(
-        id => request<Cart>(`/carts/${id}/items`, { method: "POST", token, body: { productId: product.id } }),
+    const addToCart = useCallback((product: { id: number; title: string }, { quantity = 1, quiet = false } = {}) => change(
+        id => request<Cart>(`/carts/${id}/items`, { method: "POST", token, body: { productId: product.id, quantity } }),
         quiet ? undefined : { kind: "status", text: `${product.title} is in your cart.`, toCart: true }), [change, token]);
 
-    const removeOne = useCallback((productId: number) => change(
-        id => request<Cart>(`/carts/${id}/items/${productId}`, { method: "DELETE", token })), [change, token]);
+    const remove = useCallback((productId: number, quantity = 1) => change(
+        id => request<Cart>(`/carts/${id}/items/${productId}${quantity > 1 ? `?quantity=${quantity}` : ""}`, { method: "DELETE", token })), [change, token]);
 
     const choose = useCallback((choices: Choices) => change(
         id => request<Cart>(`/carts/${id}/choices`, { method: "PUT", token, body: choices })), [change, token]);
@@ -94,11 +94,15 @@ function useShopState() {
         expire();
     }, [expire, token]);
 
+    // Header, menu, footer and the paths to products all need the same tree.
+    const { data, error, retry } = useApi<Category[]>("/categories");
+    const categories = useMemo(() => ({ data, error, retry }), [data, error, retry]);
+
     return useMemo(
         () => ({
-            cart, session, token, notice, setNotice, addToCart, removeOne, choose, enterCode, removeCode, redeem, reloadCart, signIn, expire, signOut,
+            categories, cart, session, token, notice, setNotice, addToCart, remove, choose, enterCode, removeCode, redeem, reloadCart, signIn, expire, signOut,
         }),
-        [cart, session, token, notice, addToCart, removeOne, choose, enterCode, removeCode, redeem, reloadCart, signIn, expire, signOut]);
+        [categories, cart, session, token, notice, addToCart, remove, choose, enterCode, removeCode, redeem, reloadCart, signIn, expire, signOut]);
 }
 
 const sessionWith = (email: string, { accessToken, refreshToken, expiresIn }: Tokens): Session =>
@@ -138,6 +142,17 @@ function storedSession(): Session | null {
     } catch {
         return null;
     }
+}
+
+/** Points, credit and more. A sign-in that is no longer accepted is forgotten. */
+export function useAccount(token: Token) {
+    const { expire } = useShop();
+    const account = useApi<Account>("/account", token);
+    const expired = account.error?.status === 401;
+    useEffect(() => {
+        if (expired) expire();
+    }, [expired, expire]);
+    return { ...account, expired };
 }
 
 export const messageOf = (error: unknown) =>

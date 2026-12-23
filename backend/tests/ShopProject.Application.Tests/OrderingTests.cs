@@ -123,7 +123,7 @@ public class OrderingTests
     [Fact]
     public async Task Removing_from_a_cart_that_does_not_exist_does_nothing()
     {
-        await _cartService.RemoveOneAsync("nobody", 1);
+        await _cartService.RemoveAsync("nobody", 1);
 
         Assert.Empty(_carts.Items);
     }

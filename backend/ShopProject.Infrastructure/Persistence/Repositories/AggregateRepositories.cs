@@ -101,7 +101,10 @@ internal sealed class ShopCategoryRepository(ApplicationDbContext context) : Rep
          join link in Context.ShopCategoryClosure.Where(l => l.Depth == 1) on category.Id equals link.DescendantId into links
          from parent in links.DefaultIfEmpty()
          orderby self.Order, category.Title, category.Id
-         select new CategoryPlace(category.Id, category.Title, parent == null ? null : parent.AncestorId)).ToListAsync(ct);
+         select new CategoryPlace(category.Id, category.Title, parent == null ? null : parent.AncestorId)
+         {
+             Visible = category.Published && !category.Deleted, Picture = category.Hero
+         }).ToListAsync(ct);
 
     protected override IQueryable<ShopCategory> Aggregate => Context.ShopCategories
         .Include(c => c.Parent)

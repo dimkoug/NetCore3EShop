@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<IOwnerList<CustomerModel>, OwnerList<Customer, CustomerModel>>();
         services.AddScoped<IProductCatalog, ProductCatalog>();
         services.AddScoped<IProductAttributeService, ProductAttributeService>();
+        services.AddScoped<IHomePageService, HomePageService>();
         services.AddScoped<ICategoryMenuService, CategoryMenuService>();
         services.AddScoped<ICategoryArranger, CategoryArranger>();
         services.AddScoped<IShoppingCartService, ShoppingCartService>();

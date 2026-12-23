@@ -42,7 +42,12 @@ public interface ICategoryTree
     Task<List<CategoryPlace>> ListPlacesAsync(CancellationToken ct = default);
 }
 
-public sealed record CategoryPlace(int Id, string Title, int? ParentId);
+public sealed record CategoryPlace(int Id, string Title, int? ParentId)
+{
+    /// <summary>Published and not deleted.</summary>
+    public bool Visible { get; init; } = true;
+    public string? Picture { get; init; }
+}
 
 /// <summary>Writes all changes of one request together: either everything is saved or nothing.</summary>
 public interface IUnitOfWork

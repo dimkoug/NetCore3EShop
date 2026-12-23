@@ -24,8 +24,8 @@ export function Notice() {
         <div ref={strip} className="fixed inset-x-0 bottom-0 z-20">
             <div role="status">
                 {notice?.kind === "status" && (
-                    <p className={`${look} bg-action text-action-ink`}>
-                        {notice.text} {notice.toCart && <Link to="/cart" className="ml-2 underline underline-offset-4 outline-action-ink">View cart</Link>}
+                    <p className={`${look} bg-action text-action-ink on-header`}>
+                        {notice.text} {notice.toCart && <Link to="/cart" className="ml-2 underline underline-offset-4">View cart</Link>}
                     </p>
                 )}
             </div>

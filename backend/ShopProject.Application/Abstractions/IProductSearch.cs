@@ -1,4 +1,5 @@
 using ShopProject.Domain.Catalog;
+using ShopProject.Domain.Promotions;
 
 namespace ShopProject.Application.Abstractions;
 
@@ -34,4 +35,20 @@ public interface IProductSearch
 
     /// <summary>The products with these ids. Unknown ids are left out.</summary>
     Task<List<ProductScope>> ListScopesAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default);
+}
+
+/// <summary>The products of the front page. Only those that the public may see, each question in a fixed number of queries.</summary>
+public interface IHomePageProducts
+{
+    /// <summary>The first products, in the order of the shop, of all that these offers cover.</summary>
+    Task<List<Product>> ListCoveredAsync(IReadOnlyCollection<Offer> offers, int count, CancellationToken ct = default);
+
+    /// <summary>The first products marked as featured, followed by the first others if there are fewer.</summary>
+    Task<List<Product>> ListFeaturedAsync(int count, CancellationToken ct = default);
+
+    /// <summary>The categories that have products.</summary>
+    Task<HashSet<int>> ListFilledCategoriesAsync(CancellationToken ct = default);
+
+    /// <summary>The picture of the first product of each of these categories.</summary>
+    Task<Dictionary<int, string?>> ListFirstPicturesAsync(IReadOnlyCollection<int> categoryIds, CancellationToken ct = default);
 }

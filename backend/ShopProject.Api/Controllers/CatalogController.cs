@@ -3,6 +3,7 @@ using ShopProject.Application.Abstractions;
 using ShopProject.Application.Catalog;
 using ShopProject.Application.Common;
 using ShopProject.Application.Models;
+using ShopProject.Domain.Ordering;
 
 namespace ShopProject.Api.Controllers;
 
@@ -24,9 +25,19 @@ public sealed record ProductSummary(int Id, string Title, string Brand, decimal 
 
 public sealed record ProductFeature(string Name, string Value);
 
+/// <param name="CategoryId">One of its categories, for the path to it.</param>
+/// <param name="DeliveryOptions">What delivery costs without offers.</param>
 public sealed record ProductPage(
     int Id, string Title, string Brand, string? Description, decimal Price, decimal? OfferPrice, IReadOnlyList<string> Pictures,
-    IReadOnlyList<ProductFeature> Features, IReadOnlyList<ProductSummary> Related);
+    IReadOnlyList<ProductFeature> Features, IReadOnlyList<ProductSummary> Related, int? CategoryId,
+    IReadOnlyList<DeliveryOptionModel> DeliveryOptions);
+
+public sealed record HomePage(
+    IReadOnlyList<Department> Departments, IReadOnlyList<ProductSummary> Offers, IReadOnlyList<ProductSummary> Featured);
+
+public sealed record Department(int Id, string Title, IReadOnlyList<DepartmentCategory> Categories);
+
+public sealed record DepartmentCategory(int Id, string Title, string Picture);
 
 public sealed record ProductFilterOption(string Title, IReadOnlyList<string> Values);
 
@@ -34,17 +45,30 @@ public sealed record ProductFilterOption(string Title, IReadOnlyList<string> Val
 [ApiController, Route("api")]
 public class CatalogController(
     IProductCatalog catalog,
+    IHomePageService home,
     ICategoryMenuService menu,
     ICrudService<ShopCategoryModel> categories,
-    ICrudService<FeatureModel> features) : ControllerBase
+    ICrudService<FeatureModel> features,
+    ShopSettings settings) : ControllerBase
 {
     private const int MaxPageSize = 48;
+
+    /// <summary>Departments with something to sell, products on offer and featured products.</summary>
+    [HttpGet("home")]
+    public async Task<HomePage> Home()
+    {
+        var page = await home.GetAsync();
+        return new HomePage(
+            [.. page.Departments.Select(d => new Department(d.Id, d.Title,
+                [.. d.Categories.Select(c => new DepartmentCategory(c.Id, c.Title, ProductSummary.Address(c.Picture)))]))],
+            [.. page.Offers.Select(ProductSummary.From)], [.. page.Featured.Select(ProductSummary.From)]);
+    }
 
     /// <param name="q">Searches title, description, brand and category.</param>
     /// <param name="attribute">Feature values such as "Red"; a product needs at least one of them.</param>
     [HttpGet("products")]
     public async Task<PagedResult<ProductSummary>> Search(
-        string? q, [FromQuery] string[] attribute, int? categoryId, int page = 1, int pageSize = 12)
+        string? q, [FromQuery] string[] attribute, int? categoryId, int page = 1, int pageSize = 20)
     {
         var filter = new ProductFilter
         {
@@ -63,7 +87,9 @@ public class CatalogController(
             p.Id, p.Title, p.BrandTitle ?? "", p.Description, p.Price, p.OfferPrice,
             [ProductSummary.Address(p.Hero), .. p.Media.Select(m => ProductSummary.Address(m.MediaPath))],
             [.. p.Attributes.Select(a => new ProductFeature(a.FeatureTitle ?? "", a.Title ?? ""))],
-            [.. p.Children.Select(ProductSummary.From)]);
+            [.. p.Children.Select(ProductSummary.From)],
+            p.SelectedCategories.Count > 0 ? p.SelectedCategories.Min() : null,
+            [.. Enum.GetValues<DeliveryMethod>().Select(m => new DeliveryOptionModel(m, settings.DeliveryCost(m)))]);
     }
 
     [HttpGet("categories")]

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ShopProject.Application.Catalog;
 using ShopProject.Application.Common;
 using ShopProject.Application.Models;
 using ShopProject.Application.Ordering;
@@ -15,12 +16,15 @@ public sealed record CartResponse : CartModel
     public CartResponse(Guid id, CartModel cart) : base(cart) => Id = id;
 
     public Guid Id { get; }
+
+    /// <summary>Addresses of the pictures, by the id of the product.</summary>
+    public IReadOnlyDictionary<int, string> Pictures { get; init; } = new Dictionary<int, string>();
 }
 
 /// <param name="CartId">What the visitor collected before signing in, if anything.</param>
 public sealed record SavedCartRequest(Guid? CartId);
 
-public sealed record AddToCartRequest(int ProductId);
+public sealed record AddToCartRequest(int ProductId, int Quantity = 1);
 
 public sealed record CartChoices(DeliveryMethod Delivery, PaymentMethod Payment, bool UseCredit = false);
 
@@ -31,7 +35,7 @@ public sealed record CodeRequest([Required, StringLength(50)] string Code);
 /// Requests of a signed-in customer also get the offers for that customer.
 /// </summary>
 [ApiController, Route("api/carts")]
-public class CartsController(IShoppingCartService carts) : ControllerBase
+public class CartsController(IShoppingCartService carts, IProductCatalog catalog) : ControllerBase
 {
     /// <summary>Hands out an id. Nothing is stored until a product is added.</summary>
     [HttpPost]
@@ -53,22 +57,26 @@ public class CartsController(IShoppingCartService carts) : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<CartResponse> Get(Guid id) =>
-        new(id, await carts.GetAsync(id.ToString(), User.FindFirstValue(ClaimTypes.NameIdentifier)));
+    public async Task<CartResponse> Get(Guid id)
+    {
+        var cart = await carts.GetAsync(id.ToString(), User.FindFirstValue(ClaimTypes.NameIdentifier));
+        var pictures = await catalog.GetPicturesAsync(cart.Lines.Select(l => l.ProductId));
+        return new CartResponse(id, cart) { Pictures = pictures.ToDictionary(p => p.Key, p => ProductSummary.Address(p.Value)) };
+    }
 
-    /// <summary>Adds one piece of a product.</summary>
+    /// <summary>Adds a product, one piece if nothing else is said.</summary>
     [HttpPost("{id:guid}/items")]
     public async Task<CartResponse> Add(Guid id, AddToCartRequest item)
     {
-        await carts.AddAsync(id.ToString(), item.ProductId);
+        await carts.AddAsync(id.ToString(), item.ProductId, item.Quantity);
         return await Get(id);
     }
 
-    /// <summary>Takes one piece of a product away.</summary>
+    /// <summary>Takes a product away, one piece if nothing else is said.</summary>
     [HttpDelete("{id:guid}/items/{productId:int}")]
-    public async Task<CartResponse> RemoveOne(Guid id, int productId)
+    public async Task<CartResponse> Remove(Guid id, int productId, int quantity = 1)
     {
-        await carts.RemoveOneAsync(id.ToString(), productId);
+        await carts.RemoveAsync(id.ToString(), productId, quantity);
         return await Get(id);
     }
 

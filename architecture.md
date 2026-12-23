@@ -230,6 +230,9 @@ Text search uses trigram indexes (`pg_trgm`) on title and description. Brands an
 first, because the indexes cannot help a condition that spans several tables. Texts of one or two letters are too short
 for the indexes and read all products. The management forms look products up by title with the same indexes.
 
+The front page of the React shop (`HomePageService`, `HomePageProducts`) takes a fixed number of queries. In a category or tag
+with very many products it looks at only 500 of them, so the ones it shows are then not always the very first in the order.
+
 The owner's lists of orders and customers have pages, newest first, and a search with indexes of the same kind.
 `IOwnerList` serves both, and the offer form looks its customers up through it.
 
@@ -326,7 +329,8 @@ image is built.
 - `src/pages` has one component per page, `src/components` what they share.
 - `src/ui` has the building blocks without any knowledge of the shop, such as buttons, fields and tables, for the shop and
   for the management area to come. `DESIGN.md` says when to use which.
-- Search, filters and page number are in the address, so results can be shared and the back button works.
+- Search, filters and page number are in the address, so results can be shared and the back button works. The list is at
+  `/products`; until there was a front page it was at `/`, so old addresses with a search are sent on.
 
 ## MVC front end
 

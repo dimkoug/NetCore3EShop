@@ -16,7 +16,7 @@ export function DeliveryAndPayment({ cart }: { cart: Cart }) {
     return (
         <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
             <fieldset>
-                <legend className="mb-1 text-lg font-bold">Delivery</legend>
+                <legend className="mb-1 text-base font-bold">Delivery</legend>
                 {cart.deliveryOptions.map(({ method, cost }) => (
                     <Choice key={method} type="radio" name="delivery" checked={method === delivery} onChange={() => change({ delivery: method })}>
                         {`${deliveries[method]}, ${money(cost)}`}
@@ -24,7 +24,7 @@ export function DeliveryAndPayment({ cart }: { cart: Cart }) {
                 ))}
             </fieldset>
             <fieldset>
-                <legend className="mb-1 text-lg font-bold">Payment</legend>
+                <legend className="mb-1 text-base font-bold">Payment</legend>
                 {(Object.keys(payments) as Payment[]).map(method => (
                     <Choice key={method} type="radio" name="payment" checked={method === payment} onChange={() => change({ payment: method })}>
                         {payments[method]}
@@ -44,7 +44,7 @@ export function DeliveryAndPayment({ cart }: { cart: Cart }) {
 export function CartOptions({ cart }: { cart: Cart }) {
     const { redeem } = useShop();
     return (
-        <div className="space-y-8">
+        <div className="space-y-7">
             <DeliveryAndPayment cart={cart} />
             <Codes codes={cart.codes} />
             {cart.pointsOffers.length > 0 && (

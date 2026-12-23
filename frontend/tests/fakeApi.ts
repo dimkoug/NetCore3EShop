@@ -34,6 +34,7 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
         const creditUsed = choices.useCredit && token ? Math.min(8, total) : 0;
         return {
             id: cartId, lines, subtotal, offers, delivery, total, creditUsed, amountDue: total - creditUsed,
+            pictures: Object.fromEntries(lines.map(l => [l.productId, products.find(p => p.id === l.productId)!.picture])),
             gifts: quantities.has(1) ? [{ productId: 11, title: "Pelagos Logo Tee" }] : [],
             codes: codes.map(code => ({ code, applied: code === "SAVE10" })), cashback: 0,
             deliveryMethod: choices.delivery, payment: choices.payment, useCredit: choices.useCredit,
@@ -60,7 +61,13 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
         if (path === "/products/1")
             return [200, {
                 ...products[0], description: "A phone.", pictures: [products[0]!.picture],
-                features: [{ name: "Colour", value: "Black" }], related: [products[1]],
+                features: [{ name: "Colour", value: "Black" }], related: [products[1]], categoryId: 2,
+                deliveryOptions: [{ method: "Standard", cost: 0 }, { method: "Express", cost: 5 }],
+            }];
+        if (path === "/home")
+            return [200, {
+                departments: [{ id: 1, title: "Clothing", categories: [{ id: 2, title: "Shoes", picture: "/images/demo/shoe.svg" }] }],
+                offers: [], featured: products,
             }];
         if (path === "/categories")
             return [200, [{ id: 1, title: "Clothing", children: [{ id: 2, title: "Shoes", children: [] }] }]];
@@ -98,12 +105,12 @@ export function fakeApi(overrides: Record<string, () => Reply> = {}, saved: numb
             return [200, account()];
         }
         if (method === "POST" && path === "/carts/cart-1/items") {
-            quantities.set(body.productId, (quantities.get(body.productId) ?? 0) + 1);
+            quantities.set(body.productId, (quantities.get(body.productId) ?? 0) + (body.quantity ?? 1));
             return [200, cart(token)];
         }
         if (method === "DELETE" && path.startsWith("/carts/cart-1/items/")) {
             const id = Number(path.split("/").at(-1));
-            const left = (quantities.get(id) ?? 0) - 1;
+            const left = (quantities.get(id) ?? 0) - Number(url.searchParams.get("quantity") ?? 1);
             if (left > 0) quantities.set(id, left);
             else quantities.delete(id);
             return [200, cart(token)];

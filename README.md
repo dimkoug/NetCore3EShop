@@ -111,11 +111,12 @@ an owner.
 
 | Request | Purpose |
 |---|---|
+| `GET /api/home` | The front page: departments with up to four categories, at most 12 products on offer and 12 featured ones |
 | `GET /api/products?q=&attribute=&categoryId=&page=&pageSize=` | Search. `attribute` can be repeated. A category includes those below it. |
 | `GET /api/products/{id}` | One product |
 | `GET /api/categories`, `GET /api/filters?categoryId=` | Category tree, feature values to filter by |
 | `POST /api/carts`, `GET /api/carts/{id}` | New cart, its contents |
-| `POST /api/carts/{id}/items` `{"productId": 1}`, `DELETE /api/carts/{id}/items/{productId}` | One more, one less |
+| `POST /api/carts/{id}/items` `{"productId": 1, "quantity": 2}`, `DELETE /api/carts/{id}/items/{productId}?quantity=` | Some more (at most 10 at once), some less; one if `quantity` is missing |
 | `PUT /api/carts/{id}/choices` `{"delivery": "Express", "payment": "BankTransfer", "useCredit": false}` | Delivery (`Standard`, `Express`) and payment (`BankTransfer`, `CashOnDelivery`) |
 | `POST /api/carts/{id}/codes` `{"code": "WELCOME10"}`, `DELETE /api/carts/{id}/codes/{code}` | Coupon code or voucher |
 | `POST /api/carts/mine` `{"cartId": "..."}` | After signing in: add this cart to the one saved with the account and answer with that. Use its id from then on |
@@ -161,7 +162,7 @@ The repository tells the agent what it needs in small pieces, each loaded only w
 
 **React shop** (`frontend/`): React, TypeScript and Tailwind CSS. Vite bundles it while the image is built; nginx serves the
 files and forwards `/api` and pictures. How it looks and why is in `DESIGN.md`; colours and type sizes are in
-`src/styles.css`. The typeface Sofia Sans, with Greek letters, comes with the shop.
+`src/styles.css`. The typeface Commissioner, with Greek letters, comes with the shop.
 
 **MVC shop** (`backend/ShopProject.MVC`): Bootstrap 5.3, Bootstrap Icons and the Commissioner typeface are served from `backend/ShopProject.MVC/wwwroot/lib`; there is no
 build step. The theme is `wwwroot/css/site.css`. jQuery is only loaded on pages that validate forms, and stays on 3.7

@@ -11,7 +11,7 @@ export function Pager({ page, totalPages }: { page: number; totalPages: number }
         return `?${next}`;
     }
 
-    const look = "mt-10 flex flex-wrap items-center gap-x-5 gap-y-3";
+    const look = "mt-7 flex flex-wrap items-center gap-x-5 gap-y-3";
     // For example after the last products of the last page were deleted.
     const last = Math.max(totalPages, 1);
     if (page > last) return (

@@ -171,6 +171,19 @@ describe("Dialog while its action runs", () => {
     });
 });
 
+test("a dialog whose parent does not want to close it is shown again", async () => {
+    const asked = vi.fn();
+    render(<Dialog title="Edit" onClose={asked}><Field label="Title" name="title" /></Dialog>);
+    const user = userEvent.setup();
+
+    // Browsers let the second one through without asking.
+    await user.keyboard("{Escape}");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(2));
+
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveAttribute("open"));
+});
+
 test("a dialog puts the focus on the marked field", () => {
     render(<Dialog title="New brand" onClose={() => {}}><Field label="Title" name="title" data-autofocus /></Dialog>);
 
@@ -279,7 +292,7 @@ describe("category menu", () => {
         });
         render(<MemoryRouter><App /></MemoryRouter>);
         const user = userEvent.setup();
-        await user.click(screen.getByRole("button", { name: "Categories" }));
+        await user.click(screen.getByRole("button", { name: "All categories" }));
         return { user, menu: within(await screen.findByRole("navigation", { name: "Categories" })) };
     }
 
@@ -302,7 +315,7 @@ describe("category menu", () => {
         await user.keyboard("{Escape}");
 
         expect(screen.queryByRole("navigation", { name: "Categories" })).toBeNull();
-        expect(screen.getByRole("button", { name: "Categories" })).toHaveFocus();
+        expect(screen.getByRole("button", { name: "All categories" })).toHaveFocus();
     });
 
     test("closes when the visitor goes on elsewhere", async () => {
@@ -334,4 +347,13 @@ test("a message does not cover the button that caused it", async () => {
     expect(document.documentElement.style.scrollPaddingBottom).toBe("112px");
     height.mockRestore();
     Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+});
+
+test("only colours of the design are used, because Tailwind silently leaves out all others", () => {
+    const sources = import.meta.glob<string>("../src/**/*.tsx", { query: "?raw", import: "default", eager: true });
+    expect(Object.keys(sources).length).toBeGreaterThan(20);
+
+    const foreign = Object.entries(sources).flatMap(([file, source]) =>
+        [...source.matchAll(/\b(?:text|bg|border|outline|decoration|divide|fill|stroke)-(?:white|black|[a-z]+-(?:50|[1-9]00|950))\b/g)].map(([name]) => `${file}: ${name}`));
+    expect(foreign).toEqual([]);
 });
